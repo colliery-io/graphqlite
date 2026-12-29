@@ -2532,9 +2532,6 @@ static int transform_expression_inner(cypher_transform_context *ctx, ast_node *e
                  * would lose through the derived table. */
                 append_sql(ctx, "json((SELECT COALESCE('[' || group_concat(substr(_pcv%d, 2, length(_pcv%d) - 2), ',') || ']', '[]') "
                                 "FROM (SELECT json_array(", pcb, pcb);
-                /* A column of the comprehension's own FROM, for the collect
-                 * expression (GQLITE-T-0480). */
-                char inner_anchor[48] = "";
 
                 /* We'll add the collect expression after setting up variables */
                 size_t collect_expr_pos = ctx->sql_size;
@@ -2584,8 +2581,6 @@ static int transform_expression_inner(cypher_transform_context *ctx, ast_node *e
                             snprintf(node_aliases[node_count], sizeof(node_aliases[node_count]),
                                     "_pc_n%d", node_count + pcb);
                             append_sql(ctx, "nodes AS %s", node_aliases[node_count]);
-                            if (!inner_anchor[0])
-                                snprintf(inner_anchor, sizeof(inner_anchor), "%s.id", node_aliases[node_count]);
                             snprintf(node_ids[node_count], sizeof(node_ids[node_count]), "%s.id", node_aliases[node_count]);
                             first_table = false;
                         }
@@ -2614,12 +2609,8 @@ static int transform_expression_inner(cypher_transform_context *ctx, ast_node *e
                             if (!vt) return -1;
                             append_sql(ctx, "%s AS _pc_e%d", vt, i/2 + pcb);
                             free(vt);
-                            if (!inner_anchor[0])
-                                snprintf(inner_anchor, sizeof(inner_anchor), "_pc_e%d.start_id", i/2 + pcb);
                         } else {
                             append_sql(ctx, "edges AS _pc_e%d", i/2 + pcb);
-                            if (!inner_anchor[0])
-                                snprintf(inner_anchor, sizeof(inner_anchor), "_pc_e%d.id", i/2 + pcb);
                         }
                         first_table = false;
                     }
@@ -2847,22 +2838,21 @@ static int transform_expression_inner(cypher_transform_context *ctx, ast_node *e
                 ctx->sql_size = temp_size;
                 ctx->sql_capacity = temp_capacity;
 
-                /* The collect expression reads a row of the comprehension's
-                 * own FROM: one that read only outer columns made
-                 * json_group_array an aggregate of the outer query
-                 * (`[(n)-->(m) | n.v]` folded every row into one,
-                 * GQLITE-T-0480). */
-                if (inner_anchor[0]) {
-                    size_t wlen = strlen(collect_sql) + strlen(inner_anchor) + 48;
+                /* The element is an argument of the scalar json_array(), so
+                 * it can read outer columns alone (GQLITE-T-0480). No null
+                 * test around it: the rows come from an inner join, and one
+                 * more CASE nests the parser deeper (GQLITE-T-0564). */
+                {
+                    size_t wlen = strlen(collect_sql) + 64;
                     char *wrapped = malloc(wlen + 64);
                     if (!wrapped) { free(collect_sql); return -1; }
                     /* _gql_json_elem: a boolean is JSON true/false in the
                      * list, not "true" (GQLITE-T-0482) */
                     bool cb = ast_yields_boolean(comp->collect_expr);
                     snprintf(wrapped, wlen + 64,
-                             cb ? "CASE WHEN %s IS NULL THEN NULL ELSE json(CASE _gql_bool(%s) WHEN 1 THEN 'true' WHEN 0 THEN 'false' END) END"
-                                : "CASE WHEN %s IS NULL THEN NULL ELSE _gql_json_elem(%s) END",
-                             inner_anchor, collect_sql);
+                             cb ? "json(CASE _gql_bool(%s) WHEN 1 THEN 'true' WHEN 0 THEN 'false' END)"
+                                : "_gql_json_elem(%s)",
+                             collect_sql);
                     free(collect_sql);
                     collect_sql = wrapped;
                 }

@@ -85,6 +85,10 @@ SQLite, lists, maps and nodes inside lists come back wrong. `angreal test
 sqlite-matrix` runs the tests on 3.45.1, 3.46.1, 3.50.4, 3.53.4 and the
 newest release.
 
+SQLite 3.45 has a fixed limit on how deeply SQL can nest. A query with
+several list or pattern comprehensions inside each other can reach it and
+fail with `parser stack overflow`. SQLite 3.46 and later have no such limit.
+
 ### macOS
 
 ```bash

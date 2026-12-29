@@ -647,14 +647,20 @@ test-bindings: test-rust test-python
 # GQLITE-T-0525: each functional test ends with the stored graph consistent.
 STORAGE_CHECK_SQL = tests/functional/data/storage_check.sql
 
+# POSIX sh only: /bin/sh is dash on Ubuntu, where `[[` skipped each file and
+# the target still passed (GQLITE-T-0563). No file run is a failure.
 test-functional: extension
 	@echo "Running functional tests..."
-	@for test_file in tests/functional/*.sql; do \
-		if [ -f "$$test_file" ] && [[ "$$test_file" != *"constraint"* ]] && [[ "$$test_file" != *"expected_failures"* ]]; then \
-			echo "Running: $$(basename $$test_file)"; \
-			cat "$$test_file" $(STORAGE_CHECK_SQL) | $(SQLITE) -bail || exit 1; \
-		fi; \
-	done
+	@ran=0; \
+	for test_file in tests/functional/*.sql; do \
+		case "$$test_file" in *constraint*|*expected_failures*) continue ;; esac; \
+		[ -f "$$test_file" ] || continue; \
+		echo "Running: $$(basename $$test_file)"; \
+		cat "$$test_file" $(STORAGE_CHECK_SQL) | $(SQLITE) -bail || exit 1; \
+		ran=$$((ran + 1)); \
+	done; \
+	if [ "$$ran" -eq 0 ]; then echo "FAILED: no functional test ran"; exit 1; fi; \
+	echo "Functional test files passed: $$ran"
 
 test-cli:
 	@echo "Building gqlite in release mode for CLI tests..."

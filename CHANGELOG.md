@@ -47,6 +47,12 @@ Queries that Cypher refuses and GraphQLite ran now fail (GQLITE-T-0539):
 
 ### Fixed
 
+- **"parser stack overflow" on SQLite 3.45:** a path pattern inside a list
+  comprehension, such as `[x IN nodes(p) | size([q = (x)-->() | q])]`, failed
+  on SQLite before 3.46. The SQL for nodes, relationships and pattern
+  comprehensions is less nested (GQLITE-T-0564).
+- **`make test-functional` ran no file where `/bin/sh` is dash** (Ubuntu) and
+  passed. It runs them, and fails when none ran (GQLITE-T-0563).
 - **A pattern with its filter on the right end was slow** (GQLITE-T-0560):
   `MATCH (a:P)-[:R]->(b:P {i: 500})` read every `P` and its relationships.
   The match now starts at the end that has a property to look up, or that an

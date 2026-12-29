@@ -201,8 +201,8 @@ def test_node_similarity_matches_pairwise_and_knn(db):
 
 def test_return_node_uses_typed_table_property_object(db):
     sql = generated_sql(db, "MATCH (n:P {id: 'p1'}) RETURN n")
-    assert "UNION ALL SELECT key_id, value, 0 FROM node_props_int WHERE node_id =" in sql
-    assert "json_group_object(pk.key, json(CASE WHEN p.j THEN p.v ELSE json_quote(p.v) END))" in sql
+    assert "UNION ALL SELECT key_id, json_quote(value) FROM node_props_int WHERE node_id =" in sql
+    assert "json_group_object(pk.key, json(p.v))" in sql
     assert "EXISTS (SELECT 1 FROM node_props_text WHERE node_id" not in sql
 
 

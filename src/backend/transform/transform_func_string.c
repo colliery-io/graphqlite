@@ -85,7 +85,12 @@ int transform_string_function(cypher_transform_context *ctx, cypher_function_cal
         bool use_json_array_length = false;
         if (func_call->args && func_call->args->count > 0) {
             ast_node *arg = func_call->args->items[0];
-            if (arg->type == AST_NODE_LIST) {
+            if (arg->type == AST_NODE_LIST ||
+                /* A comprehension is a list or null. The CASE below holds the
+                 * argument four times and nests it deeper: it overflowed the
+                 * parser stack of SQLite before 3.46 (GQLITE-T-0564). */
+                arg->type == AST_NODE_LIST_COMPREHENSION ||
+                arg->type == AST_NODE_PATTERN_COMPREHENSION) {
                 use_json_array_length = true;
             } else if (arg->type == AST_NODE_FUNCTION_CALL) {
                 /* Check if the function returns a list (JSON array) */
