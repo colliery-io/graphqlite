@@ -1,9 +1,9 @@
 -- Querying Patterns
 -- Common MATCH patterns for traversing graphs
 --
--- Run with: sqlite3 < examples/03_querying_patterns.sql
+-- Run with: sqlite3 < examples/sql/03_querying_patterns.sql
 
-.load build/graphqlite.dylib
+.load build/graphqlite
 .mode column
 .headers on
 

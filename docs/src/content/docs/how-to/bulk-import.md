@@ -2,7 +2,7 @@
 title: Bulk Importing Data
 ---
 
-For loading large datasets into a GraphQLite graph, the bulk import API is 100–500x faster than issuing individual Cypher `CREATE` statements. This guide covers when to use it, how it works, and a complete worked example.
+For loading large datasets into a GraphQLite graph, the bulk import API is about 50 to 90 times faster on disk (5 to 28 times in memory) than one Cypher `CREATE` per call. This guide covers when to use it, how it works, and a complete worked example.
 
 ## When to Use Bulk Import
 

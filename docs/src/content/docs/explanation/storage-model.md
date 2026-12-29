@@ -241,7 +241,7 @@ The JSON index omits the value because JSON blobs are not comparable as a unit; 
 - Up to 3 inserts into `property_keys` (or cache hits)
 - 3 inserts into the appropriate `node_props_*` tables
 
-That is 7 or more inserts per node. For bulk loading, the Python and Rust bindings provide `insert_nodes_bulk()` and `insert_edges_bulk()` methods that bypass the Cypher parser and use direct SQL within a single `BEGIN IMMEDIATE` transaction. This is 100–500x faster than issuing `CREATE` queries through `cypher()`.
+That is 7 or more inserts per node. For bulk loading, the Python and Rust bindings provide `insert_nodes_bulk()` and `insert_edges_bulk()` methods that bypass the Cypher parser and use direct SQL within a single `BEGIN IMMEDIATE` transaction. On disk this is about 50 to 90 times faster than one `CREATE` per call through `cypher()`; see [Performance Characteristics](../performance/).
 
 **Schema flexibility.** Adding new properties to existing nodes requires no migration. A `Person` node created yesterday with `name` and `age` can have `email` added tomorrow with no schema change. This is a significant advantage for evolving data models.
 

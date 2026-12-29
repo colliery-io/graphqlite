@@ -177,7 +177,7 @@ g.upsert_edges_batch([
 #### Bulk Insert (High Performance)
 
 For maximum throughput when building graphs from external data, use the bulk insert methods.
-These bypass Cypher parsing entirely and use direct SQL, achieving **100-500x faster** insert rates.
+These bypass Cypher parsing entirely and use direct SQL, about 50 to 90 times faster on disk than one `CREATE` per call.
 
 ```rust
 // Bulk insert nodes - returns HashMap<external_id, internal_rowid>
