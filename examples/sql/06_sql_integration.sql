@@ -1,9 +1,9 @@
 -- SQL Integration
 -- Using graph algorithm results in SQL queries
 --
--- Run with: sqlite3 < examples/06_sql_integration.sql
+-- Run with: sqlite3 < examples/sql/06_sql_integration.sql
 
-.load build/graphqlite.dylib
+.load build/graphqlite
 .mode column
 .headers on
 

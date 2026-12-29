@@ -39,7 +39,7 @@ SELECT CASE WHEN instr(json_extract(out, '$[0].column_0'), '.id IN (SELECT npt.n
 
 SELECT 'Test 40.5 - varlen CTE base case is anchored at the bound start node (perf F2):' as test_name;
 WITH r AS (SELECT cypher('EXPLAIN MATCH (a {id: ''e1''})-[:R*1..3]->(b) RETURN count(b)') AS out)
-SELECT CASE WHEN instr(json_extract(out, '$[0].column_0'), 'FROM edges e WHERE e.type = ''R'' AND e.source_id IN (SELECT node_id FROM (SELECT t.node_id FROM node_props_text t') > 0
+SELECT CASE WHEN instr(json_extract(out, '$[0].column_0'), 'FROM edges e WHERE e.type = ''R'' AND e.source_id IN (SELECT _a.node_id FROM (SELECT t.node_id FROM node_props_text t') > 0
             THEN 'PASS: anchored' ELSE json_extract('FAIL: ' || out, '$') END AS result FROM r;
 
 SELECT cypher('MATCH (n) DETACH DELETE n') AS cleanup;

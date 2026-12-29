@@ -47,6 +47,24 @@ Queries that Cypher refuses and GraphQLite ran now fail (GQLITE-T-0539):
 
 ### Fixed
 
+- **"parser stack overflow" on SQLite 3.45:** a path pattern inside a list
+  comprehension, such as `[x IN nodes(p) | size([q = (x)-->() | q])]`, failed
+  on SQLite before 3.46. The SQL for nodes, relationships and pattern
+  comprehensions is less nested (GQLITE-T-0564).
+- **`make test-functional` ran no file where `/bin/sh` is dash** (Ubuntu) and
+  passed. It runs them, and fails when none ran (GQLITE-T-0563).
+- **A pattern with its filter on the right end was slow** (GQLITE-T-0560):
+  `MATCH (a:P)-[:R]->(b:P {i: 500})` read every `P` and its relationships.
+  The match now starts at the end that has a property to look up, or that an
+  earlier clause bound. Without an `ORDER BY`, rows can come in another order.
+- **Lookups that start a query or a walk** (GQLITE-T-0559): `WHERE n.k = $p`
+  uses the property index (only a literal did). A variable-length walk starts
+  from the nodes that a `WHERE`, an earlier `MATCH` or a `WITH` gives, not
+  from every node with the label.
+- **A stored list or map against a parameter** (GQLITE-T-0562):
+  `WHERE n.l = $l` compared JSON text, so `[1, 2]` as Python writes it did not
+  equal the stored list. It compares the elements. `MATCH (n {l: $l})-[*]->(m)`
+  found no start node.
 - **Variable-length walks from a few start nodes were slow** (GQLITE-T-0558):
   `MATCH (a:P) WHERE a.i <= 50 MATCH (a)-[:NEXT*1..3]->(b)` on 3,000 nodes
   took 5.3 s and now takes 21 ms. Each step of the walk now looks up the

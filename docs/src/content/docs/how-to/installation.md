@@ -12,11 +12,14 @@ Install from PyPI:
 pip install graphqlite
 ```
 
-This installs pre-built binaries for:
+GraphQLite needs Python 3.12 or later. The wheels hold pre-built binaries for:
 
-- macOS (arm64, x86_64)
+- macOS (arm64)
 - Linux (x86_64, aarch64)
 - Windows (x86_64)
+
+There is no wheel for an Intel Mac. Install the extension with Homebrew or
+build it from source, then set `GRAPHQLITE_EXTENSION_PATH`.
 
 ### Optional Dependencies
 
@@ -44,21 +47,21 @@ Add to your `Cargo.toml`:
 
 ```toml
 [dependencies]
-graphqlite = "0.3"
+graphqlite = "1"
 ```
 
 The `bundled-extension` feature is enabled by default. It bundles the compiled extension directly into your binary so no separate `.so`/`.dylib` file is needed at runtime:
 
 ```toml
 [dependencies]
-graphqlite = { version = "0.3", features = ["bundled-extension"] }
+graphqlite = { version = "1", features = ["bundled-extension"] }
 ```
 
 To use an external extension at runtime instead, disable the default features:
 
 ```toml
 [dependencies]
-graphqlite = { version = "0.3", default-features = false }
+graphqlite = { version = "1", default-features = false }
 ```
 
 ## From Source
@@ -81,6 +84,10 @@ SQLite's JSON subtypes (`SQLITE_RESULT_SUBTYPE`, 3.45); with an older
 SQLite, lists, maps and nodes inside lists come back wrong. `angreal test
 sqlite-matrix` runs the tests on 3.45.1, 3.46.1, 3.50.4, 3.53.4 and the
 newest release.
+
+SQLite 3.45 has a fixed limit on how deeply SQL can nest. A query with
+several list or pattern comprehensions inside each other can reach it and
+fail with `parser stack overflow`. SQLite 3.46 and later have no such limit.
 
 ### macOS
 
@@ -238,7 +245,7 @@ You can pass this path to other tools or languages that need to load the extensi
   export DYLD_LIBRARY_PATH="$(brew --prefix sqlite)/lib:$DYLD_LIBRARY_PATH"
   ```
 
-- Apple Silicon (M1/M2/M3) and Intel builds are separate; PyPI ships a universal wheel containing both.
+- Apple Silicon and Intel builds are separate. PyPI has a wheel for Apple Silicon only.
 
 ### Linux
 
@@ -292,9 +299,9 @@ When building from source for use with the Rust crate, run `make install-bundled
 
 ### SQLite version too old
 
-GraphQLite requires SQLite 3.35 or later for JSON function support. Check your SQLite version:
+GraphQLite requires SQLite 3.45 or later: with an older one, lists, maps and nodes inside lists come back wrong. Check your SQLite version:
 
 ```python
 import sqlite3
-print(sqlite3.sqlite_version)  # Should be 3.35.0 or higher
+print(sqlite3.sqlite_version)  # Should be 3.45.0 or higher
 ```

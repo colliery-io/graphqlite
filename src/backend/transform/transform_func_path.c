@@ -94,12 +94,16 @@ static int emit_registered_path_members(cypher_transform_context *ctx, transform
      * and a fixed part can match while a variable-length part does not,
      * Match7 [19]). */
     char null_guard[1024] = "";
+    /* A path of a pattern comprehension comes from an inner join: it is never
+     * null, and the CASE nests the parser deeper (GQLITE-T-0564). */
+    bool never_null = false;
     for (int i = 0; i < path_var->path_elements->count; i++) {
         ast_node *el = path_var->path_elements->items[i];
         if (el->type != AST_NODE_REL_PATTERN) continue;
         cypher_rel_pattern *rp = (cypher_rel_pattern*)el;
         const char *a = rp->variable ? transform_var_get_alias(ctx->var_ctx, rp->variable) : NULL;
         if (!a) continue;
+        if (strncmp(a, "_pc_e", 5) == 0) { never_null = true; continue; }
         size_t len = strlen(null_guard);
         snprintf(null_guard + len, sizeof(null_guard) - len, "%s%s.%s IS NULL",
                  len ? " OR " : "", a, rp->varlen ? "elem_ids" : "id");
@@ -114,7 +118,7 @@ static int emit_registered_path_members(cypher_transform_context *ctx, transform
             /* A node from WITH: its alias is the id column itself (Path1 [1]). */
             bool a_is_id = a && np->variable &&
                 (transform_var_alias_is_id(ctx->var_ctx, np->variable) || strchr(a, '.'));
-            if (!null_guard[0] && a) snprintf(null_guard, sizeof(null_guard), a_is_id ? "%s IS NULL" : "%s.id IS NULL", a);
+            if (!null_guard[0] && !never_null && a) snprintf(null_guard, sizeof(null_guard), a_is_id ? "%s IS NULL" : "%s.id IS NULL", a);
             const char *after_varlen = prev_varlen;
             prev_varlen = NULL;
             if (!want_nodes) continue;
@@ -167,8 +171,8 @@ static int emit_registered_path_members(cypher_transform_context *ctx, transform
         return 0;
     }
 
-    char *ej = want_nodes ? gql_sql_node_json_expr("", "_pm.v")
-                          : gql_sql_edge_json_expr("", "e.id", "e.type", "e.source_id", "e.target_id");
+    char *ej = want_nodes ? gql_sql_node_json_text("", "_pm.v")
+                          : gql_sql_edge_json_text("", "e.id", "e.type", "e.source_id", "e.target_id");
     if (!ej) { dbuf_free(&u); return -1; }
     /* A null path (OPTIONAL pattern that did not match) gives null. */
     if (null_guard[0]) append_sql(ctx, "(CASE WHEN %s THEN NULL ELSE ", null_guard);
@@ -193,8 +197,8 @@ static int emit_json_path_members(cypher_transform_context *ctx, ast_node *arg, 
 {
     char *v = cypher_transform_capture_expression(ctx, arg);
     if (!v) return -1;
-    char *ej = want_nodes ? gql_sql_node_json_expr("", "je.value")
-                          : gql_sql_edge_json_expr("", "e.id", "e.type", "e.source_id", "e.target_id");
+    char *ej = want_nodes ? gql_sql_node_json_text("", "je.value")
+                          : gql_sql_edge_json_text("", "e.id", "e.type", "e.source_id", "e.target_id");
     if (!ej) { free(v); return -1; }
     append_sql(ctx,
         "(CASE WHEN %s IS NULL THEN NULL"

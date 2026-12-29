@@ -10,11 +10,15 @@
  * The properties object is built from the five typed property tables by
  * entity id (a range scan on each (id, key_id) primary key) joined to
  * property_keys, instead of scanning all of property_keys and probing ten
- * indexes per key (O(nodes x global keys)). SQLite drops JSON subtypes across
- * the UNION ALL, so json() is re-applied at the aggregate: bool and json rows
- * carry a flag and are parsed as JSON, scalar rows go through json_quote()
- * so ints, reals and text keep their type. ORDER BY key_id preserves the
- * previous key order (property_keys rowid order).
+ * indexes per key (O(nodes x global keys)). Each row gives its value as JSON
+ * text: scalar rows go through json_quote() so ints, reals and text keep
+ * their type. SQLite drops JSON subtypes across the UNION ALL, so json() is
+ * re-applied at the aggregate. ORDER BY key_id preserves the previous key
+ * order (property_keys rowid order).
+ *
+ * Keep this SQL shallow: it is the innermost part of most statements, and
+ * SQLite before 3.46 has a parser stack of 100 entries that does not grow
+ * ("parser stack overflow", GQLITE-T-0564).
  *
  * The labels and properties aggregates sit in scalar subqueries, which drop
  * the JSON subtype from SQLite 3.54.1 (GQLITE-A-0007, GQLITE-T-0453). So the
@@ -49,20 +53,20 @@ static inline char *gql_sql_vasprintf(const char *fmt, ...)
     return out;
 }
 
-/* COALESCE((SELECT json_group_object(...) ...), '{}') for one entity: the
- * properties object as JSON text, spliced into the entity text below.
+/* (SELECT json_group_object(...) ...) for one entity: the properties object
+ * as JSON text ('{}' with no property), spliced into the entity text below.
  * kind is "node" or "edge"; id_col is "node_id" or "edge_id". */
 static inline char *gql_sql_props_expr(const char *kind, const char *id_col,
                                        const char *gprefix, const char *id_expr)
 {
     return gql_sql_vasprintf(
-        "COALESCE((SELECT json_group_object(pk.key, json(CASE WHEN p.j THEN p.v ELSE json_quote(p.v) END)) FROM ("
-        "SELECT key_id, value AS v, 0 AS j FROM %s%s_props_text WHERE %s = %s "
-        "UNION ALL SELECT key_id, value, 0 FROM %s%s_props_int WHERE %s = %s "
-        "UNION ALL SELECT key_id, value, 0 FROM %s%s_props_real WHERE %s = %s "
-        "UNION ALL SELECT key_id, CASE WHEN value THEN 'true' ELSE 'false' END, 1 FROM %s%s_props_bool WHERE %s = %s "
-        "UNION ALL SELECT key_id, value, 1 FROM %s%s_props_json WHERE %s = %s "
-        "ORDER BY 1) p JOIN %sproperty_keys pk ON pk.id = p.key_id), '{}')",
+        "(SELECT json_group_object(pk.key, json(p.v)) FROM ("
+        "SELECT key_id, json_quote(value) AS v FROM %s%s_props_text WHERE %s = %s "
+        "UNION ALL SELECT key_id, json_quote(value) FROM %s%s_props_int WHERE %s = %s "
+        "UNION ALL SELECT key_id, json_quote(value) FROM %s%s_props_real WHERE %s = %s "
+        "UNION ALL SELECT key_id, CASE WHEN value THEN 'true' ELSE 'false' END FROM %s%s_props_bool WHERE %s = %s "
+        "UNION ALL SELECT key_id, value FROM %s%s_props_json WHERE %s = %s "
+        "ORDER BY 1) p JOIN %sproperty_keys pk ON pk.id = p.key_id)",
         gprefix, kind, id_col, id_expr,
         gprefix, kind, id_col, id_expr,
         gprefix, kind, id_col, id_expr,
@@ -71,15 +75,25 @@ static inline char *gql_sql_props_expr(const char *kind, const char *id_col,
         gprefix);
 }
 
+/* The _text forms give the entity as JSON text with no subtype, for a caller
+ * that puts json() around it; the _expr forms tag it. */
+static inline char *gql_sql_tag_json(char *text)
+{
+    if (!text) return NULL;
+    char *out = gql_sql_vasprintf("_gql_retag(%s, 'json')", text);
+    free(text);
+    return out;
+}
+
 /* {"id":..,"labels":[..],"properties":{..}} for a node. */
-static inline char *gql_sql_node_json_expr(const char *gprefix, const char *id_expr)
+static inline char *gql_sql_node_json_text(const char *gprefix, const char *id_expr)
 {
     char *props = gql_sql_props_expr("node", "node_id", gprefix, id_expr);
     if (!props) return NULL;
     char *out = gql_sql_vasprintf(
-        "_gql_retag('{\"id\":' || (%s) || ',\"labels\":' || "
-        "COALESCE((SELECT json_group_array(label) FROM %snode_labels WHERE node_id = %s), '[]') || "
-        "',\"properties\":' || %s || '}', 'json')",
+        "'{\"id\":' || (%s) || ',\"labels\":' || "
+        "(SELECT json_group_array(label) FROM %snode_labels WHERE node_id = %s) || "
+        "',\"properties\":' || %s || '}'",
         id_expr, gprefix, id_expr, props);
     free(props);
     return out;
@@ -87,19 +101,31 @@ static inline char *gql_sql_node_json_expr(const char *gprefix, const char *id_e
 
 /* {"id":..,"type":..,"startNode":..,"endNode":..,"properties":{..}} for an
  * edge. type/start/end are SQL expressions. */
-static inline char *gql_sql_edge_json_expr(const char *gprefix, const char *id_expr,
+static inline char *gql_sql_edge_json_text(const char *gprefix, const char *id_expr,
                                            const char *type_expr, const char *start_expr,
                                            const char *end_expr)
 {
     char *props = gql_sql_props_expr("edge", "edge_id", gprefix, id_expr);
     if (!props) return NULL;
     char *out = gql_sql_vasprintf(
-        "_gql_retag('{\"id\":' || (%s) || ',\"type\":' || json_quote(%s) || "
+        "'{\"id\":' || (%s) || ',\"type\":' || json_quote(%s) || "
         "',\"startNode\":' || (%s) || ',\"endNode\":' || (%s) || "
-        "',\"properties\":' || %s || '}', 'json')",
+        "',\"properties\":' || %s || '}'",
         id_expr, type_expr, start_expr, end_expr, props);
     free(props);
     return out;
+}
+
+static inline char *gql_sql_node_json_expr(const char *gprefix, const char *id_expr)
+{
+    return gql_sql_tag_json(gql_sql_node_json_text(gprefix, id_expr));
+}
+
+static inline char *gql_sql_edge_json_expr(const char *gprefix, const char *id_expr,
+                                           const char *type_expr, const char *start_expr,
+                                           const char *end_expr)
+{
+    return gql_sql_tag_json(gql_sql_edge_json_text(gprefix, id_expr, type_expr, start_expr, end_expr));
 }
 
 #endif /* GQL_ENTITY_JSON_SQL_H */

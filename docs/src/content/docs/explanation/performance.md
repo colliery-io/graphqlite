@@ -6,22 +6,39 @@ GraphQLite's performance profile is shaped by three factors: the overhead of the
 
 ## Benchmark Reference Numbers
 
-These figures come from a single-core MacBook workload with an in-memory SQLite database (`:memory:`). Disk-backed databases will be faster with WAL mode enabled and slower when the OS page cache is cold.
+Measured on an Apple M1 Max with a release build, SQLite 3.47.1 and an in-memory database, on 2026-12-29. Other programs ran at the same time, so an idle machine can be faster. The graph is random: uniform edges, 5 per node on average, one label and one integer property. Each query time is the median of 3 to 5 runs on a warm database. PageRank, connected components and Louvain are the median of 3 runs on the small graph and 1 run on the large graph.
 
-| Operation | Typical latency |
-|---|---|
-| Extension loading (schema init) | ~5ms (once per connection) |
-| Simple `CREATE (:Person {name: 'Alice'})` | 0.5–1ms |
-| Simple `MATCH (n:Person) RETURN n.name` (10 nodes) | 0.5–2ms |
-| `MATCH (a)-[:KNOWS]->(b) RETURN b.name` (100 relationships) | 1–5ms |
-| Bulk insert via Python `insert_nodes_bulk()` | 100–500x faster than Cypher CREATE |
-| `gql_load_graph()` on 100K nodes/edges | ~50–100ms |
-| PageRank on 100K nodes | ~180ms |
-| PageRank on 1M nodes | ~38s |
-| Property key cache lookup (hit) | O(1), no SQL |
-| Property key cache lookup (miss) | 1 SQL roundtrip to `property_keys` |
+| Operation | 100K nodes, 500K edges | 1M nodes, 5M edges |
+|---|---|---|
+| 1 hop from a node found by property | 0.02 ms | 0.04 ms |
+| 1 hop to a node found by property | 0.03 ms | 0.03 ms |
+| 2 hops | 0.06 ms | 0.05 ms |
+| `[:R*1..3]`, about 100 to 200 walks | 1.3 ms | 0.7 ms |
+| `[:R*1..5]`, about 3,000 to 5,000 walks | 37 ms | 23 ms |
+| `gql_load_graph()` | 0.31 s | 5.7 s |
+| PageRank, 20 iterations, graph loaded | 0.07 s | 0.78 s |
+| Connected components, graph loaded | 0.04 s | 0.44 s |
+| Louvain, graph loaded | 1.3 s | 24 s |
+| Peak memory of the process, database included | 133 MB | 750 MB |
 
-The 5ms extension loading cost is a one-time expense per connection. After the first `cypher()` call, the executor is cached and reused for all subsequent calls on the same connection.
+Run them yourself:
+
+```bash
+angreal build extension --release
+GRAPHQLITE_EXTENSION_PATH=build/graphqlite.dylib \
+    python tests/performance/python/bench_reference.py --nodes 1000000 --edges 5000000
+```
+
+The cost of a traversal follows the number of walks it finds, not the size of the graph, when a property or an earlier clause gives one end of the pattern. A graph with hubs (nodes with thousands of relationships) finds many more walks than this random one.
+
+## Where a Match Starts
+
+SQLite joins the parts of a pattern in the order that GraphQLite writes them, so the start of the pattern matters:
+
+- A pattern starts at its left end. When only the right end has a property to look up, or is bound by an earlier clause, it starts there: `(a:P)-[:R]->(b:P {i: 500})` and `(b:P {i: 500})<-[:R]-(a:P)` take the same time.
+- A named path, a named variable-length relationship and an `OPTIONAL MATCH` always start at the left end. Write the selective node first.
+- When the selective node is in the middle of a pattern, split the pattern at that node: `MATCH (m:P {i: 500}) MATCH (a)-[:R]->(m) MATCH (m)-[:R]->(b)`. Separate `MATCH` clauses can use the same relationship twice, for example a self-loop on `m`.
+- An index answers `=`, `<`, `<=`, `>` and `>=` with a literal, and `=` with a parameter, in conditions joined by `AND`.
 
 ## The CSR Graph Cache
 
@@ -38,22 +55,24 @@ The result is two arrays (`row_ptr` and `col_idx`) where `row_ptr[i]` is the off
 
 ### When to Load
 
-The cache must be loaded before running any algorithm, and must be refreshed after structural changes (adding or deleting nodes or edges). The cache persists for the lifetime of the connection; a stale cache causes algorithms to operate on the graph state at the time of the last load, silently ignoring newer data.
+Loading is optional: without a loaded graph, each algorithm call loads the graph for itself and frees it after. Load it once when you run more than one algorithm.
+
+A Cypher write on the same connection marks the loaded graph as stale, and the next algorithm call rebuilds it. After a write that does not go through `cypher()` (raw SQL, or another connection), call `gql_reload_graph()`.
 
 For cache management instructions — when and how to call `gql_load_graph()`, `gql_reload_graph()`, and `gql_unload_graph()` — see [Using Graph Algorithms](../../how-to/graph-algorithms/).
 
 ### Memory Implications
 
-The CSR graph holds two integer arrays of length `edge_count` (for `col_idx` and `in_col_idx`) and one array of length `node_count + 1` (for `row_ptr` and `in_row_ptr`). For a graph with N nodes and E edges:
+For a graph with N nodes and E edges, the CSR graph holds:
 
-- `row_ptr` arrays: 2 × (N+1) × 4 bytes ≈ 8N bytes
-- `col_idx` arrays: 2 × E × 4 bytes ≈ 8E bytes
-- Node ID array: N × 4 bytes ≈ 4N bytes
-- Hash table: ~4 × N × 4 bytes ≈ 16N bytes (open addressing, load factor ~25%)
+- Three arrays per edge (outgoing neighbour, incoming neighbour, edge id): 12E bytes
+- Two offset arrays, the node ids and two arrays of pointers to the user ids: 28N bytes
+- Hash tables from node id and user id to array index
+- The user ids themselves, as text
 
-A graph with 1M nodes and 5M edges uses approximately 60MB of heap memory for the CSR structure. The user-defined ID strings (if present) add additional allocation per node.
+For 1M nodes and 5M edges the edge arrays are 60 MB and the node arrays 28 MB, before the hash tables and the id text.
 
-If memory is constrained, `gql_unload_graph()` can be called after algorithm runs to free the CSR heap allocation. The trade-off is that the next algorithm call will require a full reload from the database tables. On a 1M-node graph, `gql_load_graph()` takes approximately 50–100ms, so unloading between algorithm calls is only worthwhile when memory pressure is severe.
+If memory is constrained, `gql_unload_graph()` can be called after algorithm runs to free the CSR heap allocation. The trade-off is that the next algorithm call will require a full reload from the database tables. On 1M nodes and 5M edges the load took 5.7 s, so unload between algorithm calls only when memory is short.
 
 ## Property Key Cache
 
@@ -93,7 +112,16 @@ g.insert_edges_bulk([
 
 The transaction amortises the cost of page writes across thousands of rows. The `id_map` dictionary eliminates the need for a `SELECT node_id FROM node_props_text WHERE value = ?` lookup per edge source and target.
 
-Benchmarks show 100–500x throughput improvement for bulk loads compared to equivalent Cypher CREATE queries. For a graph with 100K nodes and 500K edges, bulk insert completes in seconds; Cypher CREATE would take minutes.
+Measured with 20,000 nodes of three properties and 20,000 relationships of one property, against one parameterised `CREATE` per call:
+
+| | Bulk | `CREATE` | Ratio |
+|---|---|---|---|
+| Nodes, in memory | 58,000/s | 12,000/s | 5x |
+| Relationships, in memory | 96,000/s | 3,400/s | 28x |
+| Nodes, on disk | 54,000/s | 1,100/s | 51x |
+| Relationships, on disk | 82,000/s | 900/s | 89x |
+
+On disk, each `CREATE` outside a transaction is its own commit. Put many of them in one transaction to remove most of that cost.
 
 The Rust binding offers the equivalent `Graph::insert_nodes_bulk()` method with the same semantics.
 
@@ -127,9 +155,9 @@ For the specific PRAGMA values to use and when to apply each setting, see the [h
 
 **10K–100K nodes**: Property lookup correlated subqueries become noticeable. Queries that return many rows with many properties per row can take 5–50ms. The covering indexes keep most lookups out of the table heap, but the sheer number of subquery evaluations adds up. Bulk insert becomes worthwhile at this scale.
 
-**100K–1M nodes**: The EAV fan-out is the dominant cost. A full-graph scan (no label filter, no index pushdown) requires visiting every row in the relevant label and property tables. Graph algorithms should always operate via the CSR cache at this scale, not via Cypher queries that generate SQL. PageRank on 100K nodes via CSR takes ~180ms; the equivalent SQL-based traversal would be orders of magnitude slower.
+**100K–1M nodes**: The EAV fan-out is the dominant cost. A full-graph scan (no label filter, no index pushdown) requires visiting every row in the relevant label and property tables. Graph algorithms should always operate via the CSR cache at this scale, not via Cypher queries that generate SQL.
 
-**Above 1M nodes**: Memory usage for the CSR cache becomes significant (60MB+ for 1M nodes, 5M edges). Disk-backed databases benefit strongly from WAL mode and a large page cache. PageRank on 1M nodes takes ~38s on a single core. For workloads at this scale, consider whether batching algorithm results, pre-computing centrality scores and storing them as properties, or partitioning the graph into sub-graphs makes sense for your use case.
+**Above 1M nodes**: Memory usage for the CSR cache becomes significant (about 100 MB for 1M nodes, 5M edges). Disk-backed databases benefit strongly from WAL mode and a large page cache. Louvain on 1M nodes and 5M edges takes about 24 s on a single core. For workloads at this scale, consider whether batching algorithm results, pre-computing centrality scores and storing them as properties, or partitioning the graph into sub-graphs makes sense for your use case.
 
 ## Memory Usage Guidelines
 
@@ -137,8 +165,8 @@ For the specific PRAGMA values to use and when to apply each setting, see the [h
 |---|---|
 | `cypher_executor` struct | ~1KB (plus schema manager) |
 | Property key cache (1024 slots) | ~50KB empty, grows with distinct keys |
-| CSR graph (N nodes, E edges) | ~(20N + 8E) bytes |
+| CSR graph (N nodes, E edges) | (28N + 12E) bytes, plus hash tables and id text |
 | SQL buffer per query | 1–50KB depending on query complexity |
 | Result data | Proportional to row count × column count |
 
-For a graph with 100K nodes and 500K edges, the CSR cache uses approximately 6MB. The property key cache for a graph with 100 distinct property names uses approximately 100KB. The executor and schema manager overhead is negligible.
+For a graph with 100K nodes and 500K edges, the arrays of the CSR cache use approximately 9 MB. The property key cache for a graph with 100 distinct property names uses approximately 100KB. The executor and schema manager overhead is negligible.

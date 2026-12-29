@@ -1,9 +1,9 @@
 -- Getting Started with GraphQLite
 -- Basic graph operations using Cypher queries
 --
--- Run with: sqlite3 < examples/01_getting_started.sql
+-- Run with: sqlite3 < examples/sql/01_getting_started.sql
 
-.load build/graphqlite.dylib
+.load build/graphqlite
 
 -- Create some nodes
 SELECT cypher('CREATE (a:Person {name: "Alice", age: 30})');

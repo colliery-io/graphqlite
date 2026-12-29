@@ -1,9 +1,9 @@
 -- Building Graphs with Raw SQL
 -- For bulk loading, raw INSERT is faster than Cypher CREATE
 --
--- Run with: sqlite3 < examples/02_building_graphs.sql
+-- Run with: sqlite3 < examples/sql/02_building_graphs.sql
 
-.load build/graphqlite.dylib
+.load build/graphqlite
 .mode column
 .headers on
 

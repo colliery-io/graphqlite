@@ -1,9 +1,9 @@
 -- Aggregations
 -- Using count, sum, min, max, avg, and collect
 --
--- Run with: sqlite3 < examples/04_aggregations.sql
+-- Run with: sqlite3 < examples/sql/04_aggregations.sql
 
-.load build/graphqlite.dylib
+.load build/graphqlite
 .mode column
 .headers on
 

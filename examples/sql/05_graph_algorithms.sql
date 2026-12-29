@@ -1,9 +1,9 @@
 -- Graph Algorithms
 -- PageRank and community detection
 --
--- Run with: sqlite3 < examples/05_graph_algorithms.sql
+-- Run with: sqlite3 < examples/sql/05_graph_algorithms.sql
 
-.load build/graphqlite.dylib
+.load build/graphqlite
 .mode column
 .headers on
 

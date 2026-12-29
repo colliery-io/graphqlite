@@ -120,6 +120,8 @@ static int generate_node_match(cypher_transform_context *ctx, cypher_node_patter
 /* Perf review F2 (defined further down, used by generate_node_match) */
 static void stash_consumed_anchor(cypher_transform_context *ctx, const char *alias,
                                   const char *key, cypher_literal *lit);
+static void anchor_where_lookups(cypher_transform_context *ctx, const ast_node *w, const char *var,
+                                 dynamic_buffer *out, int *emitted);
 
 /* An inline property pair that generate_node_match used as the driving JOIN.
  * The pair is recorded in the context, not removed from the AST: the same
@@ -316,9 +318,113 @@ static void optional_lift_inline_properties(cypher_transform_context *ctx, cyphe
     }
 }
 
+/* Does `e` read the variable `var` directly: `var`, `var.k` or `f(var)`? */
+static bool expr_reads_var(const ast_node *e, const char *var)
+{
+    if (!e || !var) return false;
+    if (e->type == AST_NODE_IDENTIFIER) {
+        const cypher_identifier *id = (const cypher_identifier*)e;
+        return id->name && strcmp(id->name, var) == 0;
+    }
+    if (e->type == AST_NODE_PROPERTY) return expr_reads_var(((const cypher_property*)e)->expr, var);
+    if (e->type == AST_NODE_FUNCTION_CALL) {
+        const cypher_function_call *f = (const cypher_function_call*)e;
+        for (int i = 0; f->args && i < f->args->count; i++)
+            if (expr_reads_var(f->args->items[i], var)) return true;
+    }
+    return false;
+}
+
+static bool is_lookup_value(const ast_node *e)
+{
+    if (!e) return false;
+    if (e->type == AST_NODE_PARAMETER) return true;
+    return e->type == AST_NODE_LITERAL &&
+           ((const cypher_literal*)e)->literal_type != LITERAL_NULL;
+}
+
+/* An AND-ed condition of the WHERE that pins `var`. `strict`: only
+ * `var.k = <literal or parameter>`, which an index answers. Otherwise any
+ * `=` or IN that reads the variable. */
+static bool where_pins_var(const ast_node *w, const char *var, bool strict)
+{
+    if (!w || !var || w->type != AST_NODE_BINARY_OP) return false;
+    const cypher_binary_op *op = (const cypher_binary_op*)w;
+    if (op->op_type == BINARY_OP_AND)
+        return where_pins_var(op->left, var, strict) || where_pins_var(op->right, var, strict);
+    if (op->op_type != BINARY_OP_EQ && (strict || op->op_type != BINARY_OP_IN)) return false;
+    if (!strict) return expr_reads_var(op->left, var) || expr_reads_var(op->right, var);
+    const ast_node *l = op->left, *r = op->right;
+    if (l && l->type != AST_NODE_PROPERTY) { const ast_node *t = l; l = r; r = t; }
+    return l && l->type == AST_NODE_PROPERTY && is_lookup_value(r) &&
+           ((const cypher_property*)l)->expr &&
+           ((const cypher_property*)l)->expr->type == AST_NODE_IDENTIFIER &&
+           expr_reads_var(l, var);
+}
+
+/* Is this end of a pattern selective: bound by an earlier clause, or with a
+ * property to look up? `strict` as in where_pins_var. */
+static bool path_end_is_pinned(cypher_transform_context *ctx, const cypher_node_pattern *np,
+                               const ast_node *where, bool strict)
+{
+    if (np->variable && transform_var_lookup(ctx->var_ctx, np->variable)) return true;
+    if (np->properties) {
+        if (!strict || np->properties->type != AST_NODE_MAP) return !strict;
+        const cypher_map *map = (const cypher_map*)np->properties;
+        for (int k = 0; map->pairs && k < map->pairs->count; k++) {
+            const cypher_map_pair *pair = (const cypher_map_pair*)map->pairs->items[k];
+            if (pair && pair->key && is_lookup_value(pair->value)) return true;
+        }
+    }
+    return where_pins_var(where, np->variable, strict);
+}
+
+/* The joins of a pattern are CROSS JOINs, so SQLite walks it as written:
+ * `(a:P)-[:R]->(b:P {i: 500})` read every P and its relationships to find
+ * one b (2.6 s on 100,000 nodes; 0.03 ms written from b). When only the
+ * right end is pinned, turn the pattern round: `(b)<-[:R]-(a)` is the same
+ * pattern. Not for a named path (the order of its elements is its value),
+ * a named variable-length relationship (the order of its list), a shortest path,
+ * or a relationship bound before (GQLITE-T-0560). */
+static void start_paths_at_pinned_end(cypher_transform_context *ctx, cypher_match *match)
+{
+    for (int pi = 0; match->pattern && pi < match->pattern->count; pi++) {
+        ast_node *pn = match->pattern->items[pi];
+        if (!pn || pn->type != AST_NODE_PATH) continue;
+        cypher_path *path = (cypher_path*)pn;
+        int n = path->elements ? path->elements->count : 0;
+        if (n < 3 || path->var_name || path->type != PATH_TYPE_NORMAL) continue;
+        bool plain = true;
+        for (int i = 0; i < n && plain; i++) {
+            ast_node *el = path->elements->items[i];
+            if (!el || el->type != (i % 2 ? AST_NODE_REL_PATTERN : AST_NODE_NODE_PATTERN)) { plain = false; break; }
+            if (i % 2) {
+                cypher_rel_pattern *r = (cypher_rel_pattern*)el;
+                if ((r->varlen && r->variable) || (r->variable && transform_var_lookup(ctx->var_ctx, r->variable))) plain = false;
+            }
+        }
+        if (!plain) continue;
+        if (path_end_is_pinned(ctx, (cypher_node_pattern*)path->elements->items[0], match->where, false) ||
+            !path_end_is_pinned(ctx, (cypher_node_pattern*)path->elements->items[n - 1], match->where, true))
+            continue;
+        for (int i = 0, j = n - 1; i < j; i++, j--) {
+            ast_node *t = path->elements->items[i];
+            path->elements->items[i] = path->elements->items[j];
+            path->elements->items[j] = t;
+        }
+        for (int i = 1; i < n; i += 2) {
+            cypher_rel_pattern *r = (cypher_rel_pattern*)path->elements->items[i];
+            bool left = r->left_arrow;
+            r->left_arrow = r->right_arrow;
+            r->right_arrow = left;
+        }
+    }
+}
+
 int transform_match_clause(cypher_transform_context *ctx, cypher_match *match)
 {
     if (ctx && match && match->optional) optional_lift_inline_properties(ctx, match);
+    else if (ctx && match) start_paths_at_pinned_end(ctx, match);
 
     /* Joins before this clause: only a MATCH that starts the query groups its
      * leading-OPTIONAL joins (Graph6 [6], not Aggregation5 [2]). */
@@ -355,17 +461,34 @@ int transform_match_clause(cypher_transform_context *ctx, cypher_match *match)
     int anon_run = ctx->anon_node_counter;
 
     /* Process each pattern in the MATCH - this only adds table joins */
+    const ast_node *outer_where = ctx->match_where;
+    ctx->match_where = match->optional ? NULL : match->where;
     for (int i = 0; i < match->pattern->count; i++) {
         ast_node *pattern = match->pattern->items[i];
 
         if (pattern->type != AST_NODE_PATH) {
             ctx->has_error = true;
             ctx->error_message = strdup("Invalid pattern type in MATCH");
+            ctx->match_where = outer_where;
             return -1;
         }
 
         if (transform_match_pattern(ctx, pattern, match->optional) < 0) {
+            ctx->match_where = outer_where;
             return -1;
+        }
+    }
+    ctx->match_where = outer_where;
+
+    /* A walk of a later clause can start at a node this WHERE pins. Only for
+     * a variable that this clause made: in a subquery, a WHERE on a variable
+     * from outside must not reach the clauses after the subquery. */
+    if (!match->optional && match->where) {
+        int n_vars = transform_var_count(ctx->var_ctx);
+        for (int i = var_count_before; i < n_vars; i++) {
+            transform_var *v = transform_var_at(ctx->var_ctx, i);
+            if (v && v->name && v->kind == VAR_KIND_NODE)
+                anchor_where_lookups(ctx, match->where, v->name, NULL, NULL);
         }
     }
 
@@ -2662,9 +2785,8 @@ static int generate_node_match(cypher_transform_context *ctx, cypher_node_patter
  * pattern node's inline property map (literals and parameters), so the
  * varlen CTE can anchor its base case at the bound start node instead of
  * seeding a walk from every edge in the graph. Multiple pairs are
- * INTERSECTed; each pair is wrapped in its own subquery so compound
- * associativity cannot mix INTERSECT into a UNION ALL chain. Returns true
- * if at least one usable pair was emitted into `out`. */
+ * ANDed: the first drives the set, the others and the labels filter it.
+ * Returns true if at least one usable pair or label was emitted into `out`. */
 static bool literal_anchor_fragment(const char *key, cypher_literal *lit, dynamic_buffer *out)
 {
     const char *tbl = NULL;
@@ -2692,6 +2814,25 @@ static bool literal_anchor_fragment(const char *key, cypher_literal *lit, dynami
     return true;
 }
 
+/* The nodes whose property `key_sql` (escaped) can equal a parameter. For a
+ * list or a map: each node with a value of that kind, and the filter on the
+ * node compares the elements (GQLITE-T-0562). */
+void param_equality_node_ids(const char *key_sql, const char *param, dynamic_buffer *out)
+{
+    static const char *const src[][2] = {
+        {"text", "text"}, {"int", "num"}, {"real", "num"}, {"bool", "bool"}};
+    for (int i = 0; i < 4; i++)
+        dbuf_appendf(out,
+            "%sSELECT t.node_id FROM node_props_%s t JOIN property_keys pk ON pk.id = t.key_id "
+            "WHERE pk.key = '%s' AND t.value = :%s AND :%s__gqlt = '%s'",
+            i > 0 ? " UNION ALL " : "", src[i][0], key_sql, param, param, src[i][1]);
+    dbuf_appendf(out, " UNION ALL SELECT t.node_id FROM node_props_json t "
+                      "JOIN property_keys pk ON pk.id = t.key_id "
+                      "WHERE pk.key = '%s' AND :%s__gqlt IN ('json', 'text')", key_sql, param);
+}
+
+static void stash_anchor(cypher_transform_context *ctx, const char *alias, const char *ids_sql);
+
 /* Remember the anchor fragment for a literal pair that generate_node_match
  * is about to consume (mark_pair_consumed), keyed by the node alias. */
 static void stash_consumed_anchor(cypher_transform_context *ctx, const char *alias,
@@ -2700,23 +2841,77 @@ static void stash_consumed_anchor(cypher_transform_context *ctx, const char *ali
     if (!ctx || !alias || !key || !lit) return;
     dynamic_buffer one;
     dbuf_init(&one);
-    if (!literal_anchor_fragment(key, lit, &one)) { dbuf_free(&one); return; }
+    if (literal_anchor_fragment(key, lit, &one)) stash_anchor(ctx, alias, dbuf_get(&one));
+    dbuf_free(&one);
+}
+
+static void stash_anchor(cypher_transform_context *ctx, const char *alias, const char *ids_sql)
+{
     if (ctx->anchor_count == ctx->anchor_cap) {
         int cap = ctx->anchor_cap ? ctx->anchor_cap * 2 : 4;
         char **a = realloc(ctx->anchor_aliases, (size_t)cap * sizeof(char *));
         char **s = realloc(ctx->anchor_sqls, (size_t)cap * sizeof(char *));
-        if (!a || !s) { free(a); free(s); dbuf_free(&one); return; }
-        ctx->anchor_aliases = a;
-        ctx->anchor_sqls = s;
+        if (a) ctx->anchor_aliases = a;
+        if (s) ctx->anchor_sqls = s;
+        if (!a || !s) return;
         ctx->anchor_cap = cap;
     }
     ctx->anchor_aliases[ctx->anchor_count] = strdup(alias);
-    ctx->anchor_sqls[ctx->anchor_count] = strdup(dbuf_get(&one));
+    ctx->anchor_sqls[ctx->anchor_count] = strdup(ids_sql);
     if (ctx->anchor_aliases[ctx->anchor_count] && ctx->anchor_sqls[ctx->anchor_count]) {
         ctx->anchor_count++;
     } else {
         free(ctx->anchor_aliases[ctx->anchor_count]);
         free(ctx->anchor_sqls[ctx->anchor_count]);
+    }
+}
+
+/* Add one set of node ids to the anchor: the first drives it (alias `_a`),
+ * each later one filters it. */
+static void append_anchor_set(dynamic_buffer *out, int *emitted, const char *ids_sql)
+{
+    dbuf_appendf(out, *emitted == 0 ? "SELECT _a.node_id FROM (%s) _a WHERE 1"
+                                    : " AND _a.node_id IN (%s)", ids_sql);
+    (*emitted)++;
+}
+
+/* Each AND-ed condition of `w` that an index answers for the node variable
+ * `var`: `var.k <op> <literal>` and `var.k = $p`. The set holds every node
+ * that can pass the condition; the WHERE still checks it. Appends to the
+ * anchor `out`, or with out == NULL remembers it for the later clauses. */
+static void anchor_where_lookups(cypher_transform_context *ctx, const ast_node *w, const char *var,
+                                 dynamic_buffer *out, int *emitted)
+{
+    if (!w || !var || w->type != AST_NODE_BINARY_OP) return;
+    const cypher_binary_op *op = (const cypher_binary_op*)w;
+    if (op->op_type == BINARY_OP_AND) {
+        anchor_where_lookups(ctx, op->left, var, out, emitted);
+        anchor_where_lookups(ctx, op->right, var, out, emitted);
+        return;
+    }
+    dynamic_buffer one;
+    dbuf_init(&one);
+    bool found = index_comparison_node_ids(ctx, w, var, &one);
+    if (!found && op->op_type == BINARY_OP_EQ && op->left && op->right && !ctx->current_graph) {
+        const ast_node *l = op->left, *r = op->right;
+        if (l->type == AST_NODE_PARAMETER) { const ast_node *t = l; l = r; r = t; }
+        if (l->type == AST_NODE_PROPERTY && r->type == AST_NODE_PARAMETER) {
+            const cypher_property *pr = (const cypher_property*)l;
+            const char *param = ((const cypher_parameter*)r)->name;
+            if (pr->expr && pr->expr->type == AST_NODE_IDENTIFIER && expr_reads_var(pr->expr, var) &&
+                pr->property_name && param) {
+                char *esc = escape_sql_string(pr->property_name);
+                if (esc) {
+                    param_equality_node_ids(esc, param, &one);
+                    found = true;
+                }
+                free(esc);
+            }
+        }
+    }
+    if (found) {
+        if (out) append_anchor_set(out, emitted, dbuf_get(&one));
+        else stash_anchor(ctx, transform_var_get_alias(ctx->var_ctx, var), dbuf_get(&one));
     }
     dbuf_free(&one);
 }
@@ -2724,18 +2919,64 @@ static void stash_consumed_anchor(cypher_transform_context *ctx, const char *ali
 static bool build_anchor_ids_sql(cypher_transform_context *ctx, const char *alias,
                                  cypher_node_pattern *node, dynamic_buffer *out)
 {
+    /* The property lookups drive the set and each label is checked on the
+     * nodes they give. An INTERSECT with the label's nodes read all of them
+     * to start one walk (GQLITE-T-0559). */
     int emitted = 0;
+    dynamic_buffer labels;
+    dbuf_init(&labels);
+
+    /* A node carried by a WITH: its alias is a column of the WITH's table,
+     * `_with_<n>.<col>`. The walk starts at the ids in that column. */
+    int with_no = 0, dot = 0;
+    if (ctx && alias && node && node->variable && transform_var_alias_is_id(ctx->var_ctx, node->variable) &&
+        sscanf(alias, "_with_%d%n", &with_no, &dot) == 1 && dot > 0 && alias[dot] == '.') {
+        dynamic_buffer ids;
+        dbuf_init(&ids);
+        dbuf_appendf(&ids, "SELECT %s AS node_id FROM _with_%d", alias + dot + 1, with_no);
+        append_anchor_set(out, &emitted, dbuf_get(&ids));
+        dbuf_free(&ids);
+    }
 
     /* Pairs already consumed into the node's driving JOIN (see
      * stash_consumed_anchor); the pair loop below skips them. */
     if (ctx && alias) {
         for (int i = 0; i < ctx->anchor_count; i++) {
             if (strcmp(ctx->anchor_aliases[i], alias) != 0) continue;
-            if (emitted > 0) dbuf_append(out, " INTERSECT ");
-            dbuf_appendf(out, "SELECT node_id FROM (%s)", ctx->anchor_sqls[i]);
-            emitted++;
+            append_anchor_set(out, &emitted, ctx->anchor_sqls[i]);
         }
     }
+
+    cypher_map *map = (node && node->properties && node->properties->type == AST_NODE_MAP)
+                    ? (cypher_map*)node->properties : NULL;
+    for (int k = 0; map && map->pairs && k < map->pairs->count; k++) {
+        cypher_map_pair *pair = (cypher_map_pair*)map->pairs->items[k];
+        if (!pair || !pair->key || !pair->value || pair_consumed(ctx, pair)) continue;
+
+        dynamic_buffer one;
+        dbuf_init(&one);
+        char *esc_key = escape_sql_string(pair->key);
+        const char *key_sql = esc_key ? esc_key : pair->key;
+
+        if (pair->value->type == AST_NODE_LITERAL) {
+            if (!literal_anchor_fragment(pair->key, (cypher_literal*)pair->value, &one)) {
+                dbuf_free(&one); free(esc_key); continue;
+            }
+        } else if (pair->value->type == AST_NODE_PARAMETER) {
+            cypher_parameter *param = (cypher_parameter*)pair->value;
+            param_equality_node_ids(key_sql, param->name, &one);
+        } else {
+            dbuf_free(&one); free(esc_key); continue;
+        }
+
+        append_anchor_set(out, &emitted, dbuf_get(&one));
+        dbuf_free(&one);
+        free(esc_key);
+    }
+
+    if (ctx && node && node->variable && ctx->match_where &&
+        transform_var_lookup_node(ctx->var_ctx, node->variable))
+        anchor_where_lookups(ctx, ctx->match_where, node->variable, out, &emitted);
 
     /* The labels of the start node, written in this pattern or where the
      * variable was matched: the walk starts only at nodes that have them
@@ -2751,54 +2992,21 @@ static bool build_anchor_ids_sql(cypher_transform_context *ctx, const char *alia
             const char *label = has_labels(node) ? get_label_string(node->labels->items[li]) : one_label;
             if (!label) continue;
             char *esc = escape_sql_string(label);
-            if (emitted > 0) dbuf_append(out, " INTERSECT ");
-            dbuf_appendf(out, "SELECT node_id FROM %s WHERE label = '%s'",
-                         get_graph_table(ctx, "node_labels"), esc ? esc : label);
-            free(esc);
-            emitted++;
-        }
-    }
-
-    if (!node || !node->properties || node->properties->type != AST_NODE_MAP) return emitted > 0;
-    cypher_map *map = (cypher_map*)node->properties;
-    if (!map->pairs) return emitted > 0;
-
-    for (int k = 0; k < map->pairs->count; k++) {
-        cypher_map_pair *pair = (cypher_map_pair*)map->pairs->items[k];
-        if (!pair || !pair->key || !pair->value || pair_consumed(ctx, pair)) continue;
-
-        dynamic_buffer one;
-        dbuf_init(&one);
-        char *esc_key = escape_sql_string(pair->key);
-        const char *key_sql = esc_key ? esc_key : pair->key;
-
-        if (pair->value->type == AST_NODE_LITERAL) {
-            if (!literal_anchor_fragment(pair->key, (cypher_literal*)pair->value, &one)) {
-                dbuf_free(&one); free(esc_key); continue;
+            const char *tbl = get_graph_table(ctx, "node_labels");
+            if (emitted == 0) {
+                dbuf_appendf(out, "SELECT _a.node_id FROM %s _a WHERE _a.label = '%s'",
+                             tbl, esc ? esc : label);
+                emitted++;
+            } else {
+                dbuf_appendf(&labels, " AND EXISTS (SELECT 1 FROM %s _l WHERE _l.node_id = _a.node_id AND _l.label = '%s')",
+                             tbl, esc ? esc : label);
             }
-        } else if (pair->value->type == AST_NODE_PARAMETER) {
-            cypher_parameter *param = (cypher_parameter*)pair->value;
-            dbuf_appendf(&one,
-                "SELECT npt.node_id FROM node_props_text npt JOIN property_keys pk ON npt.key_id = pk.id "
-                "WHERE pk.key = '%s' AND npt.value = :%s AND :%s__gqlt = 'text' "
-                "UNION ALL SELECT npi.node_id FROM node_props_int npi JOIN property_keys pk ON npi.key_id = pk.id "
-                "WHERE pk.key = '%s' AND npi.value = :%s AND :%s__gqlt = 'num' "
-                "UNION ALL SELECT npr.node_id FROM node_props_real npr JOIN property_keys pk ON npr.key_id = pk.id "
-                "WHERE pk.key = '%s' AND npr.value = :%s AND :%s__gqlt = 'num' "
-                "UNION ALL SELECT npb.node_id FROM node_props_bool npb JOIN property_keys pk ON npb.key_id = pk.id "
-                "WHERE pk.key = '%s' AND npb.value = :%s AND :%s__gqlt = 'bool'",
-                key_sql, param->name, param->name, key_sql, param->name, param->name,
-                key_sql, param->name, param->name, key_sql, param->name, param->name);
-        } else {
-            dbuf_free(&one); free(esc_key); continue;
+            free(esc);
         }
-
-        if (emitted > 0) dbuf_append(out, " INTERSECT ");
-        dbuf_appendf(out, "SELECT node_id FROM (%s)", dbuf_get(&one));
-        emitted++;
-        dbuf_free(&one);
-        free(esc_key);
     }
+
+    if (!dbuf_is_empty(&labels)) dbuf_append(out, dbuf_get(&labels));
+    dbuf_free(&labels);
     return emitted > 0;
 }
 
