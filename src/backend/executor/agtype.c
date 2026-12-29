@@ -8,6 +8,7 @@
 #include <stdarg.h>
 #include <math.h>
 #include "executor/agtype.h"
+#include "transform/graph_scope.h"
 #include "transform/transform_helpers.h"
 #include "parser/cypher_debug.h"
 
@@ -225,7 +226,7 @@ agtype_value* agtype_value_create_vertex_with_properties(sqlite3 *db, int64_t id
     /* Query all labels from DB, replacing the single-label default */
     sqlite3_stmt *label_stmt;
     const char *labels_sql = "SELECT COALESCE(json_group_array(label), '[]') FROM node_labels WHERE node_id = ?";
-    if (sqlite3_prepare_v2(db, labels_sql, -1, &label_stmt, NULL) == SQLITE_OK) {
+    if (gql_prepare(db, labels_sql, -1, &label_stmt, NULL) == SQLITE_OK) {
         sqlite3_bind_int64(label_stmt, 1, id);
         if (sqlite3_step(label_stmt) == SQLITE_ROW) {
             const char *labels_json = (const char*)sqlite3_column_text(label_stmt, 0);
@@ -281,7 +282,7 @@ agtype_value* agtype_value_from_vertex_json(sqlite3 *db, const char *json)
 
     /* Extract id */
     const char *id_sql = "SELECT json_extract(?, '$.id')";
-    if (sqlite3_prepare_v2(db, id_sql, -1, &stmt, NULL) == SQLITE_OK) {
+    if (gql_prepare(db, id_sql, -1, &stmt, NULL) == SQLITE_OK) {
         sqlite3_bind_text(stmt, 1, json, -1, SQLITE_STATIC);
         if (sqlite3_step(stmt) == SQLITE_ROW) {
             id = sqlite3_column_int64(stmt, 0);
@@ -291,7 +292,7 @@ agtype_value* agtype_value_from_vertex_json(sqlite3 *db, const char *json)
 
     /* Extract the labels array as a JSON string (for example '["A","B","C"]') */
     const char *label_sql = "SELECT json_extract(?, '$.labels')";
-    if (sqlite3_prepare_v2(db, label_sql, -1, &stmt, NULL) == SQLITE_OK) {
+    if (gql_prepare(db, label_sql, -1, &stmt, NULL) == SQLITE_OK) {
         sqlite3_bind_text(stmt, 1, json, -1, SQLITE_STATIC);
         if (sqlite3_step(stmt) == SQLITE_ROW) {
             const char *label_text = (const char*)sqlite3_column_text(stmt, 0);
@@ -305,7 +306,7 @@ agtype_value* agtype_value_from_vertex_json(sqlite3 *db, const char *json)
     /* Extract properties as key/value pairs. Use the json_each type column to
      * detect arrays/objects. */
     const char *props_sql = "SELECT key, value, type FROM json_each(json_extract(?, '$.properties'))";
-    if (sqlite3_prepare_v2(db, props_sql, -1, &stmt, NULL) == SQLITE_OK) {
+    if (gql_prepare(db, props_sql, -1, &stmt, NULL) == SQLITE_OK) {
         sqlite3_bind_text(stmt, 1, json, -1, SQLITE_STATIC);
 
         /* Count pairs first */
@@ -387,7 +388,7 @@ agtype_value* agtype_value_from_edge_json(sqlite3 *db, const char *json)
     /* Extract id, type, startNodeId, endNodeId */
     const char *edge_sql = "SELECT json_extract(?, '$.id'), json_extract(?, '$.type'), "
                           "json_extract(?, '$.startNodeId'), json_extract(?, '$.endNodeId')";
-    if (sqlite3_prepare_v2(db, edge_sql, -1, &stmt, NULL) == SQLITE_OK) {
+    if (gql_prepare(db, edge_sql, -1, &stmt, NULL) == SQLITE_OK) {
         sqlite3_bind_text(stmt, 1, json, -1, SQLITE_STATIC);
         sqlite3_bind_text(stmt, 2, json, -1, SQLITE_STATIC);
         sqlite3_bind_text(stmt, 3, json, -1, SQLITE_STATIC);
@@ -405,7 +406,7 @@ agtype_value* agtype_value_from_edge_json(sqlite3 *db, const char *json)
     /* Extract properties. Use the json_each type column to detect
      * arrays/objects. */
     const char *props_sql = "SELECT key, value, type FROM json_each(json_extract(?, '$.properties'))";
-    if (sqlite3_prepare_v2(db, props_sql, -1, &stmt, NULL) == SQLITE_OK) {
+    if (gql_prepare(db, props_sql, -1, &stmt, NULL) == SQLITE_OK) {
         sqlite3_bind_text(stmt, 1, json, -1, SQLITE_STATIC);
 
         int count = 0;
@@ -720,7 +721,7 @@ static int load_node_properties(sqlite3 *db, int64_t node_id, agtype_pair **pair
     sqlite3_stmt *count_stmt;
     int total_props = 0;
 
-    if (sqlite3_prepare_v2(db, count_sql, -1, &count_stmt, NULL) == SQLITE_OK) {
+    if (gql_prepare(db, count_sql, -1, &count_stmt, NULL) == SQLITE_OK) {
         sqlite3_bind_int64(count_stmt, 1, node_id);
         sqlite3_bind_int64(count_stmt, 2, node_id);
         sqlite3_bind_int64(count_stmt, 3, node_id);
@@ -761,7 +762,7 @@ static int load_node_properties(sqlite3 *db, int64_t node_id, agtype_pair **pair
     sqlite3_stmt *props_stmt;
     int prop_index = 0;
 
-    if (sqlite3_prepare_v2(db, props_sql, -1, &props_stmt, NULL) == SQLITE_OK) {
+    if (gql_prepare(db, props_sql, -1, &props_stmt, NULL) == SQLITE_OK) {
         sqlite3_bind_int64(props_stmt, 1, node_id);
         sqlite3_bind_int64(props_stmt, 2, node_id);
         sqlite3_bind_int64(props_stmt, 3, node_id);
@@ -829,7 +830,7 @@ static int load_edge_properties(sqlite3 *db, int64_t edge_id, agtype_pair **pair
     sqlite3_stmt *count_stmt;
     int total_props = 0;
 
-    if (sqlite3_prepare_v2(db, count_sql, -1, &count_stmt, NULL) == SQLITE_OK) {
+    if (gql_prepare(db, count_sql, -1, &count_stmt, NULL) == SQLITE_OK) {
         sqlite3_bind_int64(count_stmt, 1, edge_id);
         sqlite3_bind_int64(count_stmt, 2, edge_id);
         sqlite3_bind_int64(count_stmt, 3, edge_id);
@@ -870,7 +871,7 @@ static int load_edge_properties(sqlite3 *db, int64_t edge_id, agtype_pair **pair
     sqlite3_stmt *props_stmt;
     int prop_index = 0;
 
-    if (sqlite3_prepare_v2(db, props_sql, -1, &props_stmt, NULL) == SQLITE_OK) {
+    if (gql_prepare(db, props_sql, -1, &props_stmt, NULL) == SQLITE_OK) {
         sqlite3_bind_int64(props_stmt, 1, edge_id);
         sqlite3_bind_int64(props_stmt, 2, edge_id);
         sqlite3_bind_int64(props_stmt, 3, edge_id);

@@ -10,6 +10,7 @@
 
 #include "executor/graph_algorithms.h"
 #include "executor/graph_algo_internal.h"
+#include "transform/sql_builder.h"
 
 /*
  * Execute Label Propagation community detection
@@ -211,50 +212,14 @@ graph_algo_result* execute_label_propagation(sqlite3 *db, csr_graph *cached, int
     CYPHER_DEBUG("Label propagation found %d communities", num_communities);
 
     /* Build JSON output */
-    size_t json_capacity = 64 + n * 48;
-    char *json = malloc(json_capacity);
-    if (!json) {
-        free(labels);
-        free(new_labels);
-        free(label_to_community);
-        if (should_free_graph) csr_graph_free(graph);
-        result->success = false;
-        result->error_message = strdup("Memory allocation failed");
-        return result;
-    }
-
-    strcpy(json, "[");
-    size_t json_len = 1;
-
+    dynamic_buffer json;
+    dbuf_init(&json);
+    dbuf_append_char(&json, '[');
     for (int i = 0; i < n; i++) {
-        char entry[512];
-        int community_id = label_to_community[labels[i]];
-        const char *user_id = csr_uid(graph, i);
-        int entry_len;
-
-        if (user_id) {
-            entry_len = snprintf(entry, sizeof(entry),
-                                 "%s{\"node_id\":%d,\"user_id\":%s,\"community\":%d}",
-                                 (i > 0) ? "," : "",
-                                 graph->node_ids[i], user_id, community_id);
-        } else {
-            entry_len = snprintf(entry, sizeof(entry),
-                                 "%s{\"node_id\":%d,\"user_id\":null,\"community\":%d}",
-                                 (i > 0) ? "," : "",
-                                 graph->node_ids[i], community_id);
-        }
-
-        if (json_len + entry_len >= json_capacity - 2) {
-            json_capacity *= 2;
-            json = realloc(json, json_capacity);
-            if (!json) break;
-        }
-
-        strcat(json + json_len, entry);
-        json_len += entry_len;
+        dbuf_appendf(&json, "%s{\"node_id\":%d,\"user_id\":%s,\"community\":%d}",
+                     i > 0 ? "," : "", graph->node_ids[i], csr_uid(graph, i), label_to_community[labels[i]]);
     }
-
-    strcat(json, "]");
+    dbuf_append_char(&json, ']');
 
     free(labels);
     free(new_labels);
@@ -262,6 +227,6 @@ graph_algo_result* execute_label_propagation(sqlite3 *db, csr_graph *cached, int
     if (should_free_graph) csr_graph_free(graph);
 
     result->success = true;
-    result->json_result = json;
+    result->json_result = dbuf_finish(&json);
     return result;
 }

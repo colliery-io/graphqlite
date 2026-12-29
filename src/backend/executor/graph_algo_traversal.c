@@ -15,6 +15,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "executor/graph_algorithms.h"
+#include "transform/sql_builder.h"
 
 /* Queue for BFS */
 typedef struct {
@@ -212,54 +213,15 @@ graph_algo_result* execute_bfs(sqlite3 *db, csr_graph *cached, const char *start
     }
 
     /* Build JSON result */
-    size_t buf_size = 256 + count * 150;
-    char *json = malloc(buf_size);
-    if (!json) {
-        bfs_queue_free(queue);
-        free(visited);
-        free(order);
-        free(depths);
-        if (should_free_graph) csr_graph_free(graph);
-        result->error_message = strdup("JSON buffer allocation failed");
-        return result;
-    }
-
-    strcpy(json, "[");
-    size_t pos = 1;
-
+    dynamic_buffer json;
+    dbuf_init(&json);
+    dbuf_append_char(&json, '[');
     for (int i = 0; i < count; i++) {
-        int node = order[i];
-        const char *user_id = csr_uid(graph, node);
-
-        if (i > 0) json[pos++] = ',';
-
-        int written = snprintf(json + pos, buf_size - pos,
-            "{\"node_id\":%d,\"user_id\":%s,\"depth\":%d,\"order\":%d}",
-            graph->node_ids[node], user_id, depths[i], i);
-
-        if (written < 0 || (size_t)written >= buf_size - pos) {
-            buf_size *= 2;
-            char *new_json = realloc(json, buf_size);
-            if (!new_json) {
-                free(json);
-                bfs_queue_free(queue);
-                free(visited);
-                free(order);
-                free(depths);
-                if (should_free_graph) csr_graph_free(graph);
-                result->error_message = strdup("JSON buffer reallocation failed");
-                return result;
-            }
-            json = new_json;
-            written = snprintf(json + pos, buf_size - pos,
-                "{\"node_id\":%d,\"user_id\":%s,\"depth\":%d,\"order\":%d}",
-                graph->node_ids[node], user_id, depths[i], i);
-        }
-        pos += written;
+        dbuf_appendf(&json, "%s{\"node_id\":%d,\"user_id\":%s,\"depth\":%d,\"order\":%d}",
+                     i > 0 ? "," : "", graph->node_ids[order[i]],
+                     csr_uid(graph, order[i]), depths[i], i);
     }
-
-    json[pos++] = ']';
-    json[pos] = '\0';
+    dbuf_append_char(&json, ']');
 
     /* Cleanup */
     bfs_queue_free(queue);
@@ -269,7 +231,7 @@ graph_algo_result* execute_bfs(sqlite3 *db, csr_graph *cached, const char *start
     if (should_free_graph) csr_graph_free(graph);
 
     result->success = true;
-    result->json_result = json;
+    result->json_result = dbuf_finish(&json);
     return result;
 }
 
@@ -374,54 +336,15 @@ graph_algo_result* execute_dfs(sqlite3 *db, csr_graph *cached, const char *start
     }
 
     /* Build JSON result */
-    size_t buf_size = 256 + count * 150;
-    char *json = malloc(buf_size);
-    if (!json) {
-        dfs_stack_free(stack);
-        free(visited);
-        free(order);
-        free(depths);
-        if (should_free_graph) csr_graph_free(graph);
-        result->error_message = strdup("JSON buffer allocation failed");
-        return result;
-    }
-
-    strcpy(json, "[");
-    size_t pos = 1;
-
+    dynamic_buffer json;
+    dbuf_init(&json);
+    dbuf_append_char(&json, '[');
     for (int i = 0; i < count; i++) {
-        int node = order[i];
-        const char *user_id = csr_uid(graph, node);
-
-        if (i > 0) json[pos++] = ',';
-
-        int written = snprintf(json + pos, buf_size - pos,
-            "{\"node_id\":%d,\"user_id\":%s,\"depth\":%d,\"order\":%d}",
-            graph->node_ids[node], user_id, depths[i], i);
-
-        if (written < 0 || (size_t)written >= buf_size - pos) {
-            buf_size *= 2;
-            char *new_json = realloc(json, buf_size);
-            if (!new_json) {
-                free(json);
-                dfs_stack_free(stack);
-                free(visited);
-                free(order);
-                free(depths);
-                if (should_free_graph) csr_graph_free(graph);
-                result->error_message = strdup("JSON buffer reallocation failed");
-                return result;
-            }
-            json = new_json;
-            written = snprintf(json + pos, buf_size - pos,
-                "{\"node_id\":%d,\"user_id\":%s,\"depth\":%d,\"order\":%d}",
-                graph->node_ids[node], user_id, depths[i], i);
-        }
-        pos += written;
+        dbuf_appendf(&json, "%s{\"node_id\":%d,\"user_id\":%s,\"depth\":%d,\"order\":%d}",
+                     i > 0 ? "," : "", graph->node_ids[order[i]],
+                     csr_uid(graph, order[i]), depths[i], i);
     }
-
-    json[pos++] = ']';
-    json[pos] = '\0';
+    dbuf_append_char(&json, ']');
 
     /* Cleanup */
     dfs_stack_free(stack);
@@ -431,6 +354,6 @@ graph_algo_result* execute_dfs(sqlite3 *db, csr_graph *cached, const char *start
     if (should_free_graph) csr_graph_free(graph);
 
     result->success = true;
-    result->json_result = json;
+    result->json_result = dbuf_finish(&json);
     return result;
 }

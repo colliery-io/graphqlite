@@ -176,6 +176,7 @@ TRANSFORM_SRCS = \
 	$(TRANSFORM_DIR)/transform_unwind.c \
 	$(TRANSFORM_DIR)/transform_expr_ops.c \
 	$(TRANSFORM_DIR)/transform_validate.c \
+	$(TRANSFORM_DIR)/graph_scope.c \
 	$(TRANSFORM_DIR)/sql_builder.c
 
 # Executor sources

@@ -9,6 +9,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "executor/graph_algorithms.h"
+#include "transform/sql_builder.h"
 
 /* Compute intersection and union sizes of two sorted arrays */
 static void compute_intersection_union(const int *a, int count_a, const int *b, int count_b,
@@ -142,31 +143,17 @@ graph_algo_result* execute_knn(sqlite3 *db, csr_graph *cached, const char *node_
     int result_count = (sim_count < k) ? sim_count : k;
 
     /* Build JSON result */
-    size_t json_size = 64 + result_count * 128;
-    char *json = malloc(json_size);
-    if (!json) {
-        result->success = false;
-        result->error_message = strdup("Out of memory");
-        free(similarities);
-        if (should_free_graph) csr_graph_free(graph);
-        return result;
-    }
-
-    char *ptr = json;
-    ptr += sprintf(ptr, "[");
-
+    dynamic_buffer json;
+    dbuf_init(&json);
+    dbuf_append_char(&json, '[');
     for (int i = 0; i < result_count; i++) {
-        if (i > 0) ptr += sprintf(ptr, ",");
-
-        const char *neighbor_id = csr_uid(graph, similarities[i].node_idx);
-
-        ptr += sprintf(ptr, "{\"neighbor\":%s,\"similarity\":%.6f,\"rank\":%d}",
-                       neighbor_id, similarities[i].similarity, i + 1);
+        dbuf_appendf(&json, "%s{\"neighbor\":%s,\"similarity\":%.6f,\"rank\":%d}",
+                     i > 0 ? "," : "", csr_uid(graph, similarities[i].node_idx),
+                     similarities[i].similarity, i + 1);
     }
+    dbuf_append_char(&json, ']');
 
-    sprintf(ptr, "]");
-
-    result->json_result = json;
+    result->json_result = dbuf_finish(&json);
     result->success = true;
 
     free(similarities);

@@ -10,6 +10,7 @@
 #include <ctype.h>
 
 #include "executor/query_patterns.h"
+#include "transform/graph_scope.h"
 #include "transform/transform_validate.h"
 #include "gql_thread_local.h"
 #include "entity_json_sql.h"
@@ -1197,7 +1198,7 @@ static int handle_call_procedure(cypher_executor *executor, cypher_query *query,
     char *rows = NULL;
     char **keys = NULL; int nk = 0;
     sqlite3_stmt *st = NULL;
-    if (sqlite3_prepare_v2(executor->db,
+    if (gql_prepare(executor->db,
             "SELECT CASE json_type(?1) WHEN 'array' THEN json(?1) WHEN 'object' THEN json_array(json(?1)) "
             "ELSE json('[]') END", -1, &st, NULL) == SQLITE_OK) {
         sqlite3_bind_text(st, 1, ar->json_result ? ar->json_result : "[]", -1, SQLITE_TRANSIENT);
@@ -1207,7 +1208,7 @@ static int handle_call_procedure(cypher_executor *executor, cypher_query *query,
     }
     graph_algo_result_free(ar);
     if (!rows) { set_result_error(result, "CALL: could not read the algorithm result"); return -1; }
-    if (sqlite3_prepare_v2(executor->db, "SELECT key FROM json_each(json_extract(?1, '$[0]'))", -1, &st, NULL) == SQLITE_OK) {
+    if (gql_prepare(executor->db, "SELECT key FROM json_each(json_extract(?1, '$[0]'))", -1, &st, NULL) == SQLITE_OK) {
         sqlite3_bind_text(st, 1, rows, -1, SQLITE_TRANSIENT);
         while (sqlite3_step(st) == SQLITE_ROW) {
             char **grown = realloc(keys, (size_t)(nk + 1) * sizeof(char*));
@@ -1749,7 +1750,7 @@ int handle_generic_transform(cypher_executor *executor, cypher_query *query,
     /* T-0370: a read deferred past the DML (it selects from the `_gql_pipe_N`
      * snapshot that the DML created). */
     if (!transform_result->stmt && transform_result->deferred_sql) {
-        int prc = sqlite3_prepare_v2(executor->db, transform_result->deferred_sql, -1,
+        int prc = gql_prepare(executor->db, transform_result->deferred_sql, -1,
                                      &transform_result->stmt, NULL);
         if (prc != SQLITE_OK) {
             char buf[512];
@@ -3151,7 +3152,7 @@ static int handle_unwind_create(cypher_executor *executor, cypher_query *query,
         snprintf(sql, sizeof(sql),
                  "SELECT value, type FROM json_each(json_extract(?, '$.%s'))", param->name);
         sqlite3_stmt *stmt;
-        if (sqlite3_prepare_v2(executor->db, sql, -1, &stmt, NULL) != SQLITE_OK) {
+        if (gql_prepare(executor->db, sql, -1, &stmt, NULL) != SQLITE_OK) {
             set_result_error(result, "Failed to prepare UNWIND parameter query");
             return -1;
         }
@@ -3360,7 +3361,7 @@ static int handle_unwind_merge(cypher_executor *executor, cypher_query *query,
         snprintf(sql, sizeof(sql),
                  "SELECT value, type FROM json_each(json_extract(?, '$.%s'))", param->name);
         sqlite3_stmt *stmt;
-        if (sqlite3_prepare_v2(executor->db, sql, -1, &stmt, NULL) != SQLITE_OK) {
+        if (gql_prepare(executor->db, sql, -1, &stmt, NULL) != SQLITE_OK) {
             set_result_error(result, "Failed to prepare UNWIND parameter query");
             return -1;
         }
@@ -3925,7 +3926,7 @@ static int handle_create_return(cypher_executor *executor, cypher_query *query,
                             type_tables[t], id_col, entity_id, sql_esc_tmp(prop_name));
 
                         sqlite3_stmt *stmt;
-                        if (sqlite3_prepare_v2(executor->db, sql, -1, &stmt, NULL) == SQLITE_OK) {
+                        if (gql_prepare(executor->db, sql, -1, &stmt, NULL) == SQLITE_OK) {
                             if (sqlite3_step(stmt) == SQLITE_ROW) {
                                 int sql_type = sqlite3_column_type(stmt, 0);
                                 const char *val = (const char*)sqlite3_column_text(stmt, 0);
@@ -4024,7 +4025,7 @@ static int handle_create_return(cypher_executor *executor, cypher_query *query,
                     }
                     if (sql[0]) {
                         sqlite3_stmt *stmt;
-                        if (sqlite3_prepare_v2(executor->db, sql, -1, &stmt, NULL) == SQLITE_OK) {
+                        if (gql_prepare(executor->db, sql, -1, &stmt, NULL) == SQLITE_OK) {
                             if (sqlite3_step(stmt) == SQLITE_ROW) {
                                 int sql_type = sqlite3_column_type(stmt, 0);
                                 const unsigned char *val = sqlite3_column_text(stmt, 0);
@@ -4401,7 +4402,7 @@ static int handle_unwind_merge_return(cypher_executor *executor, cypher_query *q
         snprintf(sql, sizeof(sql),
                  "SELECT value, type FROM json_each(json_extract(?, '$.%s'))", param->name);
         sqlite3_stmt *stmt;
-        if (sqlite3_prepare_v2(executor->db, sql, -1, &stmt, NULL) != SQLITE_OK) {
+        if (gql_prepare(executor->db, sql, -1, &stmt, NULL) != SQLITE_OK) {
             set_result_error(result, "Failed to prepare UNWIND parameter query");
             free(maps); g_foreach_ctx = prev_ctx; free_foreach_context(ctx); return -1;
         }
@@ -4688,7 +4689,7 @@ static bool text_is_json_value(sqlite3 *db, const char *text)
 {
     sqlite3_stmt *st = NULL;
     bool ok = false;
-    if (sqlite3_prepare_v2(db, "SELECT json_valid(?)", -1, &st, NULL) == SQLITE_OK) {
+    if (gql_prepare(db, "SELECT json_valid(?)", -1, &st, NULL) == SQLITE_OK) {
         sqlite3_bind_text(st, 1, text, -1, SQLITE_TRANSIENT);
         ok = sqlite3_step(st) == SQLITE_ROW && sqlite3_column_int(st, 0) == 1;
         sqlite3_finalize(st);
@@ -5040,7 +5041,7 @@ static ast_node *rw_json_to_ast(sqlite3 *db, const char *text, int depth)
 {
     if (!text || depth > 64) return NULL;
     sqlite3_stmt *st = NULL;
-    if (sqlite3_prepare_v2(db,
+    if (gql_prepare(db,
             "SELECT type, value, key FROM json_each(?1) "
             "WHERE json_valid(?1) AND json_type(?1) IN ('array','object')",
             -1, &st, NULL) != SQLITE_OK) {
@@ -5666,7 +5667,7 @@ static char *rw_hydrate_path(cypher_executor *executor, const char *ids)
     free(nj); free(ej);
     char *out = NULL;
     sqlite3_stmt *st = NULL;
-    if (sql && sqlite3_prepare_v2(executor->db, sql, -1, &st, NULL) == SQLITE_OK) {
+    if (sql && gql_prepare(executor->db, sql, -1, &st, NULL) == SQLITE_OK) {
         sqlite3_bind_text(st, 1, ids, -1, SQLITE_TRANSIENT);
         if (sqlite3_step(st) == SQLITE_ROW && sqlite3_column_text(st, 0))
             out = strdup((const char *)sqlite3_column_text(st, 0));
@@ -6770,7 +6771,7 @@ static int rw_delete_prepare(cypher_executor *executor, cypher_delete *del, rw_r
         /* Every rendered node ({"id", "labels", "properties"}) and
          * relationship ({"id", "type", "startNode", ...}) in the value. */
         sqlite3_stmt *st = NULL;
-        if (sqlite3_prepare_v2(executor->db,
+        if (gql_prepare(executor->db,
                 "SELECT json_extract(value, '$.id'), json_type(value, '$.startNode') IS NOT NULL "
                 "FROM json_tree(?1) WHERE type = 'object' AND json_type(value, '$.id') = 'integer' "
                 "AND json_type(value, '$.properties') = 'object' "
@@ -6861,7 +6862,7 @@ static int rw_remove_prepare(cypher_executor *executor, cypher_remove *rm, rw_ro
         rw_eval_cell(executor, pr->expr, row, &text, &type);
         if (!text) continue;   /* REMOVE null.prop does nothing */
         sqlite3_stmt *st = NULL;
-        if (sqlite3_prepare_v2(executor->db,
+        if (gql_prepare(executor->db,
                 "SELECT json_extract(?1, '$.id'), json_type(?1, '$.startNode') IS NOT NULL "
                 "WHERE json_valid(?1) AND json_type(?1, '$.id') = 'integer' "
                 "AND json_type(?1, '$.properties') = 'object'", -1, &st, NULL) == SQLITE_OK) {
@@ -7525,7 +7526,7 @@ static int handle_rowwise_write(cypher_executor *executor, cypher_query *query,
                     row_alive[r] = false;   /* replaced by its forks */
                     int n_forked = 0;
                     sqlite3_stmt *st = NULL;
-                    if (list_json && sqlite3_prepare_v2(executor->db,
+                    if (list_json && gql_prepare(executor->db,
                             "SELECT value, type FROM json_each(?1) WHERE json_valid(?1) AND json_type(?1) = 'array'",
                             -1, &st, NULL) == SQLITE_OK) {
                         sqlite3_bind_text(st, 1, list_json, -1, SQLITE_TRANSIENT);

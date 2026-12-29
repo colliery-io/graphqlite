@@ -873,3 +873,14 @@ Cells closed (these were wrong, with no error):
   list comprehension, a node after `WITH`, and a graph with many cycles.
 - **`EXISTS { MATCH (a)-[:R*]->(b:Label) }`** with `b` from the outer query:
   test 162.
+
+## Coverage update (2026-12-29): defects found before 1.1.0
+
+- **`MATCH … FROM graph`** (GQLITE-T-0568): test 166 compares 15 queries on an
+  attached file with the same queries on the file opened directly. It also
+  checks 11 refused queries, that no data changed, and a query on two graphs.
+- **Long ids and tokens** (GQLITE-T-0569, GQLITE-T-0572): test 163 runs 19
+  algorithm calls with ids of 20,000 characters, and tokens of 16,000 to
+  200,000 characters.
+- **SQL keywords as names** (GQLITE-T-0570): test 164, 27 names × 4 places.
+- **`ORDER BY`, `SKIP`, `LIMIT` in a `UNION`** (GQLITE-T-0571): test 165.

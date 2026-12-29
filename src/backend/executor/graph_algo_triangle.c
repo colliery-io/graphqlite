@@ -20,6 +20,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "executor/graph_algorithms.h"
+#include "transform/sql_builder.h"
 
 /* Check if edge exists between two nodes (undirected) */
 static int edge_exists(csr_graph *graph, int u, int v) {
@@ -153,62 +154,18 @@ graph_algo_result* execute_triangle_count(sqlite3 *db, csr_graph *cached) {
     }
 
     /* Build JSON result */
-    size_t buf_size = 256 + n * 200;
-    char *json = malloc(buf_size);
-    if (!json) {
-        free(triangles);
-        free(degrees);
-        if (should_free_graph) csr_graph_free(graph);
-        result->error_message = strdup("Failed to allocate JSON buffer");
-        return result;
-    }
-
-    strcpy(json, "[");
-    size_t pos = 1;
-
+    dynamic_buffer json;
+    dbuf_init(&json);
+    dbuf_append_char(&json, '[');
     for (int i = 0; i < n; i++) {
-        /* Calculate clustering coefficient */
-        double clustering = 0.0;
+        /* clustering = triangles / possible triangles, d*(d-1)/2 */
         int d = degrees[i];
-        if (d >= 2) {
-            /* Max possible triangles = d*(d-1)/2 */
-            /* clustering = triangles / max_possible */
-            clustering = (2.0 * triangles[i]) / (d * (d - 1));
-        }
-
-        /* Get user_id */
-        const char *user_id = csr_uid(graph, i);
-
-        if (i > 0) {
-            json[pos++] = ',';
-        }
-
-        int written = snprintf(json + pos, buf_size - pos,
-            "{\"node_id\":%d,\"user_id\":%s,\"triangles\":%d,\"clustering_coefficient\":%.6f}",
-            graph->node_ids[i], user_id, triangles[i], clustering);
-
-        if (written < 0 || (size_t)written >= buf_size - pos) {
-            /* Buffer overflow, reallocate */
-            buf_size *= 2;
-            char *new_json = realloc(json, buf_size);
-            if (!new_json) {
-                free(json);
-                free(triangles);
-                free(degrees);
-                if (should_free_graph) csr_graph_free(graph);
-                result->error_message = strdup("Failed to reallocate JSON buffer");
-                return result;
-            }
-            json = new_json;
-            written = snprintf(json + pos, buf_size - pos,
-                "{\"node_id\":%d,\"user_id\":%s,\"triangles\":%d,\"clustering_coefficient\":%.6f}",
-                graph->node_ids[i], user_id, triangles[i], clustering);
-        }
-        pos += written;
+        double clustering = d >= 2 ? (2.0 * triangles[i]) / (d * (d - 1)) : 0.0;
+        dbuf_appendf(&json, "%s{\"node_id\":%d,\"user_id\":%s,\"triangles\":%d,\"clustering_coefficient\":%.6f}",
+                     i > 0 ? "," : "", graph->node_ids[i], csr_uid(graph, i),
+                     triangles[i], clustering);
     }
-
-    json[pos++] = ']';
-    json[pos] = '\0';
+    dbuf_append_char(&json, ']');
 
     /* Cleanup */
     free(triangles);
@@ -216,6 +173,6 @@ graph_algo_result* execute_triangle_count(sqlite3 *db, csr_graph *cached) {
     if (should_free_graph) csr_graph_free(graph);
 
     result->success = true;
-    result->json_result = json;
+    result->json_result = dbuf_finish(&json);
     return result;
 }

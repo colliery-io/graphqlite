@@ -16,6 +16,7 @@
 #include <stdio.h>
 #include <math.h>
 #include "executor/graph_algo_internal.h"
+#include "transform/sql_builder.h"
 
 /*
  * GQLITE-T-0382: before, the local-move gain subtracted the node's own degree
@@ -245,36 +246,17 @@ graph_algo_result* execute_louvain(sqlite3 *db, csr_graph *cached, double resolu
     }
 
     /* Build JSON result */
-    size_t buf_size = 256 + n * 128;
-    char *json = malloc(buf_size);
-    if (!json) {
-        free(community);
-        free(comm_map);
-        if (should_free_graph) csr_graph_free(graph);
-        result->error_message = strdup("Failed to allocate result buffer");
-        return result;
-    }
-
-    char *ptr = json;
-    ptr += sprintf(ptr, "[");
-
+    dynamic_buffer json;
+    dbuf_init(&json);
+    dbuf_append_char(&json, '[');
     for (int i = 0; i < n; i++) {
-        if (i > 0) ptr += sprintf(ptr, ",");
-
-        const char *user_id = csr_uid(graph, i);
-        if (user_id) {
-            ptr += sprintf(ptr, "{\"node_id\":%d,\"user_id\":%s,\"community\":%d}",
-                          graph->node_ids[i], user_id, community[i]);
-        } else {
-            ptr += sprintf(ptr, "{\"node_id\":%d,\"user_id\":null,\"community\":%d}",
-                          graph->node_ids[i], community[i]);
-        }
+        dbuf_appendf(&json, "%s{\"node_id\":%d,\"user_id\":%s,\"community\":%d}",
+                     i > 0 ? "," : "", graph->node_ids[i], csr_uid(graph, i), community[i]);
     }
-
-    ptr += sprintf(ptr, "]");
+    dbuf_append_char(&json, ']');
 
     result->success = true;
-    result->json_result = json;
+    result->json_result = dbuf_finish(&json);
 
     /* Cleanup */
     free(community);

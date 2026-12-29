@@ -31,6 +31,11 @@ const char *sql_ident(char *buf, size_t buflen, const char *name)
         "create", "drop", "alter", "insert", "update", "delete",
         "having", "with", "distinct", "default", "primary", "key",
         "foreign", "references", "check", "constraint", "index",
+        "add", "autoincrement", "cast", "collate", "commit",
+        "deferrable", "escape", "into", "isnull", "nothing", "notnull",
+        "raise", "returning", "set", "to", "transaction", "unique", "using",
+        /* Raw, these three are the clock and not the column. */
+        "current_date", "current_time", "current_timestamp",
         NULL
     };
     if (!buf || buflen == 0) return buf;

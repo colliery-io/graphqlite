@@ -204,6 +204,9 @@ int transform_aggregate_with_property(cypher_transform_context *ctx,
     const char *agg_real_table = is_edge_agg ? "edge_props_real" : "node_props_real";
     const char *agg_text_table = is_edge_agg ? "edge_props_text" : "node_props_text";
     const char *agg_id_col     = is_edge_agg ? "edge_id"         : "node_id";
+    const char *graph = transform_var_get_graph(ctx->var_ctx, id->name);
+    const char *dot = graph && graph[0] ? "." : "";
+    if (!graph) graph = "";
 
     /* Generate unique alias for property joins */
     int join_id = ++ctx->prop_join_counter;
@@ -231,7 +234,7 @@ int transform_aggregate_with_property(cypher_transform_context *ctx,
     /* Build property key subquery once */
     char pk_subquery[256];
     snprintf(pk_subquery, sizeof(pk_subquery),
-             "(SELECT id FROM property_keys WHERE key = '%s')", sql_esc_tmp(prop->property_name));
+             "(SELECT id FROM %s%sproperty_keys WHERE key = '%s')", graph, dot, sql_esc_tmp(prop->property_name));
 
     /*
      * When using unified_builder, park the property JOINs in the builder's
@@ -241,12 +244,12 @@ int transform_aggregate_with_property(cypher_transform_context *ctx,
     if (ctx->unified_builder) {
         /* Build the JOIN clauses and defer them */
         char *join_sql = sqlite3_mprintf(
-                 " LEFT JOIN %s AS %s ON %s.%s = %s AND %s.key_id = %s"
-                 " LEFT JOIN %s AS %s ON %s.%s = %s AND %s.key_id = %s"
-                 " LEFT JOIN %s AS %s ON %s.%s = %s AND %s.key_id = %s",
-                 agg_int_table,  join_alias_int,  join_alias_int,  agg_id_col, node_id_ref, join_alias_int,  pk_subquery,
-                 agg_real_table, join_alias_real, join_alias_real, agg_id_col, node_id_ref, join_alias_real, pk_subquery,
-                 agg_text_table, join_alias_text, join_alias_text, agg_id_col, node_id_ref, join_alias_text, pk_subquery);
+                 " LEFT JOIN %s%s%s AS %s ON %s.%s = %s AND %s.key_id = %s"
+                 " LEFT JOIN %s%s%s AS %s ON %s.%s = %s AND %s.key_id = %s"
+                 " LEFT JOIN %s%s%s AS %s ON %s.%s = %s AND %s.key_id = %s",
+                 graph, dot, agg_int_table,  join_alias_int,  join_alias_int,  agg_id_col, node_id_ref, join_alias_int,  pk_subquery,
+                 graph, dot, agg_real_table, join_alias_real, join_alias_real, agg_id_col, node_id_ref, join_alias_real, pk_subquery,
+                 graph, dot, agg_text_table, join_alias_text, join_alias_text, agg_id_col, node_id_ref, join_alias_text, pk_subquery);
 
         if (join_sql) sql_join_deferred(ctx->unified_builder, join_sql);
         sqlite3_free(join_sql);
@@ -372,9 +375,10 @@ int transform_type_function(cypher_transform_context *ctx, cypher_function_call 
                    transform_var_alias_is_id(ctx->var_ctx, id->name);
     append_sql(ctx,
         "(CASE WHEN %s%s IS NULL THEN NULL ELSE "
-        "(SELECT type FROM edges WHERE id = %s%s) END)",
-        alias, skip_id ? "" : ".id",
+        "(SELECT type FROM ",
         alias, skip_id ? "" : ".id");
+    append_var_table(ctx, id->name, "edges");
+    append_sql(ctx, " WHERE id = %s%s) END)", alias, skip_id ? "" : ".id");
 
     return 0;
 }

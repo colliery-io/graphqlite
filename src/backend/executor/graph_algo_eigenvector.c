@@ -21,6 +21,7 @@
 
 #include "executor/graph_algorithms.h"
 #include "executor/graph_algo_internal.h"
+#include "transform/sql_builder.h"
 
 /* Result structure for sorting */
 typedef struct {
@@ -174,50 +175,15 @@ graph_algo_result* execute_eigenvector_centrality(sqlite3 *db, csr_graph *cached
     qsort(results, n, sizeof(ev_result), compare_ev_desc);
 
     /* Build JSON output */
-    size_t json_capacity = 64 + n * 64;
-    char *json = malloc(json_capacity);
-    if (!json) {
-        free(results);
-        free(ev);
-        free(ev_new);
-        if (should_free_graph) csr_graph_free(graph);
-        result->success = false;
-        result->error_message = strdup("Memory allocation failed");
-        return result;
-    }
-
-    strcpy(json, "[");
-    size_t json_len = 1;
-
+    dynamic_buffer json;
+    dbuf_init(&json);
+    dbuf_append_char(&json, '[');
     for (int i = 0; i < n; i++) {
-        char entry[512];
-        int entry_len;
-        if (results[i].user_id) {
-            entry_len = snprintf(entry, sizeof(entry),
-                                 "%s{\"node_id\":%d,\"user_id\":%s,\"score\":%.10g}",
-                                 (i > 0) ? "," : "",
-                                 results[i].node_id,
-                                 results[i].user_id,
-                                 results[i].score);
-        } else {
-            entry_len = snprintf(entry, sizeof(entry),
-                                 "%s{\"node_id\":%d,\"user_id\":null,\"score\":%.10g}",
-                                 (i > 0) ? "," : "",
-                                 results[i].node_id,
-                                 results[i].score);
-        }
-
-        if (json_len + entry_len >= json_capacity - 2) {
-            json_capacity *= 2;
-            json = realloc(json, json_capacity);
-            if (!json) break;
-        }
-
-        strcat(json + json_len, entry);
-        json_len += entry_len;
+        dbuf_appendf(&json, "%s{\"node_id\":%d,\"user_id\":%s,\"score\":%.10g}",
+                     i > 0 ? "," : "", results[i].node_id,
+                     results[i].user_id ? results[i].user_id : "null", results[i].score);
     }
-
-    strcat(json, "]");
+    dbuf_append_char(&json, ']');
 
     free(results);
     free(ev);
@@ -225,6 +191,6 @@ graph_algo_result* execute_eigenvector_centrality(sqlite3 *db, csr_graph *cached
     if (should_free_graph) csr_graph_free(graph);
 
     result->success = true;
-    result->json_result = json;
+    result->json_result = dbuf_finish(&json);
     return result;
 }

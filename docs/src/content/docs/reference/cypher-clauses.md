@@ -405,6 +405,17 @@ UNION
 MATCH (n:Company) RETURN n.name AS name
 ```
 
+`ORDER BY`, `SKIP`, and `LIMIT` belong to the query that they end, not to the full result. To sort or limit the full result, use a `CALL { }` subquery:
+
+```cypher
+CALL {
+  MATCH (n:Person) RETURN n.name AS name
+  UNION
+  MATCH (n:Company) RETURN n.name AS name
+}
+RETURN name ORDER BY name LIMIT 10
+```
+
 ---
 
 ## LOAD CSV

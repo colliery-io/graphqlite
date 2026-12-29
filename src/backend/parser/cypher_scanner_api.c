@@ -87,6 +87,10 @@ int cypher_scanner_set_input_string(CypherScannerState *state, const char *input
     state->current_line = 1;
     state->current_column = 1;
 
+    if (cypher_scanner_reserve_states(state->flex_scanner, strlen(input)) < 0) {
+        return -1;
+    }
+
     /* Create Flex buffer for string input */
     state->flex_buffer = yy_scan_string(input, (yyscan_t)state->flex_scanner);
 

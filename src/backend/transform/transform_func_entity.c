@@ -14,6 +14,7 @@
 #include <string.h>
 
 #include "transform/cypher_transform.h"
+#include "transform/graph_scope.h"
 #include "entity_json_sql.h"
 #include "transform/transform_func_entity.h"
 #include "parser/cypher_ast.h"
@@ -318,6 +319,8 @@ int transform_graph_function(cypher_transform_context *ctx, cypher_function_call
 
     /* Get the graph name for this variable */
     const char *graph = transform_var_get_graph(ctx->var_ctx, id->name);
+    /* WITH drops the graph of a variable. The query then reads only one. */
+    if (!graph) graph = gql_scope_current();
 
     /* Return the graph name as a string literal, or 'main' for the default graph */
     if (graph && graph[0] != '\0') {

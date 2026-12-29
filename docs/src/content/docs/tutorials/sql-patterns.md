@@ -380,6 +380,8 @@ FROM json_each(cypher('
 
 `UNION ALL` combines result sets and keeps duplicates. `UNION` removes duplicates.
 
+`ORDER BY`, `SKIP`, and `LIMIT` apply to one query of the `UNION`. To sort the full result, put the `UNION` in a `CALL { }` subquery.
+
 ### List actors and directors in a unified "people" result
 
 ```sql
@@ -387,11 +389,14 @@ SELECT
     json_extract(value, '$.name') AS name,
     json_extract(value, '$.role') AS role
 FROM json_each(cypher('
-    MATCH (a:Actor)
-    RETURN a.name AS name, "Actor" AS role
-    UNION ALL
-    MATCH (d:Director)
-    RETURN d.name AS name, "Director" AS role
+    CALL {
+        MATCH (a:Actor)
+        RETURN a.name AS name, "Actor" AS role
+        UNION ALL
+        MATCH (d:Director)
+        RETURN d.name AS name, "Director" AS role
+    }
+    RETURN name, role
     ORDER BY name
 '));
 ```
@@ -403,11 +408,14 @@ SELECT
     json_extract(value, '$.title')  AS title,
     json_extract(value, '$.reason') AS reason
 FROM json_each(cypher('
-    MATCH (m:Movie) WHERE m.rating >= 9.0
-    RETURN m.title AS title, "Top rated" AS reason
-    UNION
-    MATCH (m:Movie) WHERE m.year >= 2014
-    RETURN m.title AS title, "Recent release" AS reason
+    CALL {
+        MATCH (m:Movie) WHERE m.rating >= 9.0
+        RETURN m.title AS title, "Top rated" AS reason
+        UNION
+        MATCH (m:Movie) WHERE m.year >= 2014
+        RETURN m.title AS title, "Recent release" AS reason
+    }
+    RETURN title, reason
     ORDER BY title
 '));
 ```

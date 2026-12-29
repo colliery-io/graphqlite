@@ -88,6 +88,7 @@ void cypher_scanner_destroy(CypherScannerState *state);
 
 /* Input setup */
 int cypher_scanner_set_input_string(CypherScannerState *state, const char *input);
+int cypher_scanner_reserve_states(void *yyscanner, size_t len);
 
 /* Token retrieval */
 CypherToken cypher_scanner_next_token(CypherScannerState *state);

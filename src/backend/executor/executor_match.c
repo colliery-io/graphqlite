@@ -11,6 +11,7 @@
 #include <limits.h>
 
 #include "executor/executor_internal.h"
+#include "transform/graph_scope.h"
 #include "executor/cypher_executor.h"
 #include "parser/cypher_debug.h"
 #include "transform/transform_variables.h"
@@ -155,7 +156,7 @@ int execute_match_return_query(cypher_executor *executor, cypher_match *match, c
         stmt = cypher_executor_helper_stmt(executor, ctx->sql_buffer);
         if (!stmt) rc = SQLITE_ERROR;
     } else {
-        rc = sqlite3_prepare_v2(executor->db, ctx->sql_buffer, -1, &stmt, NULL);
+        rc = gql_prepare(executor->db, ctx->sql_buffer, -1, &stmt, NULL);
     }
     if (rc != SQLITE_OK) {
         char error[512];
@@ -507,7 +508,7 @@ int build_query_results(cypher_executor *executor, sqlite3_stmt *stmt, cypher_re
                                     /* Get edge details from edges table */
                                     sqlite3_stmt *edge_stmt;
                                     const char *edge_sql = "SELECT source_id, target_id, type FROM edges WHERE id = ?";
-                                    if (sqlite3_prepare_v2(executor->db, edge_sql, -1, &edge_stmt, NULL) == SQLITE_OK) {
+                                    if (gql_prepare(executor->db, edge_sql, -1, &edge_stmt, NULL) == SQLITE_OK) {
                                         sqlite3_bind_int64(edge_stmt, 1, edge_id);
                                         if (sqlite3_step(edge_stmt) == SQLITE_ROW) {
                                             source_id = sqlite3_column_int64(edge_stmt, 0);
@@ -542,7 +543,7 @@ int build_query_results(cypher_executor *executor, sqlite3_stmt *stmt, cypher_re
                                     /* Get node label from node_labels table */
                                     sqlite3_stmt *label_stmt;
                                     const char *label_sql = "SELECT label FROM node_labels WHERE node_id = ? LIMIT 1";
-                                    if (sqlite3_prepare_v2(executor->db, label_sql, -1, &label_stmt, NULL) == SQLITE_OK) {
+                                    if (gql_prepare(executor->db, label_sql, -1, &label_stmt, NULL) == SQLITE_OK) {
                                         sqlite3_bind_int64(label_stmt, 1, node_id);
                                         if (sqlite3_step(label_stmt) == SQLITE_ROW) {
                                             const char *label_text = (const char*)sqlite3_column_text(label_stmt, 0);
@@ -717,7 +718,7 @@ static agtype_value *make_path_element(cypher_executor *executor, int64_t elemen
     agtype_value *out = NULL;
     sqlite3_stmt *edge_stmt;
     const char *edge_sql = "SELECT source_id, target_id, type FROM edges WHERE id = ?";
-    if (sqlite3_prepare_v2(executor->db, edge_sql, -1, &edge_stmt, NULL) == SQLITE_OK) {
+    if (gql_prepare(executor->db, edge_sql, -1, &edge_stmt, NULL) == SQLITE_OK) {
         sqlite3_bind_int64(edge_stmt, 1, element_id);
         if (sqlite3_step(edge_stmt) == SQLITE_ROW) {
             int64_t source_id = sqlite3_column_int64(edge_stmt, 0);
@@ -979,7 +980,7 @@ int bind_match_clause_into_varmap(cypher_executor *executor, cypher_match *match
     }
 
     sqlite3_stmt *stmt;
-    int rc = sqlite3_prepare_v2(executor->db, ctx->sql_buffer, -1, &stmt, NULL);
+    int rc = gql_prepare(executor->db, ctx->sql_buffer, -1, &stmt, NULL);
     if (rc != SQLITE_OK) {
         char error[512];
         snprintf(error, sizeof(error), "MATCH SQL prepare failed: %s", sqlite3_errmsg(executor->db));
@@ -1126,7 +1127,7 @@ int execute_multi_match_create_query(cypher_executor *executor, cypher_query *qu
             free(temp);
         }
         sqlite3_stmt *stmt = NULL;
-        int rc_prep = sqlite3_prepare_v2(executor->db, ctx->sql_buffer, -1, &stmt, NULL);
+        int rc_prep = gql_prepare(executor->db, ctx->sql_buffer, -1, &stmt, NULL);
         if (rc_prep != SQLITE_OK) {
             char err[512];
             snprintf(err, sizeof(err), "MATCH SQL prepare failed: %s", sqlite3_errmsg(executor->db));
@@ -1359,7 +1360,7 @@ int execute_match_create_query(cypher_executor *executor, cypher_match *match, c
 
     /* Execute the MATCH query to get existing node IDs */
     sqlite3_stmt *stmt;
-    int rc = sqlite3_prepare_v2(executor->db, ctx->sql_buffer, -1, &stmt, NULL);
+    int rc = gql_prepare(executor->db, ctx->sql_buffer, -1, &stmt, NULL);
     if (rc != SQLITE_OK) {
         char error[512];
         snprintf(error, sizeof(error), "MATCH SQL prepare failed: %s", sqlite3_errmsg(executor->db));

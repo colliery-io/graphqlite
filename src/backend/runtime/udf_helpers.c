@@ -13,6 +13,7 @@
  */
 
 #include "graphqlite_version.h"
+#include "transform/graph_scope.h"
 #include "graphqlite_sqlite.h"
 #include "runtime/gql_tz.h"
 #include "gql_thread_local.h"
@@ -352,7 +353,7 @@ static int gql_cmp_json_vals(sqlite3 *db,
 static int gql_cmp_json_arrays(sqlite3 *db, const char *aa, const char *ab) {
     sqlite3_stmt *st = NULL;
     int la = 0, lb = 0;
-    if (sqlite3_prepare_v2(db, "SELECT json_array_length(?1), json_array_length(?2)",
+    if (gql_prepare(db, "SELECT json_array_length(?1), json_array_length(?2)",
                            -1, &st, NULL) != SQLITE_OK) return -2;
     sqlite3_bind_text(st, 1, aa, -1, SQLITE_TRANSIENT);
     sqlite3_bind_text(st, 2, ab, -1, SQLITE_TRANSIENT);
@@ -368,7 +369,7 @@ static int gql_cmp_json_arrays(sqlite3 *db, const char *aa, const char *ab) {
         snprintf(qa, sizeof(qa), "$[%d]", i);
         snprintf(qb, sizeof(qb), "$[%d]", i);
         sqlite3_stmt *es = NULL;
-        if (sqlite3_prepare_v2(db,
+        if (gql_prepare(db,
                 "SELECT json_extract(?1, ?3), json_type(?1, ?3), "
                 "json_extract(?2, ?4), json_type(?2, ?4)",
                 -1, &es, NULL) != SQLITE_OK) return -2;
@@ -687,7 +688,7 @@ void gql_subscript_func(
         }
         sqlite3 *db = sqlite3_context_db_handle(context);
         sqlite3_stmt *stmt = NULL;
-        if (sqlite3_prepare_v2(db,
+        if (gql_prepare(db,
             "SELECT json_extract(?1, p), json_type(?1, p) FROM (SELECT '$[' || "
             " CAST(CASE WHEN ?2 < 0 THEN json_array_length(?1) + ?2 ELSE ?2 END AS INTEGER) "
             " || ']' AS p)", -1, &stmt, NULL) == SQLITE_OK) {
@@ -746,7 +747,7 @@ static void gql_entity_accessor(sqlite3_context *context, sqlite3_value *v,
     if (s && s[0] == '{') {
         sqlite3 *db = sqlite3_context_db_handle(context);
         sqlite3_stmt *st = NULL;
-        if (sqlite3_prepare_v2(db, "SELECT json_type(?1, ?2), json_extract(?1, ?2)",
+        if (gql_prepare(db, "SELECT json_type(?1, ?2), json_extract(?1, ?2)",
                                -1, &st, NULL) == SQLITE_OK) {
             sqlite3_bind_value(st, 1, v);
             sqlite3_bind_text(st, 2, path, -1, SQLITE_TRANSIENT);
@@ -822,7 +823,7 @@ static void gql_entity_prop_lookup(sqlite3_context *context, int argc,
         pfx, col, pfx, col, pfx, col, pfx, col, pfx, col);
     sqlite3 *db = sqlite3_context_db_handle(context);
     sqlite3_stmt *st = NULL;
-    if (sqlite3_prepare_v2(db, sql, -1, &st, NULL) == SQLITE_OK) {
+    if (gql_prepare(db, sql, -1, &st, NULL) == SQLITE_OK) {
         sqlite3_bind_value(st, 1, argv[0]);
         sqlite3_bind_value(st, 2, argv[1]);
         if (sqlite3_step(st) == SQLITE_ROW)
@@ -885,7 +886,7 @@ void gql_dyn_prop_func(sqlite3_context *context, int argc, sqlite3_value **argv)
      * with json_each, so any key text works (GQLITE-T-0414). */
     sqlite3_value *obj = argv[0];
     sqlite3_value *props = NULL;
-    if (sqlite3_prepare_v2(db, "SELECT json_extract(?1, '$.properties')", -1, &st, NULL) == SQLITE_OK) {
+    if (gql_prepare(db, "SELECT json_extract(?1, '$.properties')", -1, &st, NULL) == SQLITE_OK) {
         sqlite3_bind_value(st, 1, argv[0]);
         if (sqlite3_step(st) == SQLITE_ROW && sqlite3_column_type(st, 0) != SQLITE_NULL)
             props = sqlite3_value_dup(sqlite3_column_value(st, 0));
@@ -935,7 +936,7 @@ void gql_in_func(
 
     sqlite3 *db = sqlite3_context_db_handle(context);
     sqlite3_stmt *stmt = NULL;
-    int rc = sqlite3_prepare_v2(db,
+    int rc = gql_prepare(db,
         "SELECT je.value, je.type FROM json_each(?1) je", -1, &stmt, NULL);
     if (rc != SQLITE_OK) { sqlite3_result_null(context); return; }
     sqlite3_bind_text(stmt, 1, coll, -1, SQLITE_TRANSIENT);
@@ -952,7 +953,7 @@ void gql_in_func(
      * historical behavior: `1 = '1'` is false by storage class, booleans
      * compare correctly) rather than gql_eq_json's text compare. */
     sqlite3_stmt *cmp = NULL;
-    sqlite3_prepare_v2(db, "SELECT ?1 = ?2", -1, &cmp, NULL);
+    gql_prepare(db, "SELECT ?1 = ?2", -1, &cmp, NULL);
 
     bool any_true = false, any_null = false;
     while (sqlite3_step(stmt) == SQLITE_ROW) {
@@ -1155,7 +1156,7 @@ void gql_to_string_strict_func(
         if (s && strstr(s, "\"_iso8601\"")) {
             sqlite3 *db = sqlite3_context_db_handle(context);
             sqlite3_stmt *stmt = NULL;
-            if (sqlite3_prepare_v2(db, "SELECT json_extract(?1, '$._iso8601')",
+            if (gql_prepare(db, "SELECT json_extract(?1, '$._iso8601')",
                                    -1, &stmt, NULL) == SQLITE_OK) {
                 sqlite3_bind_text(stmt, 1, s, -1, SQLITE_TRANSIENT);
                 if (sqlite3_step(stmt) == SQLITE_ROW) {
@@ -1259,7 +1260,7 @@ void gql_subscript_tag_func(sqlite3_context *context, int argc, sqlite3_value **
     if (!v || *v != '[') return;
     sqlite3 *db = sqlite3_context_db_handle(context);
     sqlite3_stmt *st = NULL;
-    if (sqlite3_prepare_v2(db,
+    if (gql_prepare(db,
             "SELECT json_type(?1, '$[' || CAST(CASE WHEN ?2 < 0 THEN json_array_length(?1) + ?2 "
             "ELSE ?2 END AS INTEGER) || ']')", -1, &st, NULL) != SQLITE_OK) return;
     sqlite3_bind_value(st, 1, argv[0]);
@@ -1291,7 +1292,7 @@ static void gql_map_get_result(sqlite3_context *context, sqlite3_value *obj,
     }
     sqlite3 *db = sqlite3_context_db_handle(context);
     sqlite3_stmt *st = NULL;
-    if (sqlite3_prepare_v2(db,
+    if (gql_prepare(db,
             "SELECT value, type FROM json_each(CASE WHEN json_valid(?1) THEN ?1 END) "
             "WHERE key = ?2 LIMIT 1", -1, &st, NULL) != SQLITE_OK) {
         sqlite3_result_null(context);
@@ -1532,7 +1533,7 @@ static void okey_num(char **b, size_t *n, size_t *cap, double d) {
 static void okey_encode_list(sqlite3 *db, const char *json,
                              char **b, size_t *n, size_t *cap) {
     sqlite3_stmt *st = NULL;
-    if (sqlite3_prepare_v2(db, "SELECT value, type FROM json_each(?1)",
+    if (gql_prepare(db, "SELECT value, type FROM json_each(?1)",
                            -1, &st, NULL) != SQLITE_OK) return;
     sqlite3_bind_text(st, 1, json, -1, SQLITE_TRANSIENT);
     while (sqlite3_step(st) == SQLITE_ROW) {
@@ -2998,7 +2999,7 @@ static void gql_dyn_addsub_func(sqlite3_context *ctx, int argc, sqlite3_value **
                           "SELECT json_group_array(v) FROM (SELECT ?1 AS v UNION ALL SELECT v FROM b)";
                 }
             }
-            if (sqlite3_prepare_v2(db, sql, -1, &stmt, NULL) == SQLITE_OK) {
+            if (gql_prepare(db, sql, -1, &stmt, NULL) == SQLITE_OK) {
                 sqlite3_bind_value(stmt, 1, argv[0]);
                 sqlite3_bind_value(stmt, 2, argv[1]);
                 if (sqlite3_step(stmt) == SQLITE_ROW) {
@@ -4340,6 +4341,8 @@ void regexp_func(
  * UNION trees. Returns 0 when valid, -1 with *error_message set otherwise. */
 static int validate_parsed_ast(ast_node *ast, char **error_message) {
     if (!ast) return 0;
+    const char *graph;
+    if (gql_scope_analyze(ast, &graph, error_message) < 0) return -1;
     if (ast->type == AST_NODE_QUERY || ast->type == AST_NODE_SINGLE_QUERY) {
         return transform_validate_query((cypher_query *)ast, error_message);
     }
