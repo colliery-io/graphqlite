@@ -3,17 +3,17 @@ that the database is whole and every write is all there or not there.
 
     python -m tests.crash.run --ext build/graphqlite [--rounds 200] [--seed 1]
 
-Each round starts tests/crash/writer.py on one database file (the file is
-kept across rounds, so each round starts from what the last crash left),
-sends it SIGKILL after a random delay, reopens the file and checks:
+Each round starts tests/crash/writer.py on one database file. The file is
+kept across rounds, so each round starts from what the last crash left. The
+round sends the writer SIGKILL after a random delay, reopens the file and checks:
 
-  * PRAGMA integrity_check is ok, and gql_check_storage() is [];
+  * PRAGMA integrity_check is ok, and gql_check_storage() is [].
   * every batch is whole: 20 :B, 20 :E and 10 :R, 10 :M, 3 :T, 15 :Bulk
-    and 10 :BR per batch (or 0 of each);
+    and 10 :BR per batch (or 0 of each).
   * the nodes of a :B batch all have the same s (a SET is whole).
 
 Rounds alternate journal_mode WAL and DELETE. Exit code 1 when a round
-finds a problem; the database of the first bad round is kept.
+finds a problem. The database of the first bad round is kept.
 """
 
 from __future__ import annotations

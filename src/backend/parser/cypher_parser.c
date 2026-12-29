@@ -166,7 +166,7 @@ cypher_parse_result* parse_cypher_query_ext(const char *query)
         if (profile && result->ast && result->ast->type == AST_NODE_QUERY)
             ((cypher_query*)result->ast)->profile = true;
     } else {
-        /* Parsing failed - copy error message and location */
+        /* Parsing failed: copy the error message and location */
         if (context->error_message) {
             result->error_message = strdup(context->error_message);
         } else {
@@ -190,7 +190,7 @@ ast_node* parse_cypher_query(const char *query)
     
     ast_node *ast = ext_result->ast;
     
-    /* For backward compatibility, just return the AST and discard error */
+    /* For backward compatibility, return the AST and discard the error */
     free(ext_result->error_message);
     free(ext_result);
     
@@ -330,12 +330,12 @@ int cypher_yylex(CYPHER_YYSTYPE *yylval, CYPHER_YYLTYPE *yylloc, cypher_parser_c
             break;
             
         case CYPHER_TOKEN_CHAR:
-            /* Single character tokens just use their ASCII value */
+            /* Single character tokens use their ASCII value */
             bison_token = token.value.character;
             break;
             
         default:
-            /* Other tokens don't need special value handling */
+            /* Other tokens do not need special value handling */
             break;
     }
     
@@ -372,7 +372,7 @@ int cypher_token_to_bison(CypherToken *token)
             return CYPHER_BQIDENT;
             
         case CYPHER_TOKEN_OPERATOR:
-            /* Simple operators just use their first character */
+            /* Simple operators use their first character */
             if (token->value.string && token->value.string[0]) {
                 return token->value.string[0];
             }
@@ -411,7 +411,7 @@ int cypher_token_to_bison(CypherToken *token)
                     }
                 }
             }
-            /* Unknown keyword - treat as identifier */
+            /* Unknown keyword: treat as an identifier */
             return CYPHER_IDENTIFIER;
             
         default:
@@ -430,7 +430,7 @@ const char* cypher_keyword_to_token_name(int keyword_id)
     return "unknown";
 }
 
-/* Error handling - cypher_yyerror is implemented in the grammar file */
+/* Error handling: the grammar file implements cypher_yyerror */
 
 const char* cypher_parser_get_error(ast_node *result)
 {

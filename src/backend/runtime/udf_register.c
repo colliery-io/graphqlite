@@ -1,10 +1,10 @@
 /*
  * runtime/udf_register.c
  *    Registers the cache-less helper UDFs (defined in udf_helpers.c) on
- *    a sqlite3 connection. Called from sqlite3_graphqlite_init for the
- *    loadable extension, and from cypher_executor_create so direct C-API
- *    consumers (e.g. the unit-test harness) also get the UDFs that
- *    transformed Cypher queries emit.
+ *    a sqlite3 connection. sqlite3_graphqlite_init calls it for the
+ *    loadable extension. cypher_executor_create also calls it, so direct
+ *    C-API consumers (for example, the unit-test harness) get the UDFs
+ *    that transformed Cypher queries emit.
  *
  *    Moved from src/extension.c (I-0040 M7). Replaces the
  *    extern int graphqlite_register_helper_udfs(sqlite3 *db);
@@ -22,8 +22,8 @@
 /* _gql_label_propagation(iterations): the C label propagation as JSON
  * text, [{node_id, user_id, community}, ...]. The SQL forms of
  * labelPropagation / communityOf / communityMembers / communityCount read
- * it, so every form gives the same communities (GQLITE-T-0383: the
- * unrolled SQL version updated labels synchronously and oscillated). */
+ * it, so every form gives the same communities. (GQLITE-T-0383: the
+ * unrolled SQL version updated labels synchronously and oscillated.) */
 static void gql_label_propagation_func(sqlite3_context *context, int argc, sqlite3_value **argv)
 {
   int iterations = argc > 0 ? sqlite3_value_int(argv[0]) : 10;
@@ -41,12 +41,12 @@ static void gql_label_propagation_func(sqlite3_context *context, int argc, sqlit
 
 /* _gql_personalized_pagerank(seeds_json, damping, iterations): personalized
  * PageRank as JSON text, [{node_id, score}, ...] by score, highest first.
- * The same steps as the SQL form it replaces: seeds start at 1/|seeds|;
- * each step a node gets (1 - d)/|seeds| if it is a seed, plus d times the
- * sum of score(m)/outdeg(m) over its in-edges; scores are normalized to sum
- * to 1. The SQL form was one CTE per step, and SQLite 3.54 counts that
- * chain against SQLITE_LIMIT_EXPR_DEPTH ("VIEWs and/or subqueries nested
- * too deep" at 100 steps). */
+ * The steps are the same as in the SQL form it replaces. Seeds start at
+ * 1/|seeds|. In each step a node gets `(1 - d)/|seeds|` if it is a seed, plus
+ * d times the sum of score(m)/outdeg(m) over its in-edges. Scores are
+ * normalized to sum to 1. The SQL form was one CTE per step, and SQLite 3.54
+ * counts that chain against SQLITE_LIMIT_EXPR_DEPTH ("VIEWs and/or subqueries
+ * nested too deep" at 100 steps). */
 static int ppr_index_of(const sqlite3_int64 *ids, int n, sqlite3_int64 id)
 {
   int lo = 0, hi = n - 1;
@@ -189,12 +189,12 @@ __declspec(dllexport)
 /*
  * Register the cache-less helper UDFs that the transform/executor layer
  * emits into SQL (regexp, _gql_bool, _gql_normalize_date, _gql_in,
- * _gql_dyn_add, etc.). This is called both by sqlite3_graphqlite_init for
- * the loadable extension, and from cypher_executor_create so that any C
- * API consumer (notably the unit-test harness) automatically has the UDFs
- * a transformed Cypher query needs.
+ * _gql_dyn_add and so on). sqlite3_graphqlite_init calls this for the
+ * loadable extension. cypher_executor_create also calls it, so any C API
+ * consumer (notably the unit-test harness) automatically has the UDFs
+ * that a transformed Cypher query needs.
  *
- * Cache-bound functions (cypher, gql_load_graph, etc.) stay in
+ * Cache-bound functions (cypher, gql_load_graph and so on) stay in
  * sqlite3_graphqlite_init because they need the per-connection cache and
  * are SQL-only entrypoints (irrelevant to direct C-API users).
  */
@@ -230,7 +230,7 @@ int graphqlite_register_helper_udfs(sqlite3 *db)
                          gql_bool_str_func, 0, 0);
   if (rc != SQLITE_OK) return rc;
 
-  /* _gql_typetag reads subtypes (SQLITE_SUBTYPE); _gql_retag sets them
+  /* _gql_typetag reads subtypes (SQLITE_SUBTYPE). _gql_retag sets them
    * (GQLITE-T-0406, GQLITE-A-0007). */
 #ifndef SQLITE_SUBTYPE
 #define SQLITE_SUBTYPE 0x000100000
@@ -293,7 +293,7 @@ int graphqlite_register_helper_udfs(sqlite3 *db)
                          gql_order_key_func, 0, 0);
   if (rc != SQLITE_OK) return rc;
 
-  /* Cypher orderability type-rank (0..9) — the primary ORDER BY key so mixed
+  /* Cypher orderability type-rank (0..9) is the primary ORDER BY key, so mixed
    * types sort map<node<rel<list<path<string<bool<number<NaN<null. The
    * secondary key (_gql_order_key) then sorts within a (homogeneous) rank. */
   rc = sqlite3_create_function(db, "_gql_order_rank", 1,
@@ -509,7 +509,7 @@ int graphqlite_register_helper_udfs(sqlite3 *db)
 
   /* T-0304: JSON array/object constructors that honor GQL_SUBTYPE_BOOLEAN
    * (and tag their own output with the JSON subtype for proper nesting).
-   * Variadic — nargs = -1. */
+   * Variadic: nargs = -1. */
   rc = sqlite3_create_function(db, "_gql_list", -1,
                          SQLITE_UTF8 | SQLITE_DETERMINISTIC | SQLITE_RESULT_SUBTYPE, 0,
                          gql_list_func, 0, 0);

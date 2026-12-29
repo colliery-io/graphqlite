@@ -1,7 +1,7 @@
 -- ========================================================================
 -- Test 89: a named path through WITH * (GQLITE-T-0471)
 -- ========================================================================
--- PURPOSE: WITH * carried each visible variable as `<alias>.id`; a path has
+-- PURPOSE: WITH * carried each visible variable as `<alias>.id`. A path has
 --          no table alias, so the SQL had `.id` on nothing (near ".":
 --          syntax error). WITH * now carries a path as `WITH p` does: its
 --          path value, re-registered as a path. Found by the metamorphic

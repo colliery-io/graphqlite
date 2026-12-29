@@ -1,6 +1,6 @@
 """Batch operations mixin for Graph class.
 
-These methods provide convenient batch upsert operations using Cypher MERGE semantics.
+These methods provide batch upsert operations that use Cypher MERGE semantics.
 For high-performance atomic batch inserts, use the bulk insert methods instead.
 """
 
@@ -23,8 +23,8 @@ class BatchMixin(BaseMixin):
         Uses Cypher MERGE semantics (update if exists, create if not).
 
         Note:
-            This method does NOT provide atomicity - if an operation fails
-            partway through, earlier operations will have already completed.
+            This method does NOT provide atomicity. If an operation fails
+            partway through, earlier operations have already completed.
             For atomic batch inserts, use `insert_nodes_bulk` instead.
 
         Args:
@@ -44,8 +44,8 @@ class BatchMixin(BaseMixin):
         Uses Cypher MERGE semantics (update if exists, create if not).
 
         Note:
-            This method does NOT provide atomicity - if an operation fails
-            partway through, earlier operations will have already completed.
+            This method does NOT provide atomicity. If an operation fails
+            partway through, earlier operations have already completed.
             For atomic batch inserts, use `insert_edges_bulk` instead.
 
         Args:

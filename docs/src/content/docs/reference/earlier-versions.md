@@ -8,7 +8,7 @@ and each release since the docs moved to this site.
 
 ## mdBook copies
 
-Up to v0.9.2 the docs were an mdBook book. Its copy of v0.9.2 stays as it was:
+Up to v0.9.2 the docs were an mdBook book. The copy of v0.9.2 does not change:
 
 - [v0.9.2](../../v0.9.2/)
 

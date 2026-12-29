@@ -41,10 +41,10 @@ static ast_list *comp_pattern(cypher_node_pattern *first, ast_list *steps)
     return pattern;
 }
 
-/* (n WHERE expr) and -[r WHERE expr]- (GQLITE-T-0538): the predicate of an
+/* (n WHERE expr) and -[r WHERE expr]- (GQLITE-T-0538). The predicate of an
  * element belongs to the WHERE of the clause or subquery that holds the
- * pattern. Takes each one out of `pattern` and gives them ANDed in front of
- * `where` (which may be NULL). */
+ * pattern. This function takes each one out of `pattern`. It gives them
+ * ANDed in front of `where` (which may be NULL). */
 static ast_node *take_pattern_wheres(ast_list *pattern, ast_node *where)
 {
     ast_node *acc = NULL;
@@ -85,10 +85,10 @@ static bool pattern_has_where(ast_list *pattern)
     return false;
 }
 
-/* COUNT { pattern [WHERE expr] } or COUNT { query } (GQLITE-T-0485): the
- * internal call __gql_count_subquery(EXISTS { query }), whose transform
+/* COUNT { pattern [WHERE expr] } or COUNT { query } (GQLITE-T-0485). This is
+ * the internal call __gql_count_subquery(EXISTS { query }), whose transform
  * counts the rows of the subquery. A pattern becomes MATCH pattern [WHERE].
- * `name` must be count; NULL after a syntax error. Takes `name`. */
+ * `name` must be count. Returns NULL after a syntax error. Takes `name`. */
 static ast_node *make_count_subquery(cypher_parser_context *context, char *name,
                                      ast_list *pattern, ast_node *where,
                                      ast_node *query, CYPHER_YYLTYPE *loc)
@@ -135,9 +135,9 @@ static char *source_text_span(cypher_parser_context *context, int line, int col,
 }
 
 /* The spelling of a keyword as written, at `line` / `col` (1-based) of the
- * input, for a keyword used as a map key: `{NULL: 1}` keeps the key "NULL"
- * (the scanner upper-cases keywords; Map1 [5], Map2 [5]). `fallback` when
- * the input cannot be read. Owned by the caller. */
+ * input, for a keyword used as a map key. `{NULL: 1}` keeps the key "NULL".
+ * The scanner upper-cases keywords (Map1 [5], Map2 [5]). Returns `fallback`
+ * when the input cannot be read. The caller owns the result. */
 static char *keyword_text_at(cypher_parser_context *context, int line, int col,
                              const char *fallback)
 {
@@ -163,14 +163,14 @@ static char *keyword_text_at(cypher_parser_context *context, int line, int col,
 %lex-param {cypher_parser_context *context}
 
 /*
- * Expected grammar conflicts - handled correctly by GLR parsing.
+ * Expected grammar conflicts, which GLR parsing handles correctly.
  * These arise from pattern comprehension syntax [(...)-[r]->(...) | expr]
- * and pattern predicates (n)-[:REL]->() in boolean context, where the
- * parser can't immediately distinguish a node pattern from a parenthesized
- * expression until it sees more context (e.g., a following rel_pattern).
+ * and pattern predicates (n)-[:REL]->() in boolean context. There the
+ * parser cannot immediately distinguish a node pattern from a parenthesized
+ * expression. It needs more context (for example, a following rel_pattern).
  */
-%expect 11  /* +2: `n:A|B` as an expression inside FOREACH (x IN … | …): the | after a label is another label or the FOREACH body; GLR picks the parse that completes (GQLITE-T-0485) */
-%expect-rr 10  /* a name in parentheses: an expression or a node variable (IDENTIFIER, soft_kw, BQIDENT, END_P); GLR picks the parse that completes. +2: a name before WHERE, `(n WHERE ...)` or `[x IN n WHERE ...]` (IDENTIFIER, soft_kw; GQLITE-T-0538) */
+%expect 11  /* +2: `n:A|B` as an expression inside FOREACH (x IN … | …). The | after a label is another label or the FOREACH body. GLR picks the parse that completes (GQLITE-T-0485) */
+%expect-rr 10  /* A name in parentheses is an expression or a node variable (IDENTIFIER, soft_kw, BQIDENT, END_P). GLR picks the parse that completes. +2: a name before WHERE, `(n WHERE ...)` or `[x IN n WHERE ...]` (IDENTIFIER, soft_kw, GQLITE-T-0538) */
 
 %union {
     int64_t integer;
@@ -294,11 +294,11 @@ static char *keyword_text_at(cypher_parser_context *context, int line, int col,
 %left '*' '/' '%'
 %left '^'
 /* Unary -/+ bind tightest among arithmetic: `-3^2` = (-3)^2 = 9
- * (Precedence2 [4]). Negation of a non-literal is materialized as 0 - expr
- * in the '-' expr production. */
+ * (Precedence2 [4]). The '-' expr production materializes the negation of a
+ * non-literal as `0 - expr`. */
 %right UNARY_MINUS UNARY_PLUS
-/* Property access and subscripts bind tighter than unary -/+: `-a.v` is
- * -(a.v), not (-a).v, which read a key of the number 0 - a (null)
+/* Property access and subscripts bind tighter than unary -/+. `-a.v` is
+ * -(a.v), not (-a).v, which read a key of the number `0 - a` (null)
  * (GQLITE-T-0460). */
 %left '.' '['
 
@@ -415,7 +415,7 @@ return_clause:
         }
     | RETURN '*' order_by_opt skip_opt limit_opt
         {
-            /* RETURN * - return all bound variables (items=NULL signals star) */
+            /* RETURN *: return all bound variables (items=NULL signals star) */
             $$ = make_cypher_return(false, NULL, $3, $4, $5);
         }
     | RETURN DISTINCT '*' order_by_opt skip_opt limit_opt
@@ -424,7 +424,7 @@ return_clause:
         }
     ;
 
-/* WITH clause - projection with optional WHERE for filtering */
+/* WITH clause: projection with an optional WHERE for filtering */
 with_clause:
     WITH distinct_opt return_item_list order_by_opt skip_opt limit_opt where_opt
         {
@@ -432,19 +432,19 @@ with_clause:
         }
     | WITH '*' order_by_opt skip_opt limit_opt where_opt
         {
-            /* WITH * - pass all variables through */
+            /* WITH *: pass all variables through */
             $$ = make_cypher_with(false, NULL, $3, $4, $5, $6);
         }
     | WITH '*' ',' return_item_list order_by_opt skip_opt limit_opt where_opt
         {
-            /* WITH *, a.v AS x: every bound variable and the items; the
+            /* WITH *, a.v AS x: every bound variable and the items. The
              * validator adds the variables (GQLITE-T-0485). */
             $$ = make_cypher_with(false, $4, $5, $6, $7, $8);
             if ($$) $$->star_plus = true;
         }
     ;
 
-/* UNWIND clause - expands list into rows */
+/* UNWIND clause: expands a list into rows */
 unwind_clause:
     UNWIND expr AS var_name
         {
@@ -459,7 +459,7 @@ unwind_clause:
         }
     ;
 
-/* FOREACH clause - iterate over list and apply update clauses */
+/* FOREACH clause: iterate over a list and apply update clauses */
 foreach_clause:
     FOREACH '(' var_name IN expr '|' foreach_update_list ')'
         {
@@ -475,8 +475,8 @@ foreach_clause:
     ;
 
 /* CALL {} subquery clause
- * The inner query uses union_query which already handles UNION/UNION ALL chaining.
- * Each UNION branch is stored in the AST via the existing cypher_union structure.
+ * The inner query uses union_query, which already handles UNION/UNION ALL chaining.
+ * The AST stores each UNION branch in the existing cypher_union structure.
  * The call_subquery node wraps the inner query (single or union chain) in a branches list.
  */
 call_clause:
@@ -488,7 +488,7 @@ call_clause:
         }
     | CALL procedure_name proc_args_opt
         {
-            /* `CALL pageRank()`: the graph algorithms are procedures; any
+            /* `CALL pageRank()`: the graph algorithms are procedures. Any
              * other name is ProcedureNotFound at run time (GQLITE-T-0389). */
             $$ = (ast_node*)make_cypher_call_procedure($2, $3, NULL, false, NULL, @1.first_line);
             free($2);
@@ -556,7 +556,7 @@ procedure_name:
         }
     ;
 
-/* LOAD CSV clause - import data from CSV files */
+/* LOAD CSV clause: import data from CSV files */
 load_csv_clause:
     LOAD CSV FROM STRING AS var_name
         {
@@ -724,7 +724,7 @@ return_item:
         }
     | expr AS BQIDENT
         {
-            /* Backtick-quoted alias (e.g. RETURN x AS `name`) — the
+            /* Backtick-quoted alias (for example, RETURN x AS `name`). The
              * scanner has already stripped the surrounding backticks.
              * Same shape as IDENTIFIER. */
             $$ = make_return_item($1, $3);
@@ -745,7 +745,7 @@ set_item_list:
         }
     | var_name ':' label_name ':' label_name
         {
-            /* SET n:L1:L2 — produce two set_items, one per label. */
+            /* SET n:L1:L2 produces two set_items, one per label. */
             $$ = ast_list_create();
             {
               cypher_identifier *v1 = make_identifier($1, @1.first_line);
@@ -761,7 +761,7 @@ set_item_list:
         }
     | var_name ':' label_name ':' label_name ':' label_name
         {
-            /* SET n:L1:L2:L3 — three labels. */
+            /* SET n:L1:L2:L3 has three labels. */
             $$ = ast_list_create();
             {
               cypher_identifier *v1 = make_identifier($1, @1.first_line);
@@ -812,7 +812,7 @@ set_item:
         }
     | set_target PLUS_EQ expr
         {
-            /* SET n += {map} — merge properties */
+            /* SET n += {map}: merge properties */
             $$ = make_cypher_set_item($1, $3, true);
         }
     | var_name ':' label_name
@@ -954,7 +954,7 @@ remove_item_list:
         }
     | var_name ':' label_name ':' label_name
         {
-            /* REMOVE n:L1:L2 — produce two remove_items, one per label. */
+            /* REMOVE n:L1:L2 produces two remove_items, one per label. */
             $$ = ast_list_create();
             {
               cypher_identifier *v1 = make_identifier($1, @1.first_line);
@@ -970,7 +970,7 @@ remove_item_list:
         }
     | var_name ':' label_name ':' label_name ':' label_name
         {
-            /* REMOVE n:L1:L2:L3 — three labels. */
+            /* REMOVE n:L1:L2:L3 has three labels. */
             $$ = ast_list_create();
             {
               cypher_identifier *v1 = make_identifier($1, @1.first_line);
@@ -994,7 +994,7 @@ remove_item_list:
 remove_item:
     var_name '.' IDENTIFIER
         {
-            /* REMOVE n.property - property access */
+            /* REMOVE n.property: property access */
             cypher_identifier *base = make_identifier($1, @1.first_line);
             ast_node *prop = (ast_node*)make_property((ast_node*)base, $3, @3.first_line);
             $$ = make_remove_item(prop);
@@ -1003,7 +1003,7 @@ remove_item:
         }
     | var_name '.' BQIDENT
         {
-            /* REMOVE n.`special-key` - backtick-quoted property */
+            /* REMOVE n.`special-key`: backtick-quoted property */
             cypher_identifier *base = make_identifier($1, @1.first_line);
             ast_node *prop = (ast_node*)make_property((ast_node*)base, $3, @3.first_line);
             $$ = make_remove_item(prop);
@@ -1076,7 +1076,7 @@ pattern_list:
         }
     ;
 
-/* Simple path - base path without shortestPath wrappers */
+/* Simple path: base path without shortestPath wrappers */
 simple_path:
     node_pattern
         {
@@ -1101,7 +1101,7 @@ simple_path:
         }
     ;
 
-/* Full path - includes variable assignment and shortestPath wrappers */
+/* Full path: includes variable assignment and shortestPath wrappers */
 path:
     simple_path
         {
@@ -1175,7 +1175,7 @@ elem_where_opt:
     | WHERE expr    { $$ = $2; }
     ;
 
-/* Relationship patterns - supports fixed and variable-length relationships
+/* Relationship patterns: fixed and variable-length relationships
  * Each direction (outgoing ->, incoming <-, undirected -) has variants for:
  * - No type: -[var *1..5]->, -[*]->
  * - Single type: -[:TYPE*1..5]->
@@ -1203,7 +1203,7 @@ rel_pattern:
         }
     | '-' '[' variable_opt ':' non_reserved_kw varlen_range_opt properties_opt elem_where_opt ']' '-' '>'
         {
-            /* T-0326: keyword-named rel types (CONTAINS/STARTS/ENDS/etc.). */
+            /* T-0326: keyword-named rel types (CONTAINS, STARTS, ENDS and so on). */
             $$ = make_rel_pattern_varlen($3, $5, (ast_node*)$7, false, true, (ast_node*)$6);
             free($5);
             if ($$) $$->where = $8;
@@ -1235,7 +1235,7 @@ rel_pattern:
         }
     | '<' '-' '[' variable_opt ':' non_reserved_kw varlen_range_opt properties_opt elem_where_opt ']' '-'
         {
-            /* T-0326: keyword-named rel types (CONTAINS/STARTS/ENDS/etc.). */
+            /* T-0326: keyword-named rel types (CONTAINS, STARTS, ENDS and so on). */
             $$ = make_rel_pattern_varlen($4, $6, (ast_node*)$8, true, false, (ast_node*)$7);
             free($6);
             if ($$) $$->where = $9;
@@ -1247,9 +1247,9 @@ rel_pattern:
             $$ = p;
             if ($$) $$->where = $9;
         }
-    /* Bidirectional bracketed: <-[...]-> (Match5 [27]) — equivalent to
+    /* Bidirectional bracketed: <-[...]-> (Match5 [27]) is equivalent to
      * undirected `-[...]-`. Per openCypher, both arrows present means "any
-     * direction"; pass false/false to make_rel_pattern_varlen. */
+     * direction". Pass false/false to make_rel_pattern_varlen. */
     | '<' '-' '[' variable_opt varlen_range_opt properties_opt elem_where_opt ']' '-' '>'
         {
             $$ = make_rel_pattern_varlen($4, NULL, (ast_node*)$6, false, false, (ast_node*)$5);
@@ -1300,7 +1300,7 @@ rel_pattern:
         }
     | '-' '[' variable_opt ':' non_reserved_kw varlen_range_opt properties_opt elem_where_opt ']' '-'
         {
-            /* T-0326: keyword-named rel types (CONTAINS/STARTS/ENDS/etc.). */
+            /* T-0326: keyword-named rel types (CONTAINS, STARTS, ENDS and so on). */
             $$ = make_rel_pattern_varlen($3, $5, (ast_node*)$7, false, false, (ast_node*)$6);
             free($5);
             if ($$) $$->where = $8;
@@ -1323,7 +1323,7 @@ rel_pattern:
         }
     | '<' '-' '-' '>'
         {
-            /* Bidirectional bare arrow — equivalent to `--` (any direction).
+            /* A bidirectional bare arrow is equivalent to `--` (any direction).
              * openCypher accepts <--> as an explicit bidirectional form. */
             $$ = make_rel_pattern_varlen(NULL, NULL, NULL, false, false, NULL);
         }
@@ -1342,7 +1342,7 @@ variable_opt:
 
 /* Variable-length range for relationships: *, *1..5, *2.., *..3 */
 varlen_range_opt:
-    /* empty - not variable length */
+    /* empty: not variable length */
         { $$ = NULL; }
     | '*'
         { $$ = make_varlen_range(1, -1); }  /* unbounded: 1 to infinity */
@@ -1374,7 +1374,7 @@ label_opt:
     | label_list        { $$ = $1; }
     | ':' label_alt_list
         {
-            /* `:A|B`: one AST_NODE_LIST item; make_node_pattern moves it to
+            /* `:A|B`: one AST_NODE_LIST item. make_node_pattern moves it to
              * label_alternatives (GQLITE-T-0125) */
             $$ = ast_list_create();
             ast_list_append($$, (ast_node*)make_list($2, @1.first_line));
@@ -1567,7 +1567,7 @@ rel_type_list:
 /* Expressions */
 expr:
     primary_expr        { $$ = $1; }
-    | '+' expr %prec UNARY_PLUS  { $$ = $2; }  /* unary plus - just return the expression */
+    | '+' expr %prec UNARY_PLUS  { $$ = $2; }  /* unary plus: return the expression */
     | '-' expr %prec UNARY_MINUS  { 
         /* Handle unary minus */
         if ($2->type == AST_NODE_LITERAL) {
@@ -1585,21 +1585,21 @@ expr:
                 lit->value.decimal = -lit->value.decimal;
                 $$ = $2;
             } else {
-                /* Non-numeric literal: negate as 0 - lit. */
+                /* Non-numeric literal: negate as `0 - lit`. */
                 $$ = (ast_node*)make_binary_op(BINARY_OP_SUB,
                         (ast_node*)make_integer_literal(0, @1.first_line), $2, @1.first_line);
             }
         } else {
-            /* Non-literal operand (e.g. -3^2, -x, -(a+b)): build a real
-             * negation as 0 - expr; previously the negation was silently
-             * dropped. (Precedence2 [4]/[5].) */
+            /* Non-literal operand (for example -3^2, -x, -(a+b)): build a
+             * real negation as `0 - expr`. Previously the negation was
+             * silently dropped. (Precedence2 [4]/[5].) */
             $$ = (ast_node*)make_binary_op(BINARY_OP_SUB,
                     (ast_node*)make_integer_literal(0, @1.first_line), $2, @1.first_line);
         }
     }
     | expr '+' expr     { $$ = (ast_node*)make_binary_op(BINARY_OP_ADD, $1, $3, @2.first_line); }
     /* %dprec: `(a)--(b)` and `(a)-[r]-(b)` in WHERE are patterns, not
-     * `a - (-b)` and `a - [r] - b`; without it GLR found two parses and
+     * `a - (-b)` and `a - [r] - b`. Without it GLR found two parses and
      * gave "syntax is ambiguous" (GQLITE-T-0540). */
     | expr '-' expr     { $$ = (ast_node*)make_binary_op(BINARY_OP_SUB, $1, $3, @2.first_line); } %dprec 1
     | expr '*' expr     { $$ = (ast_node*)make_binary_op(BINARY_OP_MUL, $1, $3, @2.first_line); }
@@ -1733,7 +1733,7 @@ primary_expr:
         }
     | var_name ':' label_name ':' label_name
         {
-            /* Conjunctive label expression `n:L1:L2` — emit
+            /* Conjunctive label expression `n:L1:L2`: emit
              * (n:L1) AND (n:L2). */
             cypher_identifier *b1 = make_identifier($1, @1.first_line);
             cypher_identifier *b2 = make_identifier(strdup($1), @1.first_line);
@@ -1763,8 +1763,8 @@ primary_expr:
         }
     | var_name ':' label_name ':' label_name ':' label_name ':' label_name
         {
-            /* Four-label conjunction (Graph5 [4], e.g. `a:C:A:A:C`).
-             * Repeated labels are harmless — each conjunct is an
+            /* Four-label conjunction (Graph5 [4], for example `a:C:A:A:C`).
+             * Repeated labels are harmless, because each conjunct is an
              * independent EXISTS check. */
             cypher_identifier *b1 = make_identifier($1, @1.first_line);
             cypher_identifier *b2 = make_identifier(strdup($1), @1.first_line);
@@ -1792,9 +1792,9 @@ literal_expr:
     ;
 
 function_call:
-    /* Qualified function names (e.g. `date.truncate(...)`, `datetime.fromEpoch(...)`)
-     * are concatenated into a single function name so the dispatch table
-     * can look them up. */
+    /* Qualified function names (for example `date.truncate(...)`,
+     * `datetime.fromEpoch(...)`) are concatenated into a single function
+     * name so that the dispatch table can look them up. */
     IDENTIFIER '.' IDENTIFIER '(' argument_list ')'
         {
             size_t len = strlen($1) + 1 + strlen($3) + 1;
@@ -1820,7 +1820,7 @@ function_call:
         {
             /* Check if this is EXISTS function call */
             if (strcasecmp($1, "exists") == 0) {
-                /* Empty EXISTS() - invalid */
+                /* Empty EXISTS(): invalid */
                 free($1);
                 cypher_yyerror(&@1, context, "EXISTS requires an argument");
                 YYERROR;
@@ -1835,7 +1835,7 @@ function_call:
         {
             /* Check if this is EXISTS function call */
             if (strcasecmp($1, "exists") == 0) {
-                /* EXISTS with argument list - check first arg */
+                /* EXISTS with argument list: check the first arg */
                 if ($3->count == 1 && $3->items[0] != NULL) {
                     ast_node *arg = $3->items[0];
                     if (arg->type == AST_NODE_PROPERTY) {
@@ -1867,14 +1867,14 @@ function_call:
     | IDENTIFIER '(' '*' ')'
         {
             ast_list *args = ast_list_create();
-            /* For count(*), we'll use a special NULL argument to indicate * */
+            /* For count(*), use a special NULL argument to indicate * */
             ast_list_append(args, NULL);
             $$ = (ast_node*)make_function_call($1, args, false, @1.first_line);
             free($1);
         }
     | EXISTS '(' pattern_list ')'
         {
-            /* EXISTS((pattern)) - check for relationship/path existence */
+            /* EXISTS((pattern)): check that a relationship/path exists */
             cypher_exists_expr *ee = make_exists_pattern_expr($3, @1.first_line);
             if (ee) { ee->where_clause = take_pattern_wheres($3, NULL); ee->explicit_call = true; }
             $$ = (ast_node*)ee;
@@ -1883,8 +1883,8 @@ function_call:
         {
             /* Existential subquery brace form: EXISTS { (n)-->() }
              * (ExistentialSubquery1 [1]/[3]). Reuses the pattern-existence
-             * transform; correlated outer variables resolve via the
-             * EXISTS_TYPE_PATTERN emitter's outer-alias lookup. */
+             * transform. The outer-alias lookup of the EXISTS_TYPE_PATTERN
+             * emitter resolves correlated outer variables. */
             cypher_exists_expr *ee = make_exists_pattern_expr($3, @1.first_line);
             if (ee) { ee->where_clause = take_pattern_wheres($3, NULL); ee->is_subquery = true; }
             $$ = (ast_node*)ee;
@@ -1926,7 +1926,7 @@ function_call:
         }
     | EXISTS '(' IDENTIFIER '.' IDENTIFIER ')'
         {
-            /* EXISTS(n.property) - unambiguous property existence check */
+            /* EXISTS(n.property): unambiguous property existence check */
             ast_node *var = (ast_node*)make_identifier($3, @3.first_line);
             ast_node *prop = (ast_node*)make_property(var, $5, @1.first_line);
             $$ = (ast_node*)make_exists_property_expr(prop, @1.first_line);
@@ -2023,7 +2023,7 @@ list_literal:
 /* List comprehension: [x IN list], [x IN list WHERE cond], [x IN list | expr], [x IN list WHERE cond | expr] */
 list_comprehension:
     /* %dprec: with `n:A|B` an expression, `[x IN l WHERE x:A | x]` also
-     * reads as a filter on x:A|x; the form with a projection wins
+     * reads as a filter on x:A|x. The form with a projection wins
      * (GQLITE-T-0485). */
     '[' var_name IN expr ']' %dprec 1
         {
@@ -2049,8 +2049,8 @@ list_comprehension:
 
 /* Pattern comprehension: [(n)-[r]->(m) | expr]
  *
- * Standard OpenCypher syntax. GLR parser handles the ambiguity with list literals
- * by exploring both parse paths - the wrong one fails and is discarded.
+ * Standard OpenCypher syntax. The GLR parser handles the ambiguity with list
+ * literals by exploring both parse paths. The wrong one fails and is discarded.
  *
  * Examples:
  *   [(a)-[r]->(b) | b.name]
@@ -2180,7 +2180,7 @@ map_projection_item:
         }
     ;
 
-/* CASE expression - two forms:
+/* CASE expression, in two forms:
  *   Searched: CASE WHEN cond THEN val [...] [ELSE val] END
  *   Simple:   CASE expr WHEN val THEN result [...] [ELSE val] END
  */
@@ -2272,7 +2272,7 @@ identifier:
         }
     | END_P
         {
-            /* Allow 'end' as an identifier - it's only reserved in CASE...END context */
+            /* Allow 'end' as an identifier. It is only reserved in CASE...END context */
             $$ = make_identifier(strdup("end"), @1.first_line);
         }
     ;
@@ -2308,7 +2308,7 @@ var_name:
 
 non_reserved_kw:
     /* A keyword used as a name (label, relationship type, property, map
-     * key) keeps its spelling as written (Unwind1 [6]: `[:IN]`; Map1 [5]). */
+     * key) keeps its spelling as written (Unwind1 [6]: `[:IN]`, Map1 [5]). */
       SINGLE        { $$ = keyword_text_at(context, @1.first_line, @1.first_column, "SINGLE"); }
     | ANY           { $$ = keyword_text_at(context, @1.first_line, @1.first_column, "ANY"); }
     | NONE          { $$ = keyword_text_at(context, @1.first_line, @1.first_column, "NONE"); }
@@ -2376,10 +2376,10 @@ parameter:
 properties_opt:
     /* empty */         { $$ = NULL; }
     | '{' '}'           {
-            /* Empty `{}` produces an empty-map node so downstream
-             * validation distinguishes "no properties block written"
-             * (NULL) from "explicit empty map" — the latter counts as
-             * a property predicate for re-bind detection. */
+            /* Empty `{}` produces an empty-map node. Downstream validation
+             * can then distinguish "no properties block written" (NULL)
+             * from "explicit empty map". The latter counts as a property
+             * predicate for re-bind detection. */
             $$ = make_map(ast_list_create(), @1.first_line);
         }
     | '{' map_pair_list '}'
@@ -2450,9 +2450,9 @@ void cypher_yyerror(CYPHER_YYLTYPE *yylloc, cypher_parser_context *context, cons
         return;
     }
 
-    /* If the scanner already raised a specific error (e.g. IntegerOverflow),
-     * keep its message — Bison's generic 'syntax error, unexpected end of
-     * file' would otherwise mask it. */
+    /* If the scanner already raised a specific error (for example
+     * IntegerOverflow), keep its message. Bison's generic 'syntax error,
+     * unexpected end of file' would otherwise mask it. */
     if (context->has_error && context->error_message) {
         return;
     }
@@ -2461,13 +2461,13 @@ void cypher_yyerror(CYPHER_YYLTYPE *yylloc, cypher_parser_context *context, cons
     context->error_location = yylloc ? yylloc->first_line : -1;
     context->error_column = yylloc ? yylloc->first_column : -1;
 
-    /* Create error message with line number - Bison's detailed error mode
-     * provides good context about what was expected */
+    /* Create an error message with the line number. Bison's detailed error
+     * mode provides good context about what was expected */
     char error_buffer[512];
-    /* Bison's own error is the openCypher SyntaxError UnexpectedSyntax; two
-     * tokens say more: a parameter where a pattern takes only a map literal
-     * (`MATCH (n $p)`, Match1 [6]), and a range without `*` in a
-     * relationship pattern (`[:T 1..2]`, Match4 [9]). */
+    /* Bison's own error is the openCypher SyntaxError UnexpectedSyntax. Two
+     * tokens say more. One is a parameter where a pattern takes only a map
+     * literal (`MATCH (n $p)`, Match1 [6]). The other is a range without `*`
+     * in a relationship pattern (`[:T 1..2]`, Match4 [9]). */
     const char *cls = "";
     if (strncmp(msg, "syntax error", 12) == 0) {
         if (strstr(msg, "unexpected PARAMETER, expecting ')'") || strstr(msg, "unexpected PARAMETER, expecting ']'"))

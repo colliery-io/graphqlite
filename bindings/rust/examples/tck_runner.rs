@@ -9,7 +9,7 @@
 //!   request: {"cmd": "shutdown"}           -> process exits 0
 //!
 //! Rows preserve whatever shape the binding's `CypherResult` exposes via
-//! `to_json()`; the harness compares structurally and does not depend on
+//! `to_json()`. The harness compares structurally and does not depend on
 //! a particular schema beyond "JSON-serializable".
 //!
 //! Run via:  cargo run --example tck_runner --manifest-path bindings/rust/Cargo.toml

@@ -7,8 +7,8 @@
  * KEYWORD(name, token, category)
  *
  * Categories:
- *   UNRESERVED_KEYWORD - can be used as identifier
- *   RESERVED_KEYWORD - cannot be used as identifier
+ *   UNRESERVED_KEYWORD: can be used as identifier
+ *   RESERVED_KEYWORD: cannot be used as identifier
  */
 
 /* name, token, category */

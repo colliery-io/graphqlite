@@ -2,11 +2,11 @@
 -- Test 46: OPTIONAL MATCH chains with several unbound nodes (GQLITE-T-0336)
 -- ========================================================================
 -- PURPOSE: A multi-relationship OPTIONAL MATCH whose intermediate and end
---          nodes are all unbound is matched as one all-or-none chain, and a
+--          nodes are all unbound is matched as one all-or-none chain. A
 --          WHERE on the OPTIONAL MATCH nulls the whole chain. A bound
 --          relationship re-matched with two fresh endpoints keeps the anchor
 --          row when the WHERE fails.
--- COVERS:  openCypher TCK MatchWhere6 [5] and [7]; GQLITE-T-0336 (P3).
+-- COVERS:  openCypher TCK MatchWhere6 [5] and [7], GQLITE-T-0336 (P3).
 -- NOTE:    Assertions are hard: _assert has CHECK (ok = 1), so under
 --          `sqlite3 -bail` any failed expectation aborts the run.
 -- ========================================================================

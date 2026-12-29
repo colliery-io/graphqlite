@@ -38,7 +38,7 @@ int execute_match_clause(cypher_executor *executor, cypher_match *match, cypher_
         return -1;
     }
     
-    /* For now, just return success - full SQL execution would be implemented here */
+    /* For now, return success. Full SQL execution would be implemented here. */
     CYPHER_DEBUG("Generated SQL for MATCH: %s", ctx->sql_buffer);
     
     /* Simulate finding some results */
@@ -84,7 +84,8 @@ int execute_match_return_query(cypher_executor *executor, cypher_match *match, c
     }
 
     /* Finalize SQL generation before RETURN (assembles FROM + JOINs + WHERE) */
-    /* Always call - function checks internally if there's anything to finalize */
+    /* Always call it: the function checks internally if there is anything to
+     * finalize */
     if (finalize_sql_generation(ctx) < 0) {
         set_result_error(result, "Failed to finalize SQL generation");
         cypher_transform_free_context(ctx);
@@ -127,8 +128,8 @@ int execute_match_return_query(cypher_executor *executor, cypher_match *match, c
         return -1;
     }
 
-    /* T-0311 (E2): finalize was previously done inside transform_return_clause;
-     * now it's the caller's responsibility. */
+    /* T-0311 (E2): transform_return_clause used to do the finalize. It is now
+     * the caller's responsibility. */
     if (finalize_sql_generation(ctx) < 0) {
         set_result_error(result, "Failed to finalize SQL generation");
         cypher_transform_free_context(ctx);
@@ -219,12 +220,13 @@ int build_query_results(cypher_executor *executor, sqlite3_stmt *stmt, cypher_re
         return -1;
     }
 
-    /* GQLITE-T-0218: callers from the generic-transform dispatch path (e.g.
-     * MATCH ... WITH ... MATCH ... RETURN *) may arrive here with the AST's
-     * items list never populated — the SQL has been generated and the column
-     * list lives only in the prepared statement. Synthesize identifier items
-     * from sqlite3_column_count/name so the rest of this function works
-     * uniformly. Previously this dereferenced NULL and SIGSEGV'd. */
+    /* GQLITE-T-0218: callers from the generic-transform dispatch path (for
+     * example MATCH ... WITH ... MATCH ... RETURN *) may arrive here with an
+     * AST items list that was never populated. The SQL has been generated, and
+     * the column list lives only in the prepared statement. Synthesize
+     * identifier items from sqlite3_column_count/name so the rest of this
+     * function works uniformly. Previously this dereferenced NULL and caused a
+     * SIGSEGV. */
     if (!return_clause->items) {
         int n_cols = sqlite3_column_count(stmt);
         ast_list *synth = ast_list_create();
@@ -251,12 +253,13 @@ int build_query_results(cypher_executor *executor, sqlite3_stmt *stmt, cypher_re
         return -1;
     }
 
-    /* Determine if we're returning vertices/edges/properties by analyzing return items */
+    /* Analyze the return items to find if the query returns vertices/edges/properties */
     bool has_agtype_values = false;
     for (int i = 0; i < column_count; i++) {
         cypher_return_item *item = (cypher_return_item*)return_clause->items->items[i];
         if (item->expr && (item->expr->type == AST_NODE_IDENTIFIER || item->expr->type == AST_NODE_PROPERTY)) {
-            /* This looks like a node/relationship variable (e.g., RETURN n, r) or property access (e.g., RETURN n.name) */
+            /* This looks like a node/relationship variable (for example, RETURN
+             * n, r) or property access (for example, RETURN n.name) */
             has_agtype_values = true;
         }
     }
@@ -475,24 +478,25 @@ int build_query_results(cypher_executor *executor, sqlite3_stmt *stmt, cypher_re
                             /* T-0309: varlen-bound edge vars hold a JSON array
                              * of edge objects (the RETURN projector emitted
                              * json_group_array). Skip the single-edge
-                             * interpretation; leave the value as the text
-                             * column so the renderer outputs it verbatim. */
+                             * interpretation. Leave the value as the text
+                             * column, so the renderer outputs it verbatim. */
                             transform_var *_evar = transform_var_lookup_edge(ctx->var_ctx, ident->name);
                             if (_evar && _evar->cte_name && value[0] == '[') {
-                                /* No agtype conversion — text result will be
+                                /* No agtype conversion: the text result will be
                                  * rendered as the JSON array. */
                                 result->agtype_data[current_row][col] = NULL;
                             } else
                             /* Perf review F5: the SQL already emitted the final
-                             * edge JSON; leave the agtype cell NULL so the
-                             * renderer passes the text through verbatim instead
-                             * of parsing it into an agtype tree and serialising
-                             * it again (~300 mallocs per row). */
+                             * edge JSON. Leave the agtype cell NULL so the
+                             * renderer passes the text through verbatim.
+                             * Otherwise it would parse the text into an agtype
+                             * tree and serialise it again (~300 mallocs per
+                             * row). */
                             if (value[0] == '{') {
                                 /* verbatim pass-through */
                                 result->agtype_data[current_row][col] = NULL;
                             } else {
-                                /* Legacy path: value is just an edge ID */
+                                /* Legacy path: the value is only an edge ID */
                                 int64_t edge_id = atoll(value);
 
                                 /* Query the schema to get edge details */
@@ -529,7 +533,7 @@ int build_query_results(cypher_executor *executor, sqlite3_stmt *stmt, cypher_re
                                 /* verbatim pass-through */
                                 result->agtype_data[current_row][col] = NULL;
                             } else {
-                                /* Legacy path: value is just a node ID */
+                                /* Legacy path: the value is only a node ID */
                                 int64_t node_id = atoll(value);
 
                                 /* Query the schema to get node details */
@@ -555,10 +559,10 @@ int build_query_results(cypher_executor *executor, sqlite3_stmt *stmt, cypher_re
                                 free(label);
                             }
                         } else {
-                            /* Not a graph entity - treat as scalar value. A
-                             * projected value that crossed a CTE has its
-                             * boolean / JSON subtype put back from its tag
-                             * column (GQLITE-A-0007): text is a string. */
+                            /* Not a graph entity: treat it as a scalar value. A
+                             * projected value that crossed a CTE gets its
+                             * boolean / JSON subtype back from its tag column
+                             * (GQLITE-A-0007): text is a string. */
                             result->agtype_data[current_row][col] =
                                 create_property_agtype_value(value, ct);
                         }
@@ -569,15 +573,16 @@ int build_query_results(cypher_executor *executor, sqlite3_stmt *stmt, cypher_re
                         result->agtype_data[current_row][col] = create_property_agtype_value(value, ct);
                     } else {
                         /* For other non-entity columns (binary ops, NOT,
-                         * function calls, etc.) detect the type from the
-                         * value so booleans, integers, and floats get the
-                         * right agtype rather than being stringified. */
+                         * function calls and so on), detect the type from the
+                         * value. Booleans, integers and floats then get the
+                         * right agtype and are not stringified. */
                         result->agtype_data[current_row][col] =
                             create_property_agtype_value(value, ct);
                     }
                 }
             } else {
-                /* Store NULL pointer - extension.c will format as JSON null */
+                /* Store a NULL pointer. extension.c will format it as JSON
+                 * null. */
                 result->data[current_row][col] = NULL;
                 if (has_agtype_values) {
                     result->agtype_data[current_row][col] = agtype_value_create_null();
@@ -596,7 +601,7 @@ int build_query_results(cypher_executor *executor, sqlite3_stmt *stmt, cypher_re
     }
 
     if (current_row == 0) {
-        /* No rows — free allocated arrays and return empty */
+        /* No rows: free the allocated arrays and return empty */
         free(result->data); result->data = NULL;
         free(result->data_types); result->data_types = NULL;
         if (has_agtype_values) { free(result->agtype_data); result->agtype_data = NULL; }
@@ -619,12 +624,12 @@ int build_query_results(cypher_executor *executor, sqlite3_stmt *stmt, cypher_re
     return 0;
 }
 
-/* Create agtype value for a scalar cell. `col_type` is the SQLite type of the
- * cell, or GQL_COL_TYPE_BOOLEAN / _JSON / _STRING from its subtype or its
- * RETURN tag column (GQLITE-A-0007): those keep their type, so the string
- * '123' stays a string (GQLITE-T-0394). Plain TEXT (type unknown: some
- * functions return JSON text without the subtype) and col_type < 0 are
- * typed from the text as before. */
+/* Create the agtype value for a scalar cell. `col_type` is the SQLite type of
+ * the cell, or GQL_COL_TYPE_BOOLEAN / _JSON / _STRING from its subtype or its
+ * RETURN tag column (GQLITE-A-0007). Those keep their type, so the string '123'
+ * stays a string (GQLITE-T-0394). Plain TEXT and col_type < 0 are typed from
+ * the text as before. The type of plain TEXT is unknown, because some functions
+ * return JSON text without the subtype. */
 agtype_value* create_property_agtype_value(const char* value, int col_type)
 {
     if (!value) {
@@ -665,9 +670,9 @@ agtype_value* create_property_agtype_value(const char* value, int col_type)
         return agtype_value_create_bool(false);
     }
     
-    /* Check for integer values.
-     * Skip if value has a leading zero followed by more digits (e.g., "02134")
-     * since that indicates a text value like a zip code or padded ID. */
+    /* Check for integer values. Skip if the value has a leading zero followed
+     * by more digits (for example, "02134"). That indicates a text value like a
+     * zip code or padded ID. */
     const char *digits = value;
     if (*digits == '-') digits++;
     bool has_leading_zero = (digits[0] == '0' && digits[1] >= '0' && digits[1] <= '9');
@@ -725,9 +730,9 @@ static agtype_value *make_path_element(cypher_executor *executor, int64_t elemen
     return out ? out : agtype_value_create_null();
 }
 
-/* Decide whether path element `elem_index` is a node, and its label hint.
- * For variable-length paths the element kind alternates by position
- * (even=node, odd=edge); otherwise it follows the AST element. */
+/* Decide whether path element `elem_index` is a node, and give its label hint.
+ * For variable-length paths the element type alternates by position (even=node,
+ * odd=edge). Otherwise it follows the AST element. */
 static bool path_elem_is_node(transform_var *path_var, bool is_varlen,
                               int elem_index, const char **first_label_out)
 {
@@ -739,7 +744,7 @@ static bool path_elem_is_node(transform_var *path_var, bool is_varlen,
         *first_label_out = has_labels(node) ? get_label_string(node->labels->items[0]) : NULL;
         return true;
     }
-    return false;  /* rel (or unknown — treated as edge) */
+    return false;  /* rel (or unknown, treated as edge) */
 }
 
 /* Build a path agtype value from JSON array of element IDs */
@@ -780,11 +785,11 @@ agtype_value* build_path_from_ids(cypher_executor *executor, cypher_transform_co
     
     CYPHER_DEBUG("build_path_from_ids: Counted %d IDs in JSON", id_count);
 
-    /* A variable-length path emits an interleaved id array of unbounded
-     * length (node,edge,node,...). Its AST has a fixed element count
-     * (e.g. 3 for (n)-[*]->(x)), so the fixed-count check below does not
-     * apply — instead the element kind alternates by position (even=node,
-     * odd=edge). Detect varlen by a rel element carrying ->varlen. */
+    /* A variable-length path emits an interleaved id array of unbounded length
+     * (node,edge,node,...). Its AST has a fixed element count (for example 3
+     * for (n)-[*]->(x)), so the fixed-count check below does not apply. The
+     * element type alternates by position (even=node, odd=edge). Detect varlen
+     * by a rel element that has ->varlen. */
     bool is_varlen = false;
     int rel_count = 0;
     for (int e = 0; e < path_var->path_elements->count; e++) {
@@ -850,7 +855,7 @@ agtype_value* build_path_from_ids(cypher_executor *executor, cypher_transform_co
         p++;
     }
     
-    /* Handle the last element if there's still data in the buffer */
+    /* Handle the last element if there is still data in the buffer */
     if (id_pos > 0 && elem_index < id_count) {
         id_buffer[id_pos] = '\0';
         int64_t element_id = atoll(id_buffer);
@@ -894,40 +899,38 @@ agtype_value* build_path_from_ids(cypher_executor *executor, cypher_transform_co
 /* Execute MATCH+CREATE query combination */
 
 /*
- * T-0319 (E10) — bind_match_clause_into_varmap audit:
+ * T-0319 (E10): bind_match_clause_into_varmap audit.
  *
- * The canonical helper for "transform a MATCH clause, prepare the
- * ID-only SELECT, step it ONCE, populate var_map with the FIRST
- * matched row's bindings". Used wherever a handler needs to capture
- * variable bindings without consuming a full agtype-projecting
- * result.
+ * The canonical helper to transform a MATCH clause, prepare the ID-only SELECT,
+ * step it ONCE, and populate var_map with the bindings of the FIRST matched
+ * row. Used wherever a handler needs to capture variable bindings without a
+ * full agtype-projecting result.
  *
- * Captures BOTH VAR_KIND_NODE and VAR_KIND_EDGE bindings (extended
- * 2026-05-21 during T-0313 light landing — was nodes-only before).
+ * Captures BOTH VAR_KIND_NODE and VAR_KIND_EDGE bindings (extended 2026-05-21
+ * with the T-0313 light change, before that only nodes).
  *
  * Current callers:
  *   - executor_match.c::execute_match_create_query_with_varmap (multi-MATCH CREATE).
  *   - query_dispatch.c::handle_match_set (multi-MATCH branch).
  *
  * Latent duplicates (functions that build their OWN inline copy
- * instead of reusing this helper):
+ * and do not reuse this helper):
  *   - execute_match_create_query (executor_match.c:949)
  *   - execute_match_set_query    (executor_set.c:~390)
  *   - execute_match_remove_query (executor_remove.c:~16)
  *
- * Each duplicates the same six-step pattern with subtle variations
- * (single-row vs all-rows iteration, what to do per row). A clean
- * consolidation would replace the inline MATCH-transform-then-step
- * blocks with a callback-based helper, but the variants iterate
- * differently per-row so the callback signature would be wide.
- * Marked as low-priority structural cleanup — TCK-neutral work,
- * better tackled when sql_builder fully replaces the append_sql
- * scratchpad (post-I-0043).
+ * Each duplicates the same six-step pattern with small variations (single-row
+ * vs all-rows iteration, what to do per row). A clean consolidation would
+ * replace the inline MATCH-transform-then-step blocks with a callback-based
+ * helper. But the variants iterate differently per row, so the callback
+ * signature would be wide. Marked as low-priority structural cleanup. It is
+ * TCK-neutral work, and is better done when sql_builder fully replaces the
+ * append_sql scratchpad (post-I-0043).
  */
-/* Helper: run a single MATCH clause and accumulate its node bindings into var_map.
- * Used by the multi-MATCH path (GQLITE-T-0197) so that
- * MATCH (a) MATCH (b) CREATE|MERGE|SET ... sees bindings from every MATCH,
- * not just the first. Returns 0 on success, -1 on error (result carries msg). */
+/* Helper: run a single MATCH clause and accumulate its node bindings into
+ * var_map. Used by the multi-MATCH path (GQLITE-T-0197), so that MATCH (a)
+ * MATCH (b) CREATE|MERGE|SET ... sees bindings from every MATCH, not only the
+ * first. Returns 0 on success, -1 on error (result carries msg). */
 int bind_match_clause_into_varmap(cypher_executor *executor, cypher_match *match,
                                   variable_map *var_map, cypher_result *result)
 {
@@ -962,9 +965,8 @@ int bind_match_clause_into_varmap(cypher_executor *executor, cypher_match *match
         int var_count = transform_var_count(ctx->var_ctx);
         for (int i = 0; i < var_count; i++) {
             transform_var *var = transform_var_at(ctx->var_ctx, i);
-            /* I-0042 E4 prep: also bind edge variables. DELETE/SET
-             * may target edges; without this they'd be missing from
-             * var_map. */
+            /* I-0042 E4 prep: also bind edge variables. DELETE/SET may target
+             * edges. Without this, the edges would be missing from var_map. */
             if (var && (var->kind == VAR_KIND_NODE || var->kind == VAR_KIND_EDGE)) {
                 if (!first) append_sql(ctx, ", ");
                 append_sql(ctx, "%s.id AS \"%s_id\"", var->table_alias, var->name);
@@ -1026,9 +1028,9 @@ int bind_match_clause_into_varmap(cypher_executor *executor, cypher_match *match
  * accumulate bindings, then run CREATE. Resolves GQLITE-T-0190 for the
  * MATCH ... MATCH ... CREATE shape (single MATCH routed through the legacy
  * execute_match_create_query still works since it takes the first MATCH). */
-/* Canonical entry point — pass NULL for out_var_map if the caller
- * doesn't need the accumulated MATCH+CREATE bindings (the previous
- * no-arg wrapper just did this). I-0041 C11. */
+/* Canonical entry point. Pass NULL for out_var_map if the caller does not need
+ * the accumulated MATCH+CREATE bindings (the previous no-arg wrapper did only
+ * this). I-0041 C11. */
 int execute_multi_match_create_query(cypher_executor *executor, cypher_query *query,
                                      cypher_create *create, cypher_result *result,
                                      variable_map **out_var_map,
@@ -1042,10 +1044,10 @@ int execute_multi_match_create_query(cypher_executor *executor, cypher_query *qu
     }
     if (out_var_map) *out_var_map = NULL;
 
-    /* GitHub #95: when out_row_maps is non-NULL, hand back one variable_map
-     * per processed MATCH row (matched + CREATE-introduced bindings) so the
-     * caller can project a RETURN that references CREATE-only variables.
-     * Caller owns the array and each map. */
+    /* GitHub #95: when out_row_maps is non-NULL, return one variable_map per
+     * processed MATCH row (matched + CREATE-introduced bindings). The caller
+     * can then project a RETURN that references CREATE-only variables. The
+     * caller owns the array and each map. */
     variable_map **row_maps = NULL;
     int row_maps_n = 0, row_maps_cap = 0;
     const bool collect_rows = (out_row_maps != NULL);
@@ -1073,15 +1075,16 @@ int execute_multi_match_create_query(cypher_executor *executor, cypher_query *qu
     }
 
     /* GQLITE-T-0339: legacy code took only the first matched row (a hard-coded
-     * `break` in bind_match_clause_into_varmap), so MATCH (d:D) CREATE (e:E)
-     * created exactly one `e` regardless of how many D nodes existed. For the
-     * single-MATCH case run the MATCH inline, materialize ALL matched rows
-     * into memory (executing CREATE during sqlite3_step invalidates the
-     * iterating SELECT — observed: only the first row processed), then
-     * iterate the captured rows running EVERY CREATE clause's patterns per
-     * row. A fresh row_vm per row keeps CREATE-introduced bindings (e, g, …)
-     * from bleeding across rows. Multi-MATCH keeps the legacy first-row
-     * behavior (a separate, larger fix). */
+     * `break` in bind_match_clause_into_varmap). So MATCH (d:D) CREATE (e:E)
+     * created exactly one `e`, regardless of how many D nodes existed.
+     *
+     * For the single-MATCH case, run the MATCH inline and materialize ALL
+     * matched rows into memory. (CREATE during sqlite3_step invalidates the
+     * iterating SELECT. Observed: only the first row processed.) Then iterate
+     * the captured rows and run EVERY CREATE clause's patterns per row. A fresh
+     * row_vm per row keeps CREATE-introduced bindings (e, g, …) from leaking
+     * across rows. Multi-MATCH keeps the legacy first-row behavior (a separate,
+     * larger fix). */
     if (match_count == 1 && single_match) {
         cypher_transform_context *ctx = cypher_transform_create_context_ex(executor->db, false);
         if (!ctx) {
@@ -1227,8 +1230,8 @@ int execute_multi_match_create_query(cypher_executor *executor, cypher_query *qu
                 }
             }
             if (collect_rows) {
-                /* Hand row ownership to the collected array; var_map stays
-                 * NULL and is recreated empty below. */
+                /* Give ownership of the row to the collected array. var_map
+                 * stays NULL and is recreated empty below. */
                 if (row_maps_n == row_maps_cap) {
                     row_maps_cap = row_maps_cap ? row_maps_cap * 2 : 8;
                     variable_map **grown = realloc(row_maps, row_maps_cap * sizeof(variable_map*));
@@ -1274,7 +1277,7 @@ int execute_multi_match_create_query(cypher_executor *executor, cypher_query *qu
             }
         }
         if (collect_rows) {
-            /* Legacy path binds/creates a single row; expose it as one map. */
+            /* The legacy path binds/creates a single row. Expose it as one map. */
             row_maps = malloc(sizeof(variable_map*));
             if (row_maps) {
                 row_maps[0] = var_map;
@@ -1399,7 +1402,7 @@ int execute_match_create_query(cypher_executor *executor, cypher_match *match, c
                 col++;
             }
         }
-        break; /* For now, just take the first match */
+        break; /* For now, take only the first match */
     }
     
     sqlite3_finalize(stmt);
@@ -1444,6 +1447,6 @@ int execute_match_create_return_query(cypher_executor *executor, cypher_match *m
     }
     
     /* Then execute the RETURN clause as a separate MATCH query */
-    /* This is a simplified approach - in a full implementation, we'd track created objects */
+    /* This is a simplified approach. A full implementation would track created objects. */
     return execute_match_return_query(executor, match, return_clause, result);
 }

@@ -3,12 +3,12 @@
 The features are GPL-3.0 (neo4j/neo4j): they are fetched at test time from a
 pinned commit into build/neo4j-acceptance and never committed here
 (decision on COLLIERY-I-0670, 2026-11-05). The files in skip.txt are left
-out; the rest run through the TCK runner. The result is compared with
+out. The rest run through the TCK runner. The result is compared with
 baseline.txt, the scenarios that passed when the baseline was recorded.
 
     python -m tests.tck.neo4j.run [--ext build/graphqlite] [--update-baseline]
 
-Exit 1 when a baseline scenario no longer passes; 0 otherwise.
+Exit 1 when a baseline scenario no longer passes, 0 otherwise.
 """
 
 from __future__ import annotations

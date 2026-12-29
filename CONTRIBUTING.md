@@ -7,8 +7,8 @@ changes.
 ## Build
 
 All operational tasks go through [angreal](https://github.com/colliery-io/angreal).
-Don't invoke `make`, `gcc`, or `pytest` directly — angreal encodes the
-project's flags, dependency ordering, and platform handling.
+Do not run `make`, `gcc`, or `pytest` directly. Angreal holds the project's
+flags, dependency order, and platform handling.
 
 ```
 angreal build extension   # SQLite extension (.dylib / .so / .dll)
@@ -19,7 +19,7 @@ angreal build all         # both
 Add `--release` for optimized builds.
 
 After changing parser sources (`*.y` / `*.l`) or adding `ast_node_type`
-enum values, run `angreal dev clean` before rebuilding — incremental builds
+enum values, run `angreal dev clean` before you rebuild. Incremental builds
 can corrupt enum-tagged structs.
 
 ## Test taxonomy
@@ -33,13 +33,13 @@ can corrupt enum-tagged structs.
 | Python binding | `angreal test python` | Python binding surface area |
 | CLI | `angreal test cli` | `gqlite` interactive entry point |
 | Constraints (expected-fail) | `angreal test constraints` | Negative test corpus |
-| Metamorphic (generated queries) | `angreal test metamorphic` | Transform or executor changes; hunting for wrong results |
-| Sanitizers (ASan + UBSan) | `angreal test sanitize` | C code that builds strings, buffers or SQL; before a release |
+| Metamorphic (generated queries) | `angreal test metamorphic` | Transform or executor changes, or a search for wrong results |
+| Sanitizers (ASan + UBSan) | `angreal test sanitize` | C code that builds strings, buffers or SQL, and before a release |
 | Everything | `angreal test all` | Pre-release smoke |
 
-Backend parity (extension vs Rust vs Python) is verified post-hoc. Run
-backends independently and reconcile divergences in their own tickets — do
-not gate one backend on another in the same commit.
+Backend parity (extension, Rust and Python) is verified afterwards. Run the
+backends independently, and correct each difference in its own ticket. Do not
+make one backend wait for another in the same commit.
 
 ### Before push
 
@@ -47,9 +47,9 @@ not gate one backend on another in the same commit.
 angreal test unit && angreal test functional && angreal test tck
 ```
 
-The TCK output JSON (`tests/tck/baseline.json`) is the ground truth for
-conformance. Any scenario movement (pass → fail or vice versa) must be
-intentional and called out in the commit body.
+The TCK output JSON (`tests/tck/baseline.json`) is the reference for
+conformance. If a scenario changes from pass to fail, or from fail to pass, the
+change must be intentional. Name it in the commit body.
 
 ## Generated files
 
@@ -61,7 +61,7 @@ When changing `src/backend/parser/cypher_gram.y` or `cypher_scanner.l`:
 
 1. `angreal dev clean`
 2. `angreal build extension`
-3. Run the full pre-push suite — grammar changes routinely shift TCK.
+3. Run the full pre-push suite. Grammar changes often change the TCK results.
 
 ## Source layout
 
@@ -80,24 +80,23 @@ src/
 
 - Public headers live under `src/include/`.
 - One header per `.c` file in `transform_func_*` and `executor_*` families.
-- Caller-owned vs borrowed-pointer ownership is documented inline in the
-  declaration when not obvious from the function name.
-- Forward-declaring symbols from another translation unit (`extern int
-  foo(...);` in a `.c` file) is a code smell — add a header or use the
-  existing one.
+- If the function name does not show who owns a pointer (caller-owned or
+  borrowed), a comment in the declaration says it.
+- Do not forward-declare symbols from another translation unit (`extern int
+  foo(...);` in a `.c` file). Add a header or use the existing one.
 
 ## Commit hygiene
 
 - One logical change per commit. Refactors and behavior changes do not
   share a commit.
 - For TCK-affecting work, include the scenario delta in the commit message
-  (e.g. `+8 / -0`).
-- Don't bypass hooks (`--no-verify`) or signing without explicit reason.
+  (for example `+8 / -0`).
+- Do not bypass hooks (`--no-verify`) or signing without an explicit reason.
 
 ## Reporting issues
 
 File issues at https://github.com/colliery-io/graphqlite/issues. Include:
 
 - Reproducer (`sqlite3 :memory: <<EOF` block preferred for extension bugs)
-- Expected vs actual output
+- Expected and actual output
 - `angreal --version` and platform

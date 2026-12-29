@@ -2,7 +2,7 @@
 -- Test 150: UNION inside subquery bodies (GQLITE-T-0537)
 -- ========================================================================
 -- PURPOSE: COUNT { A UNION B } and EXISTS { A UNION B } did not parse.
---          CALL { A UNION B } ran as one read-only query: a branch did not
+--          CALL { A UNION B } ran as one read-only query. A branch did not
 --          see the imported variables ("no such table: _gql_pipe_0", "no
 --          such column: p"), a write in a branch did not run, and ORDER BY
 --          ... LIMIT in a branch was an SQL error. Each branch now runs as
@@ -39,7 +39,7 @@ INSERT INTO _assert SELECT 'COUNT, UNION ALL with no RETURN',
     json(cypher('MATCH (p:P150) RETURN p.name AS n, COUNT { MATCH (p)-[:FOLLOWS]->(f:P150) UNION ALL MATCH (p)-[:LIKES]->(o:P150) } AS c ORDER BY n'))
     = json('[{"n":"Ada","c":3},{"n":"Bob","c":0},{"n":"Cat","c":0}]');
 
--- each branch keeps its ORDER BY ... LIMIT; correlated UNION ALL of such
+-- each branch keeps its ORDER BY ... LIMIT. A correlated UNION ALL of such
 -- branches is evaluated for each outer row (SQLite 3.53 ran it once)
 INSERT INTO _assert SELECT 'COUNT, branches with ORDER BY and LIMIT, correlated',
     json(cypher('MATCH (q:P150) RETURN q.name AS n, COUNT { MATCH (q)-[:LIKES]->(p:P150) RETURN p.name AS x ORDER BY x LIMIT 1 UNION ALL MATCH (q)-[:LIKES]->(p:P150) RETURN p.name AS x ORDER BY x DESC LIMIT 1 } AS c ORDER BY n'))

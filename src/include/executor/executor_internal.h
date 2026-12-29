@@ -1,6 +1,6 @@
 /*
  * Internal header for executor modules
- * Not part of the public API - shared between executor implementation files
+ * Not part of the public API. Shared between executor implementation files
  */
 
 #ifndef EXECUTOR_INTERNAL_H
@@ -40,10 +40,10 @@ typedef struct {
  * it does nothing. Below 0, so it reads as unbound everywhere else. */
 #define GQL_NULL_ENTITY_ID (-2)
 
-/* FOREACH variable binding - stores current iteration value */
+/* FOREACH variable binding: stores the current iteration value */
 typedef struct {
     char *variable;
-    int literal_type;  /* LITERAL_INTEGER, LITERAL_STRING, etc. */
+    int literal_type;  /* LITERAL_INTEGER, LITERAL_STRING and so on */
     union {
         int64_t integer;
         double decimal;
@@ -85,7 +85,7 @@ int set_foreach_binding_json(foreach_context *ctx, const char *variable, const c
 
 /* Bind one UNWIND/FOREACH item, keeping its type (#124). Maps and lists
  * bind as JSON text, so `item.key` can read them. Returns -1 for an item
- * that cannot be bound; the caller skips it. */
+ * that cannot be bound. The caller skips it. */
 int bind_foreach_item_ast(foreach_context *ctx, const char *variable, ast_node *item);
 /* Bind the current row of `SELECT value, type FROM json_each(...)`. */
 int bind_foreach_item_json_each(foreach_context *ctx, const char *variable,
@@ -114,10 +114,10 @@ int foreach_value(sqlite3 *db, foreach_context *ctx, ast_node *expr,
 int json_map_property(sqlite3 *db, const char *json, const char *key,
                       property_type *out_type, property_value *out);
 
-/* Read `var.key` where var is a binding that holds a JSON map, e.g.
+/* Read `var.key` where var is a binding that holds a JSON map, for example
  * `UNWIND $rows AS row CREATE (:X {id: row.id})` (#124). Returns 0 with
- * *out_type and *out set (caller frees out), -2 when the key is missing or
- * null, -1 when expr is not a property of such a binding. */
+ * *out_type and *out set (caller frees out). Returns -2 when the key is
+ * missing or null, and -1 when expr is not a property of such a binding. */
 int foreach_map_property(sqlite3 *db, foreach_context *ctx, ast_node *expr,
                          property_type *out_type, property_value *out);
 
@@ -146,8 +146,8 @@ int bind_params_from_json(sqlite3_stmt *stmt, const char *params_json);
 const char *executor_eval_last_error(void);
 
 /* Decode one JSON escape sequence from a parameter string. `*pp` points at the
- * character after the backslash and is advanced past the sequence; the decoded
- * UTF-8 bytes (at most 4) are written to `out` and their count returned.
+ * character after the backslash and is advanced past the sequence. The decoded
+ * UTF-8 bytes (at most 4) are written to `out` and their count is returned.
  * Handles \uXXXX and surrogate pairs, which json.dumps() emits for every
  * non-ASCII character by default. */
 int gql_json_decode_escape(const char **pp, char *out);
@@ -168,8 +168,8 @@ void executor_register_foreach_values(struct cypher_transform_context *ctx);
 int execute_foreach_clause_vm(cypher_executor *executor, cypher_foreach *foreach,
                               variable_map *outer, cypher_result *result);
 /* Canonical MERGE entry point (I-0041 C8). Pass NULL for external_vars
- * if no inbound scope; pass NULL for out_var_map if you don't want the
- * resulting bindings. The four pre-collapse variants (no-arg,
+ * if there is no inbound scope. Pass NULL for out_var_map if you do not want
+ * the resulting bindings. The four pre-collapse variants (no-arg,
  * _with_vars, _with_varmap, _with_vars_ex) all map to this signature. */
 int execute_merge_clause(cypher_executor *executor, cypher_merge *merge,
                          cypher_result *result, variable_map *external_vars,
@@ -202,11 +202,11 @@ int execute_set_items(cypher_executor *executor, ast_list *items, variable_map *
 int execute_match_return_query(cypher_executor *executor, cypher_match *match, cypher_return *return_clause, cypher_result *result);
 int execute_match_create_query(cypher_executor *executor, cypher_match *match, cypher_create *create, cypher_result *result);
 /* Canonical multi-MATCH + CREATE entry point (I-0041 C11). Pass NULL
- * for out_var_map if the caller doesn't need the accumulated bindings.
+ * for out_var_map if the caller does not need the accumulated bindings.
  * Pass non-NULL out_row_maps/out_row_count to receive one variable_map per
- * processed MATCH row (matched + CREATE-introduced bindings) for RETURN
- * projection of CREATE-only variables (GitHub #95); caller owns the array
- * and each map. */
+ * processed MATCH row (matched + CREATE-introduced bindings). RETURN uses
+ * them to project CREATE-only variables (GitHub #95). The caller owns the
+ * array and each map. */
 int execute_multi_match_create_query(cypher_executor *executor, cypher_query *query,
                                      cypher_create *create, cypher_result *result,
                                      variable_map **out_var_map,

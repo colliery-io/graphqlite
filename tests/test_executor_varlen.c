@@ -18,7 +18,7 @@ static cypher_executor *shared_executor = NULL;
 /* Forward declaration */
 static void create_test_graph(cypher_executor *executor);
 
-/* Setup function - create database, schema, and test graph once */
+/* Setup function: create database, schema, and test graph once */
 static int setup_varlen_suite(void)
 {
     int rc = sqlite3_open(":memory:", &test_db);
@@ -183,12 +183,12 @@ static void test_varlen_no_matches(void)
 {
     CU_ASSERT_PTR_NOT_NULL(shared_executor);
 
-    /* [*4] from Alice - no node 4 hops away */
+    /* [*4] from Alice: no node 4 hops away */
     int count = count_query_results(shared_executor,
         "MATCH (a:Person {name: \"Alice\"})-[*4]->(x) RETURN x.name");
     CU_ASSERT_EQUAL(count, 0);
 
-    /* [*5..10] from Alice - no nodes in that range */
+    /* [*5..10] from Alice: no nodes in that range */
     count = count_query_results(shared_executor,
         "MATCH (a:Person {name: \"Alice\"})-[*5..10]->(x) RETURN x.name");
     CU_ASSERT_EQUAL(count, 0);
@@ -268,7 +268,7 @@ static void test_varlen_cycle_detection(void)
                 "MATCH (c:Node {name: \"C\"}), (a:Node {name: \"A\"}) CREATE (c)-[:LINK]->(a)");
             if (result) cypher_result_free(result);
 
-            /* [*1..10] should NOT infinite loop - cycle detection should prevent revisiting */
+            /* [*1..10] should NOT infinite loop: cycle detection should prevent revisiting */
             int count = count_query_results(executor,
                 "MATCH (a:Node {name: \"A\"})-[*1..10]->(x) RETURN x.name");
             /* Should find B (1 hop), C (2 hops), but NOT revisit A */

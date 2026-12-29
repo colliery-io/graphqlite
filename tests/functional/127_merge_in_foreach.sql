@@ -1,5 +1,5 @@
 -- ========================================================================
--- Test 127: MERGE in FOREACH; FOREACH over a single value (GQLITE-T-0517)
+-- Test 127: MERGE in FOREACH, and FOREACH over a single value (GQLITE-T-0517)
 -- ========================================================================
 -- PURPOSE: A MERGE property that is an expression (`{x: x + 1}`) was
 --          ignored: the MERGE matched any node and set nothing. It is now

@@ -18,12 +18,12 @@
 #include "executor/graph_algo_internal.h"
 
 /*
- * GQLITE-T-0382: the local-move gain subtracted the node's own degree from
- * its edges into its community and counted self-loops as such edges, so
- * nodes left good communities (results below the singleton modularity),
- * and there was no aggregation phase. This is standard Louvain on the
- * undirected weighted graph where each directed edge has weight 1 (a
- * reciprocal pair weighs 2, a self-loop adds 2 to its node's degree).
+ * GQLITE-T-0382: before, the local-move gain subtracted the node's own degree
+ * from its edges into its community, and counted self-loops as such edges. So
+ * nodes left good communities (results below the singleton modularity). There
+ * was also no aggregation phase. This is standard Louvain on the undirected
+ * weighted graph where each directed edge has weight 1 (a reciprocal pair
+ * weighs 2, a self-loop adds 2 to its node's degree).
  */
 
 /* One level of the graph: undirected weighted adjacency in CSR form.
@@ -44,7 +44,7 @@ static void lv_level_free(lv_level *g)
     memset(g, 0, sizeof(*g));
 }
 
-/* Build a level from an edge list (u, v, w); u == v is a self-loop. */
+/* Build a level from an edge list (u, v, w). u == v is a self-loop. */
 static int lv_level_build(lv_level *g, int n, const int *eu, const int *ev, const double *ew, int ne)
 {
     memset(g, 0, sizeof(*g));

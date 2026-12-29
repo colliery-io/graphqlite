@@ -1,11 +1,11 @@
 -- ========================================================================
 -- Test 100: CALL algorithm() YIELD on an empty graph (GQLITE-T-0442)
 -- ========================================================================
--- PURPOSE: the outputs of a CALL were the keys of its first row: with no
+-- PURPOSE: the outputs of a CALL were the keys of its first row. With no
 --          rows, YIELD * or no YIELD returned an empty result whatever
 --          clauses followed (`YIELD * RETURN count(*)` gave no row), and an
 --          unknown YIELD name passed. Each algorithm now declares its
---          outputs; YIELD is checked against them, and an empty result
+--          outputs. YIELD is checked against them, and an empty result
 --          flows into the rest of the query.
 -- NOTE:    Assertions are hard: _assert has CHECK (ok = 1), so under
 --          `sqlite3 -bail` any failed expectation aborts the run.

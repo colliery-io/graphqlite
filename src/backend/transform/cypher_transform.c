@@ -36,12 +36,12 @@ cypher_transform_context* cypher_transform_create_context_ex(sqlite3 *db, bool r
     
     ctx->db = db;
 
-    /* Make sure helper UDFs (_gql_bool, _gql_normalize_date, _gql_in, ...)
-     * are registered on this connection — the transform layer validates
-     * by preparing SQL that references them. sqlite3_create_function is
-     * idempotent (a repeat call just replaces the binding), so this is
-     * safe to call even when the SQLite extension already registered them.
-     * The executor skips this (perf review F8): it registered at creation. */
+    /* Make sure that the helper UDFs (_gql_bool, _gql_normalize_date, _gql_in,
+     * ...) are registered on this connection. The transform layer validates by
+     * preparing SQL that references them. This call is safe even when the
+     * SQLite extension already registered them: sqlite3_create_function is
+     * idempotent (a repeat call only replaces the binding). The executor skips
+     * this (perf review F8), because it registered them at creation. */
     if (db && register_udfs) {
         graphqlite_register_helper_udfs(db);
     }
@@ -204,10 +204,10 @@ void cypher_transform_free_context(cypher_transform_context *ctx)
     free(ctx);
 }
 
-/* T-0320: record an OPTIONAL-MATCH defer pair so the WHERE handler
- * can rewrite a copy of the WHERE expression and inject it into the
- * edge's JOIN ON clause (pushing the filter pre-LEFT-JOIN so
- * non-matching inner rows are excluded). */
+/* T-0320: record an OPTIONAL MATCH defer pair. With it, the WHERE handler can
+ * rewrite a copy of the WHERE expression and inject it into the JOIN ON clause
+ * of the edge. This applies the filter before the LEFT JOIN, so inner rows that
+ * do not match are excluded. */
 void cypher_transform_record_defer_pair(cypher_transform_context *ctx,
                                         const char *edge_alias,
                                         const char *deferred_alias,
@@ -285,11 +285,12 @@ void append_sql(cypher_transform_context *ctx, const char *format, ...)
     CYPHER_DEBUG("SQL buffer now: %s", ctx->sql_buffer);
 }
 
-/* append_identifier removed 2026-05-20 — it had no remaining callers. */
+/* append_identifier was removed on 2026-05-20, because it had no remaining
+ * callers. */
 
 void append_string_literal(cypher_transform_context *ctx, const char *value)
 {
-    /* SQLite uses single quotes for strings - escape embedded quotes */
+    /* SQLite uses single quotes for strings. Escape embedded quotes. */
     char *escaped = escape_sql_string(value);
     if (escaped) {
         append_sql(ctx, "'%s'", escaped);
@@ -306,10 +307,11 @@ void append_var_table(cypher_transform_context *ctx, const char *var_name, const
     const char *graph = transform_var_get_graph(ctx->var_ctx, var_name);
 
     if (graph && graph[0] != '\0') {
-        /* Variable has an associated graph - prefix table with graph name */
+        /* The variable has an associated graph. Prefix the table with the graph
+         * name. */
         append_sql(ctx, "%s.%s", graph, table);
     } else {
-        /* No graph - use table name directly */
+        /* No graph: use the table name directly */
         append_sql(ctx, "%s", table);
     }
 }
@@ -370,11 +372,11 @@ int register_parameter(cypher_transform_context *ctx, const char *name)
  * expression's SQL into a sql_raw() emission without polluting the
  * main sql_buffer. */
 extern int transform_expression(cypher_transform_context *ctx, ast_node *expr);
-/* I-0043 X2.1: dynamic_buffer-native LITERAL emission. Emits the SQL
- * form of a Cypher literal directly into `out`. The legacy switch
- * case in transform_expression (transform_return.c) still exists for
- * the old append_sql / sql_buffer path; this is the new entry point
- * for callers that hold a dynamic_buffer.
+/* I-0043 X2.1: dynamic_buffer-native LITERAL emission. Emits the SQL form of a
+ * Cypher literal directly into `out`. The legacy switch case in
+ * transform_expression (transform_return.c) still exists for the old append_sql
+ * / sql_buffer path. This is the new entry point for callers that hold a
+ * dynamic_buffer.
  *
  * Behavior is byte-identical to the legacy LITERAL case:
  *   INTEGER  -> "%lld"
@@ -412,13 +414,12 @@ static int transform_literal_into(const cypher_literal *lit,
     return -1;
 }
 
-/* I-0043 X1: new expression transform API. As individual AST cases
- * are migrated under X2.x they get dynamic_buffer-native emitters
- * (e.g. transform_literal_into); transform_expression_into routes
- * those directly, falling back to the legacy scratchpad path for
- * AST cases not yet migrated. The legacy body of transform_expression
- * is deleted in X5 along with append_sql / sql_buffer / sql_size /
- * sql_capacity. */
+/* I-0043 X1: new expression transform API. As each AST case is migrated under
+ * X2.x, it gets a dynamic_buffer-native emitter (for example
+ * transform_literal_into). transform_expression_into routes those cases
+ * directly. For AST cases that are not migrated yet, it falls back to the
+ * legacy scratchpad path. X5 deletes the legacy body of transform_expression,
+ * together with append_sql / sql_buffer / sql_size / sql_capacity. */
 /* I-0043 X2.2: dynamic_buffer-native PARAMETER emission.
  *   $name -> :name (SQLite named parameter)
  *   $     -> ?     (positional placeholder)
@@ -442,7 +443,7 @@ int transform_expression_into(cypher_transform_context *ctx,
                               dynamic_buffer *out)
 {
     if (!ctx || !expr || !out) return -1;
-    /* Native dbuf emitters — no scratchpad swap. */
+    /* Native dbuf emitters: no scratchpad swap. */
     if (expr->type == AST_NODE_LITERAL) {
         return transform_literal_into((const cypher_literal *)expr, out);
     }
@@ -509,7 +510,7 @@ char *cypher_transform_capture_expression(cypher_transform_context *ctx, ast_nod
     return (rc == 0) ? (captured ? captured : strdup("")) : NULL;
 }
 
-/* SQL finalization - assembles unified_builder content into sql_buffer */
+/* SQL finalization: assembles unified_builder content into sql_buffer */
 
 int finalize_sql_generation(cypher_transform_context *ctx)
 {
@@ -517,14 +518,14 @@ int finalize_sql_generation(cypher_transform_context *ctx)
         return 0;
     }
 
-    /* I-0042 E1: sql_builder_to_string is idempotent (returns NULL on
-     * second call). The existing transform pipeline calls this function
-     * multiple times for the same builder (e.g. once at the end of
-     * transform_return_clause, again from the executor before
-     * prepare/exec), and each call expects fresh SQL reflecting the
-     * current builder state. Explicitly unfinalize before serializing
-     * so the existing behavior is preserved. New callers that want
-     * true single-emit can call sql_builder_to_string directly. */
+    /* I-0042 E1: sql_builder_to_string is idempotent (returns NULL on second
+     * call). The existing transform pipeline calls this function more than one
+     * time for the same builder. For example, it calls it at the end of
+     * transform_return_clause, and again from the executor before prepare/exec.
+     * Each call expects fresh SQL that reflects the current builder state.
+     * Unfinalize explicitly before serializing, so that the existing behavior
+     * is preserved. New callers that want true single-emit can call
+     * sql_builder_to_string directly. */
     sql_builder_unfinalize(ctx->unified_builder);
 
     /* Assemble unified builder content into sql_buffer
@@ -540,8 +541,8 @@ int finalize_sql_generation(cypher_transform_context *ctx)
         append_sql(ctx, "%s", assembled);
         free(assembled);
 
-        /* NOTE: CTEs are NOT cleared here - they are handled by
-         * prepend_cte_to_sql() which runs at the end of transformation. */
+        /* NOTE: CTEs are NOT cleared here. prepend_cte_to_sql() handles them,
+         * and it runs at the end of transformation. */
     }
     return 0;
 }
@@ -610,9 +611,9 @@ void prepend_cte_to_sql(cypher_transform_context *ctx)
     ctx->sql_buffer = new_buffer;
     ctx->sql_size = prefix_len + ctx->sql_size;
     ctx->sql_capacity = new_size;
-    /* T-0310: remember exactly where the CTE prefix ended; needed by
-     * the DML split path to give pre_exec_dml the same CTE prefix
-     * so CTE-bound variable refs (e.g. _with_0.n.id) resolve. */
+    /* T-0310: remember exactly where the CTE prefix ended. The DML split path
+     * needs this to give pre_exec_dml the same CTE prefix, so that CTE-bound
+     * variable refs (for example _with_0.n.id) resolve. */
     ctx->cte_prefix_len = prefix_len;
 
     dbuf_free(&prefix);
@@ -623,8 +624,8 @@ void prepend_cte_to_sql(cypher_transform_context *ctx)
 /* Register a path variable (uses unified transform_var system) */
 int register_path_variable(cypher_transform_context *ctx, const char *name, cypher_path *path)
 {
-    /* Reject conflicts: if `name` is already bound as a node/edge or a
-     * scalar projection, the path variable can't shadow it. */
+    /* Reject conflicts: if `name` is already bound as a node/edge or a scalar
+     * projection, the path variable cannot shadow it. */
     transform_var *existing = transform_var_lookup(ctx->var_ctx, name);
     if (existing) {
         const char *kind_str = "value";
@@ -704,8 +705,8 @@ int cypher_transform_read_query_sql(cypher_transform_context *ctx, cypher_query 
                 cypher_match *m = (cypher_match*)clause;
                 rc = transform_match_clause(ctx, m);
                 /* A MATCH of an outer node that is null has no rows:
-                 * `OPTIONAL MATCH (n:None) RETURN COUNT { (n) }` is 0, it
-                 * gave 1 (GQLITE-T-0540). The node is bound, so the MATCH
+                 * `OPTIONAL MATCH (n:None) RETURN COUNT { (n) }` is 0. Before,
+                 * it gave 1 (GQLITE-T-0540). The node is bound, so the MATCH
                  * adds no table that could drop the row. */
                 for (int pi = 0; rc >= 0 && !m->optional && m->pattern && pi < m->pattern->count; pi++) {
                     ast_node *pt = m->pattern->items[pi];
@@ -773,9 +774,9 @@ int cypher_transform_read_query_sql(cypher_transform_context *ctx, cypher_query 
             return -1;
         }
     }
-    /* A body with no RETURN still needs its SELECT: a variable-length
-     * MATCH from an outer node records its tables as joins on that node's
-     * id, with no FROM, so the SQL was only the WITH RECURSIVE head
+    /* A body with no RETURN still needs its SELECT. A variable-length MATCH
+     * from an outer node records its tables as joins on that node's id, with no
+     * FROM. As a result, the SQL was only the WITH RECURSIVE head
      * (GQLITE-T-0514). A one-row FROM holds the joins. */
     /* A body that matches only outer variables (`COUNT { MATCH (p) }`,
      * `EXISTS { MATCH (p:L) }`) has no table at all: it is one row, kept by
@@ -859,7 +860,8 @@ cypher_query_result* cypher_transform_query(cypher_transform_context *ctx, cyphe
         return result;
     }
 
-    /* Check if any MATCH clause is optional - if so, use SQL builder from start */
+    /* Check if any MATCH clause is optional. If so, use the SQL builder from
+     * the start. */
     bool has_optional_match = false;
     for (int i = 0; i < query->clauses->count; i++) {
         ast_node *clause = query->clauses->items[i];
@@ -873,7 +875,7 @@ cypher_query_result* cypher_transform_query(cypher_transform_context *ctx, cyphe
         }
     }
     CYPHER_DEBUG("Query analysis complete: has_optional_match = %s", has_optional_match ? "true" : "false");
-    (void)has_optional_match; /* Analysis used for debugging - unified_builder always active */
+    (void)has_optional_match; /* Analysis used for debugging. unified_builder is always active. */
 
     /* Process each clause in order */
     for (int i = 0; i < query->clauses->count; i++) {
@@ -930,14 +932,16 @@ cypher_query_result* cypher_transform_query(cypher_transform_context *ctx, cyphe
                 break;
 
             case AST_NODE_WITH:
-                /* WITH clause extracts builder state directly - no finalize needed */
+                /* The WITH clause extracts builder state directly. No finalize
+                 * is needed. */
                 if (transform_with_clause(ctx, (cypher_with*)clause) < 0) {
                     goto error;
                 }
                 break;
 
             case AST_NODE_UNWIND:
-                /* UNWIND clause extracts builder state directly - no finalize needed */
+                /* The UNWIND clause extracts builder state directly. No
+                 * finalize is needed. */
                 if (transform_unwind_clause(ctx, (cypher_unwind*)clause) < 0) {
                     goto error;
                 }
@@ -950,11 +954,11 @@ cypher_query_result* cypher_transform_query(cypher_transform_context *ctx, cyphe
                 break;
 
             case AST_NODE_CALL_SUBQUERY:
-                /* CALL subquery is handled by the executor, not the transform.
-                 * The executor splits the query at CALL boundaries and handles
-                 * inner query transform/execution per outer row.
-                 * If we reach here, it means no specialized executor pattern
-                 * matched — report as not yet implemented. */
+                /* The executor handles a CALL subquery, not the transform. The
+                 * executor splits the query at CALL boundaries, and it
+                 * transforms and executes the inner query for each outer row.
+                 * If control reaches this point, no specialized executor
+                 * pattern matched. Report it as not yet implemented. */
                 ctx->has_error = true;
                 ctx->error_message = strdup("CALL {} subquery requires executor-level handling");
                 goto error;
@@ -972,11 +976,10 @@ cypher_query_result* cypher_transform_query(cypher_transform_context *ctx, cyphe
         }
     }
 
-    /* T-0311/T-0312: finalize at end of cypher_transform_query's
-     * clause loop. Fires for any builder state — SELECT shape OR
-     * write-only DML (raw_output). sql_builder_to_string handles
-     * both shapes; the legacy raw_output drain shim is no longer
-     * needed (T-0312/E3). */
+    /* T-0311/T-0312: finalize at the end of the clause loop of
+     * cypher_transform_query. This runs for any builder state: SELECT shape OR
+     * write-only DML (raw_output). sql_builder_to_string handles both shapes,
+     * so the legacy raw_output drain shim is no longer needed (T-0312/E3). */
     if (ctx->unified_builder &&
         (ctx->unified_builder->select_count > 0 ||
          !dbuf_is_empty(&ctx->unified_builder->from) ||
@@ -994,15 +997,15 @@ cypher_query_result* cypher_transform_query(cypher_transform_context *ctx, cyphe
         goto error;
     }
 
-    /* T-0310 / T-0312: split DML out of raw_output for mixed
-     * DML+SELECT queries. Pure-DML queries are now handled by
-     * sql_builder_to_string emitting raw_output directly (E3 removed
-     * the legacy drain shim).
+    /* T-0310 / T-0312: split DML out of raw_output for mixed DML+SELECT
+     * queries. For pure-DML queries, sql_builder_to_string now emits raw_output
+     * directly (E3 removed the legacy drain shim).
      *
      * Cases for mixed (raw_output non-empty AND sql_buffer has SELECT):
-     *   - INSERT OR REPLACE in DML → split; pre_exec_dml to executor.
-     *   - Other DML shapes → leave in raw_output; finalize already
-     *     appended a compound SELECT;DML form that prepare_v2 will
+     *   - INSERT OR REPLACE in DML: split. pre_exec_dml goes to the
+     *     executor.
+     *   - Other DML shapes: leave in raw_output. Finalize already
+     *     appended a compound SELECT;DML form, which prepare_v2 will
      *     silently truncate.
      */
     char *raw_dml = NULL;
@@ -1018,24 +1021,23 @@ cypher_query_result* cypher_transform_query(cypher_transform_context *ctx, cyphe
 
             /* Only split when the DML is self-contained:
              *   - transform_set emits `INSERT OR REPLACE INTO ... SELECT
-             *     <alias>.id ... FROM nodes AS <alias>` — the FROM
-             *     is part of the INSERT subquery, so this is portable
-             *     across the prepare/exec split.
-             * Other DML shapes (transform_remove's naked DELETE,
-             * transform_delete after WITH) reference MATCH aliases
-             * without a FROM, which only resolves inside the compound
-             * SELECT;DML form. Skip those — the legacy compound
-             * appended after the SELECT (truncated by prepare_v2's
-             * one-statement limit) preserves the prior behavior.
+             *     <alias>.id ... FROM nodes AS <alias>`. The FROM is part of
+             *     the INSERT subquery, so this is portable across the
+             *     prepare/exec split.
+             * Other DML shapes (the naked DELETE of transform_remove,
+             * transform_delete after WITH) reference MATCH aliases without a
+             * FROM. That only resolves inside the compound SELECT;DML form.
+             * Skip those shapes. The legacy compound appended after the SELECT
+             * (truncated by the one-statement limit of prepare_v2) preserves
+             * the prior behavior.
              */
-            /* Safe-to-split DML shapes: transform_set's compound that
-             * starts with cross-table DELETEs and ends with INSERT OR
-             * REPLACE INTO. We detect this by the presence of
-             * "INSERT OR REPLACE" anywhere in the buffer — those are
-             * the only DML statements that emit self-contained shape
-             * (subquery-based DELETEs + INSERT OR REPLACE...SELECT
-             * FROM <MATCH>). Plain `INSERT INTO` (CREATE per-row) and
-             * naked `DELETE FROM` (REMOVE/DELETE) still need the
+            /* Safe-to-split DML shapes: the compound of transform_set that
+             * starts with cross-table DELETEs and ends with INSERT OR REPLACE
+             * INTO. We detect this by the presence of "INSERT OR REPLACE"
+             * anywhere in the buffer. Those are the only DML statements that
+             * emit the self-contained shape (subquery-based DELETEs + INSERT OR
+             * REPLACE...SELECT FROM <MATCH>). Plain `INSERT INTO` (CREATE
+             * per-row) and naked `DELETE FROM` (REMOVE/DELETE) still need the
              * legacy compound + dropped semantics. */
             bool self_contained = peek &&
                 strstr(peek, "INSERT OR REPLACE") != NULL;
@@ -1044,9 +1046,9 @@ cypher_query_result* cypher_transform_query(cypher_transform_context *ctx, cyphe
                 mixed_dml = true;
                 dbuf_clear(&ctx->unified_builder->raw_output);
             }
-            /* else: leave raw_output in builder. The compound form
-             * appended at finalize remains in sql_buffer; prepare_v2
-             * takes only the SELECT half, DML silently dropped. */
+            /* else: leave raw_output in the builder. The compound form appended
+             * at finalize remains in sql_buffer. prepare_v2 takes only the
+             * SELECT half, and the DML is silently dropped. */
         }
     }
 
@@ -1055,20 +1057,20 @@ cypher_query_result* cypher_transform_query(cypher_transform_context *ctx, cyphe
      * the CTE prefix at the start of sql_buffer (0 if none added). */
     prepend_cte_to_sql(ctx);
 
-    /* T-0310: build pre_exec_dml = CTE prefix + DML.
-     * The CTE definitions sit in sql_buffer[0 .. cte_prefix_len); we
-     * copy them in front of the DML so SQLite can resolve CTE-bound
-     * variable references that appear in the DML. */
+    /* T-0310: build pre_exec_dml = CTE prefix + DML. The CTE definitions sit in
+     * sql_buffer[0 .. cte_prefix_len). Copy them in front of the DML so that
+     * SQLite can resolve CTE-bound variable references that appear in the
+     * DML. */
     if (mixed_dml && raw_dml) {
         size_t prefix_len = ctx->cte_prefix_len;
         if (prefix_len > 0 && prefix_len <= ctx->sql_size) {
             /* T-0370: the DML is a compound of several statements
-             * (`INSERT OR REPLACE ...; DELETE ...; DELETE ...`). A WITH
-             * prefix only scopes the statement it is attached to, so a
-             * SET target bound through a WITH/UNWIND CTE (`_with_0`,
-             * `_unwind_0`) failed in the follow-up DELETEs with "no such
-             * table". Prefix every top-level statement; split on ';'
-             * outside single-quoted literals. */
+             * (`INSERT OR REPLACE ...; DELETE ...; DELETE ...`). A WITH prefix
+             * only scopes the statement it is attached to. As a result, a SET
+             * target bound through a WITH/UNWIND CTE (`_with_0`, `_unwind_0`)
+             * failed in the follow-up DELETEs with "no such table". Prefix
+             * every top-level statement. Split on ';' outside single-quoted
+             * literals. */
             dynamic_buffer out;
             dbuf_init(&out);
             const char *stmt = raw_dml;
@@ -1082,9 +1084,9 @@ cypher_query_result* cypher_transform_query(cypher_transform_context *ctx, cyphe
                 if (s < p) {
                     if (!first) dbuf_append(&out, "; ");
                     first = false;
-                    /* T-0370 pipeline snapshot statements: a DROP takes
-                     * no CTEs; CREATE TEMP TABLE x AS <select> takes
-                     * them after the AS (a WITH may not precede DDL). */
+                    /* T-0370 pipeline snapshot statements: a DROP takes no
+                     * CTEs. CREATE TEMP TABLE x AS <select> takes them after
+                     * the AS (a WITH may not precede DDL). */
                     const char *as_kw = NULL;
                     if (strncmp(s, "CREATE TEMP TABLE ", 18) == 0) as_kw = strstr(s, " AS ");
                     /* GQLITE-T-0406: a plain CREATE (the SET staging
@@ -1115,9 +1117,9 @@ cypher_query_result* cypher_transform_query(cypher_transform_context *ctx, cyphe
     /* Prepare the SQL statement */
     CYPHER_DEBUG("Generated SQL: %s", ctx->sql_buffer);
 
-    /* T-0370: the read half references a `_gql_pipe_N` temp table that
-     * only exists once pre_exec_dml has run — hand the text to the
-     * executor to prepare after the DML. */
+    /* T-0370: the read half references a `_gql_pipe_N` temp table that only
+     * exists after pre_exec_dml has run. Give the text to the executor to
+     * prepare after the DML. */
     if (result->pre_exec_dml && ctx->pipe_snapshot_count > 0) {
         result->deferred_sql = strdup(ctx->sql_buffer);
         return result;
@@ -1147,7 +1149,8 @@ static int transform_union_sql(cypher_transform_context *ctx, cypher_union *unio
 {
     CYPHER_DEBUG("Transforming UNION query (all=%s)", union_node->all ? "true" : "false");
 
-    /* Mark that we're in a UNION context so finalize_sql_generation appends instead of resets */
+    /* Mark that this is a UNION context, so that finalize_sql_generation
+     * appends instead of resets */
     ctx->in_union = true;
 
     /* Transform left side */
@@ -1173,16 +1176,16 @@ static int transform_union_sql(cypher_transform_context *ctx, cypher_union *unio
     }
 
     /*
-     * Reset state for right side of UNION:
-     * - Create fresh unified_builder so second query starts fresh
-     * - Reset variable context so variables don't leak between branches
+     * Reset state for the right side of UNION:
+     * - Create a fresh unified_builder so that the second query starts fresh
+     * - Reset the variable context so that variables do not leak between
+     *   branches
      *
-     * Preserve the left branch's CTE buffers (cte and pre_cte) across
-     * the reset — both branches share the same WITH clause in the
-     * assembled SQL, and freeing the builder would lose branch-1's
-     * CTE definitions. Without this, UNION-of-UNWINDs fails with
-     * "no such table: _unwind_0" because the second branch's
-     * prepend_cte_to_sql only sees its own CTEs.
+     * Preserve the CTE buffers of the left branch (cte and pre_cte) across the
+     * reset. Both branches share the same WITH clause in the assembled SQL, and
+     * freeing the builder would lose the CTE definitions of branch 1. Without
+     * this, UNION-of-UNWINDs fails with "no such table: _unwind_0", because the
+     * prepend_cte_to_sql call of the second branch only sees its own CTEs.
      */
     char *saved_cte = NULL, *saved_pre_cte = NULL;
     int saved_cte_count = 0, saved_pre_count = 0;
@@ -1213,7 +1216,7 @@ static int transform_union_sql(cypher_transform_context *ctx, cypher_union *unio
     }
     transform_var_ctx_reset(ctx->var_ctx);
 
-    /* Transform right side - must be a single query */
+    /* Transform the right side. It must be a single query. */
     if (union_node->right->type == AST_NODE_QUERY) {
         if (transform_single_query_sql(ctx, (cypher_query*)union_node->right) < 0) {
             return -1;
@@ -1284,14 +1287,16 @@ static int transform_single_query_sql(cypher_transform_context *ctx, cypher_quer
                 break;
 
             case AST_NODE_WITH:
-                /* WITH clause extracts builder state directly - no finalize needed */
+                /* The WITH clause extracts builder state directly. No finalize
+                 * is needed. */
                 if (transform_with_clause(ctx, (cypher_with*)clause) < 0) {
                     return -1;
                 }
                 break;
 
             case AST_NODE_UNWIND:
-                /* UNWIND clause extracts builder state directly - no finalize needed */
+                /* The UNWIND clause extracts builder state directly. No
+                 * finalize is needed. */
                 if (transform_unwind_clause(ctx, (cypher_unwind*)clause) < 0) {
                     return -1;
                 }
@@ -1321,14 +1326,13 @@ static int transform_single_query_sql(cypher_transform_context *ctx, cypher_quer
         }
     }
 
-    /* T-0311/T-0312: finalize at end of clause loop. Fires for any
-     * builder state — SELECT shape OR write-only DML (raw_output).
-     * finalize_sql_generation is `in_union`-aware: appends to
-     * sql_buffer when in_union=true (so left-branch SQL is preserved
-     * across `UNION` separator) and resets+writes when false.
-     * sql_builder_to_string (T-0312) emits raw_output-only when no
-     * SELECT/FROM is present, removing the need for the legacy drain
-     * shim. */
+    /* T-0311/T-0312: finalize at the end of the clause loop. This runs for any
+     * builder state: SELECT shape OR write-only DML (raw_output).
+     * finalize_sql_generation is `in_union`-aware. When in_union=true, it
+     * appends to sql_buffer, so left-branch SQL is preserved across the `UNION`
+     * separator. When false, it resets and writes. sql_builder_to_string
+     * (T-0312) emits only raw_output when no SELECT/FROM is present, so the
+     * legacy drain shim is not needed. */
     if (ctx->unified_builder &&
         (ctx->unified_builder->select_count > 0 ||
          !dbuf_is_empty(&ctx->unified_builder->from) ||
@@ -1343,7 +1347,7 @@ static int transform_single_query_sql(cypher_transform_context *ctx, cypher_quer
     return 0;
 }
 
-/* Generate SQL only (for EXPLAIN) - does not prepare statement */
+/* Generate SQL only (for EXPLAIN). Does not prepare a statement. */
 int cypher_transform_generate_sql(cypher_transform_context *ctx, cypher_query *query)
 {
     CYPHER_DEBUG("Starting SQL-only query transformation (EXPLAIN)");
@@ -1427,8 +1431,9 @@ int generate_varlen_cte(cypher_transform_context *ctx, cypher_rel_pattern *rel,
     }
 
     cypher_varlen_range *range = (cypher_varlen_range*)rel->varlen;
-    /* min_hops == -1 means unspecified → default to 1. Explicit 0 must be
-     * preserved so the zero-hop case (`(a)-[*0]->(b)` ⇒ a = b) works. */
+    /* min_hops == -1 means unspecified, so it defaults to 1. An explicit 0 must
+     * be preserved so that the zero-hop case works (`(a)-[*0]->(b)` means a =
+     * b). */
     int min_hops = range->min_hops >= 0 ? range->min_hops : 1;
     int max_hops = range->max_hops > 0 ? range->max_hops : 100; /* Default max for unbounded */
 
@@ -1447,10 +1452,10 @@ int generate_varlen_cte(cypher_transform_context *ctx, cypher_rel_pattern *rel,
         src_col = "target_id";
         tgt_col = "source_id";
     }
-    /* Undirected (`-[*]-` / `--`): traverse both edge orientations.
-     * Each undirected walk is emitted once per direction (matching
-     * openCypher's both-orientation semantics, e.g. Match9 [1]/[3]),
-     * while the outer endpoint binding stays directional
+    /* Undirected (`-[*]-` / `--`): traverse both edge orientations. Each
+     * undirected walk is emitted once per direction. This matches the
+     * both-orientation semantics of openCypher, for example Match9 [1]/[3]. The
+     * outer endpoint binding stays directional
      * (`start_id = a.id AND end_id = b.id`). */
     bool undirected = (!rel->left_arrow && !rel->right_arrow);
 
@@ -1513,13 +1518,13 @@ int generate_varlen_cte(cypher_transform_context *ctx, cypher_rel_pattern *rel,
     }
     bool have_tpred = (dbuf_len(&tpred) > 0);
 
-    /* The `visited` column tracks traversed EDGE ids (not node ids):
-     * openCypher variable-length semantics require RELATIONSHIP uniqueness
-     * (each edge used at most once) while nodes MAY repeat — e.g.
-     * `(s)-[:REL]->(b)-[:LOOP]->(b)` is a valid 2-hop path (two distinct
-     * edges) even though it revisits b. Node-based cycle prevention wrongly
-     * dropped such paths (Match7 [12]). Edge ids are finite so traversal
-     * still terminates. */
+    /* The `visited` column tracks traversed EDGE ids (not node ids). openCypher
+     * variable-length semantics require RELATIONSHIP uniqueness (each edge used
+     * at most once), while nodes MAY repeat. For example,
+     * `(s)-[:REL]->(b)-[:LOOP]->(b)` is a valid 2-hop path (two distinct edges)
+     * even though it revisits b. Node-based cycle prevention wrongly dropped
+     * such paths (Match7 [12]). Edge ids are finite, so traversal still
+     * terminates. */
 
     /* Zero-hop base case (only when explicitly requested via *0..N):
      * each node maps to itself with depth=0 and no traversed edges. */
@@ -1578,9 +1583,9 @@ int generate_varlen_cte(cypher_transform_context *ctx, cypher_rel_pattern *rel,
         }
     }
 
-    /* Recursive case — only recurse from depth >= 1 rows. The depth=0
-     * base case is for self-bind (zero-hop); recursing from it would
-     * duplicate edges already emitted by the depth=1 base case. */
+    /* Recursive case: only recurse from rows with depth >= 1. The depth=0 base
+     * case is for self-bind (zero-hop). Recursing from it would duplicate edges
+     * that the depth=1 base case already emitted. */
     dbuf_append(&cte_query, " UNION ALL ");
     if (undirected) {
         /* Undirected step: join any edge incident to the current end
@@ -1602,7 +1607,7 @@ int generate_varlen_cte(cypher_transform_context *ctx, cypher_rel_pattern *rel,
             other, other, other,
             cte_name,
             max_hops);
-        /* Relationship-uniqueness: don't reuse an edge already on the path. */
+        /* Relationship uniqueness: do not reuse an edge already on the path. */
         dbuf_append(&cte_query,
             " AND cte.visited NOT LIKE '%,' || CAST(e.id AS TEXT) || ',%'");
     } else {
@@ -1612,18 +1617,19 @@ int generate_varlen_cte(cypher_transform_context *ctx, cypher_rel_pattern *rel,
             "cte.visited || e.id || ',', "
             "cte.elem_ids || ',' || e.id || ',' || e.%s "
             "FROM %s cte "
-            /* CROSS JOIN keeps the walk as the outer loop, so each walk
-             * row looks up its next edges by node (GQLITE-T-0558). With a
-             * relationship type, SQLite put the edges outside (every edge
-             * of the type, by the type index) and scanned the walk rows
-             * for each: walks x edges. 5.4 s for `*1..3` on 3,000 nodes. */
+            /* CROSS JOIN keeps the walk as the outer loop, so each walk row
+             * looks up its next edges by node (GQLITE-T-0558). With a
+             * relationship type, SQLite put the edges outside (every edge of
+             * the type, by the type index). It then scanned the walk rows for
+             * each edge: walks x edges. That took 5.4 s for `*1..3` on 3,000
+             * nodes. */
             "CROSS JOIN edges e ON e.%s = cte.end_id "
             "WHERE cte.depth >= 1 AND cte.depth < %d",
             tgt_col, tgt_col, tgt_col,
             cte_name,
             src_col,
             max_hops);
-        /* Relationship-uniqueness: don't reuse an edge already on the path. */
+        /* Relationship uniqueness: do not reuse an edge already on the path. */
         dbuf_append(&cte_query,
             " AND cte.visited NOT LIKE '%,' || CAST(e.id AS TEXT) || ',%'");
     }
@@ -1637,7 +1643,7 @@ int generate_varlen_cte(cypher_transform_context *ctx, cypher_rel_pattern *rel,
     snprintf(cte_full_name, sizeof(cte_full_name),
              "%s(start_id, end_id, depth, path_ids, visited, elem_ids)", cte_name);
 
-    /* Add CTE to unified builder - recursive CTE */
+    /* Add the recursive CTE to the unified builder */
     sql_cte(ctx->unified_builder, cte_full_name, dbuf_get(&cte_query), true);
     dbuf_free(&cte_query);
 

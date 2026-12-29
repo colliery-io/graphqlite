@@ -2,7 +2,7 @@
 title: GraphQLite
 ---
 
-GraphQLite is a SQLite extension that brings graph database capabilities to SQLite using the Cypher query language. Load it into any SQLite connection and immediately start creating nodes, traversing relationships, running graph algorithms, and expressing complex graph patterns — all without a separate database server, network configuration, or migration scripts. Your graph lives in a single `.db` file alongside the rest of your application data.
+GraphQLite is a SQLite extension that adds graph database capabilities to SQLite with the Cypher query language. Load it into any SQLite connection. Then you can create nodes, traverse relationships, run graph algorithms, and match complex graph patterns. You do not need a separate database server, network configuration, or migration scripts. Your graph is in a single `.db` file with the rest of your application data.
 
 ## Quick Example
 
@@ -67,17 +67,17 @@ ORDER BY score DESC;
 | **Cypher query language** | MATCH, CREATE, MERGE, SET, DELETE, WITH, UNWIND, FOREACH, UNION, LOAD CSV, OPTIONAL MATCH, variable-length paths, pattern predicates, and more |
 | **15+ graph algorithms** | PageRank, degree/betweenness/closeness/eigenvector centrality, label propagation, Louvain, Dijkstra, A\*, APSP, BFS, DFS, WCC, SCC, node similarity, KNN, triangle count |
 | **Three interfaces** | Python (`pip install graphqlite`), Rust (`graphqlite` crate), and raw SQL via the `cypher()` function |
-| **Zero dependencies** | Only requires SQLite — no server, no daemon, no Docker |
-| **Embedded operation** | Graphs live in `.db` files; no network, no port, no configuration |
+| **Zero dependencies** | Only requires SQLite: no server, no daemon, no Docker |
+| **Embedded operation** | Graphs are stored in `.db` files, with no network, no port, and no configuration |
 | **Typed property storage** | EAV model with separate tables for text, integer, real, boolean, and JSON properties |
-| **Parameterized queries** | First-class support for `$param` substitution — safe by design |
-| **Transactions** | Full SQLite transaction support; reads and writes are ACID |
+| **Parameterized queries** | Built-in support for `$param` substitution, safe by design |
+| **Transactions** | Full SQLite transaction support. Reads and writes are ACID |
 
 ## How This Documentation Is Organized
 
 This documentation follows the [Diátaxis](https://diataxis.fr/) framework:
 
-- **[Tutorials](./tutorials/getting-started/)** — Step-by-step lessons that build something real. Start here if you are new to GraphQLite.
+- **[Tutorials](./tutorials/getting-started/)** — Step-by-step lessons that build something real. If you are new to GraphQLite, start here.
   - [Getting Started (Python)](./tutorials/getting-started/)
   - [Getting Started (SQL)](./tutorials/sql-getting-started/)
   - [Query Patterns (SQL)](./tutorials/sql-patterns/)
@@ -86,7 +86,7 @@ This documentation follows the [Diátaxis](https://diataxis.fr/) framework:
   - [Graph Algorithms (SQL)](./tutorials/sql-algorithms/)
   - [Building a GraphRAG System](./tutorials/graphrag/)
 
-- **[How-to Guides](./how-to/installation/)** — Practical guides for specific tasks such as installation, multi-graph management, parameterized queries, and using GraphQLite alongside other SQLite extensions.
+- **[How-to Guides](./how-to/installation/)** — Practical guides for specific tasks, such as installation, multi-graph management, parameterized queries, and the use of GraphQLite with other SQLite extensions.
 
 - **[Reference](./reference/cypher/)** — Complete technical descriptions of supported Cypher syntax, built-in functions and operators, all 15+ graph algorithms, and the Python and Rust APIs.
 
@@ -94,6 +94,6 @@ This documentation follows the [Diátaxis](https://diataxis.fr/) framework:
 
 ## Version and License
 
-Current version: **0.4.4** — MIT License
+Current version: **0.4.4**. MIT License.
 
 Source code and issue tracker: [https://github.com/colliery-io/graphqlite](https://github.com/colliery-io/graphqlite)

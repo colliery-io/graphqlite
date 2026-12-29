@@ -112,7 +112,7 @@ graph_algo_result* execute_wcc(sqlite3 *db, csr_graph *cached)
     }
 
     if (!graph) {
-        /* Empty graph - no nodes exist */
+        /* Empty graph: no nodes exist */
         result->success = true;
         result->json_result = strdup("[]");
         return result;
@@ -205,7 +205,7 @@ graph_algo_result* execute_wcc(sqlite3 *db, csr_graph *cached)
 
 /*
  * =============================================================================
- * Strongly Connected Components (SCC) - Tarjan's Algorithm
+ * Strongly Connected Components (SCC): Tarjan's Algorithm
  * =============================================================================
  *
  * Finds maximal subgraphs where every node is reachable from every other node
@@ -314,7 +314,7 @@ static void tarjan_iterative(csr_graph *graph, tarjan_state *t, int start)
             frame->edge_idx++;
 
             if (t->index[w] == -1) {
-                /* w not yet visited - recurse */
+                /* w is not yet visited: recurse */
                 frame->saved_neighbor = w;
 
                 /* Push new frame for w */
@@ -325,7 +325,7 @@ static void tarjan_iterative(csr_graph *graph, tarjan_state *t, int start)
                 found_unvisited = 1;
                 break;
             } else if (t->on_stack[w]) {
-                /* w is on stack - back edge */
+                /* w is on the stack: back edge */
                 if (t->lowlink[v] > t->index[w]) {
                     t->lowlink[v] = t->index[w];
                 }
@@ -334,7 +334,8 @@ static void tarjan_iterative(csr_graph *graph, tarjan_state *t, int start)
 
         if (found_unvisited) continue;
 
-        /* All edges processed - check if we returned from a recursive call */
+        /* All edges are processed: check if this is a return from a recursive
+         * call */
         if (call_top >= 2) {
             call_frame *parent = &call_stack[call_top - 2];
             int parent_node = parent->node;
@@ -384,7 +385,7 @@ graph_algo_result* execute_scc(sqlite3 *db, csr_graph *cached)
     }
 
     if (!graph) {
-        /* Empty graph - no nodes exist */
+        /* Empty graph: no nodes exist */
         result->success = true;
         result->json_result = strdup("[]");
         return result;

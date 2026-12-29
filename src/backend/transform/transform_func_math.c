@@ -67,13 +67,13 @@ static int transform_math_function_inner(cypher_transform_context *ctx, cypher_f
     const char *func_name = func_call->function_name;
 
     if (strcasecmp(func_name, "abs") == 0) {
-        /* SQLite's ABS preserves type - no need to cast */
+        /* SQLite's ABS preserves the type, so no cast is needed */
         append_sql(ctx, "ABS(");
         if (transform_expression(ctx, func_call->args->items[0]) < 0) return -1;
         append_sql(ctx, ")");
         return 0;
     } else if (strcasecmp(func_name, "ceil") == 0) {
-        /* SQLite doesn't have CEIL, use CASE to handle positive/negative */
+        /* SQLite does not have CEIL. Use CASE to handle positive/negative. */
         append_sql(ctx, "(CASE WHEN CAST(");
         if (transform_expression(ctx, func_call->args->items[0]) < 0) return -1;
         append_sql(ctx, " AS REAL) = CAST(CAST(");
@@ -89,7 +89,7 @@ static int transform_math_function_inner(cypher_transform_context *ctx, cypher_f
         append_sql(ctx, " AS REAL) AS INTEGER) END)");
         return 0;
     } else if (strcasecmp(func_name, "floor") == 0) {
-        /* SQLite doesn't have FLOOR, use CASE to handle positive/negative */
+        /* SQLite does not have FLOOR. Use CASE to handle positive/negative. */
         append_sql(ctx, "(CASE WHEN CAST(");
         if (transform_expression(ctx, func_call->args->items[0]) < 0) return -1;
         append_sql(ctx, " AS REAL) = CAST(CAST(");
@@ -170,7 +170,7 @@ static int transform_math_function_inner(cypher_transform_context *ctx, cypher_f
         return 0;
     } else if (strcasecmp(func_name, "isNaN") == 0 || strcasecmp(func_name, "isnan") == 0) {
         /* isNaN: a NaN is carried as the NaN sentinel text (SQLite turns a
-         * float NaN into NULL), so test for it; null stays null and a
+         * float NaN into NULL), so test for that text. Null stays null, and a
          * boolean result is true/false (GQLITE-T-0484). */
         append_sql(ctx, "(CASE WHEN (");
         if (transform_expression(ctx, func_call->args->items[0]) < 0) return -1;
@@ -222,7 +222,7 @@ int transform_round_function(cypher_transform_context *ctx, cypher_function_call
     return 0;
 }
 
-/* Transform atan2(y, x) - two argument arctangent */
+/* Transform atan2(y, x): two-argument arctangent */
 int transform_atan2_function(cypher_transform_context *ctx, cypher_function_call *func_call)
 {
     CYPHER_DEBUG("Transforming atan2 function");

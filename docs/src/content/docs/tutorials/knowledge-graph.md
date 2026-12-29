@@ -2,11 +2,11 @@
 title: Building a Knowledge Graph
 ---
 
-This tutorial builds a research publication knowledge graph in Python. The domain includes researchers, academic papers, and research topics, connected by authorship, citation, and topic membership. You will model the schema, populate it with parameterized writes, query it with Cypher, apply graph algorithms to discover influential papers and research clusters, and maintain the graph over time.
+This tutorial builds a research publication knowledge graph in Python. The graph contains researchers, academic papers, and research topics, connected by authorship, citation, and topic membership. First you model the schema, fill it with parameterized writes, and query it with Cypher. Then you use graph algorithms to find influential papers and research clusters. At the end you update the graph and delete parts of it.
 
 ## What You Will Build
 
-A knowledge graph with:
+You will build a knowledge graph with these parts:
 
 **Node labels**
 - `Researcher` — scientists and academics
@@ -44,7 +44,7 @@ g = Graph("research.db")
 
 ## Step 2: Add Researchers
 
-Use parameterized `CREATE` statements via `g.connection.cypher()` for all writes. This ensures special characters in names or affiliations never break the query.
+Use parameterized `CREATE` statements with `g.connection.cypher()` for all writes. Then special characters in names or affiliations never break the query.
 
 ```python
 researchers = [
@@ -298,7 +298,7 @@ for row in results:
 
 ### PageRank — find influential papers
 
-PageRank on a citation graph surfaces papers that are frequently cited by other high-impact papers.
+PageRank on a citation graph finds papers that other high-impact papers cite frequently.
 
 ```python
 # Load the algorithm cache
@@ -314,7 +314,7 @@ for r in sorted(results, key=lambda x: x["score"], reverse=True)[:5]:
         print(f"  {title}: {r['score']:.4f}")
 ```
 
-Expected top results: "Attention Is All You Need", "The PageRank Citation Ranking", and "Distributed Representations of Words" score highest because they are cited by multiple downstream papers.
+"Attention Is All You Need", "The PageRank Citation Ranking", and "Distributed Representations of Words" are the expected top results. They score highest because multiple later papers cite them.
 
 ### Community detection — discover research clusters
 
@@ -337,7 +337,7 @@ for community_id, members in sorted(communities.items()):
         print(f"  [{label}] {name}")
 ```
 
-The NLP/ML cluster (Attention, BERT, Word2Vec) and the graph algorithms cluster (GCN, GraphSAGE, PageRank) typically separate into distinct communities.
+The NLP/ML cluster (Attention, BERT, Word2Vec) and the graph algorithms cluster (GCN, GraphSAGE, PageRank) usually form separate communities.
 
 ### Betweenness centrality — find bridging papers
 
@@ -380,7 +380,7 @@ print(node["properties"]["h_index"])  # 31
 
 ## Step 9: Delete Relationships
 
-Remove a relationship without deleting the nodes:
+Remove a relationship and keep the nodes:
 
 ```python
 # A paper is reclassified out of a topic
@@ -416,7 +416,7 @@ print(g.stats())
 
 ## Step 10: Persist and Reopen
 
-The graph is already persisted to `research.db` because that is what you passed to `Graph()`. Close and reopen:
+The graph is already saved in `research.db`, because you passed that path to `Graph()`. Close the graph and open it again:
 
 ```python
 # Close the graph (optional — Python closes on garbage collection)
@@ -438,7 +438,7 @@ The database is a standard SQLite file. You can attach it to other SQLite databa
 
 ## Next Steps
 
-- [Graph Analytics](../graph-analytics/) — A full walkthrough of all 15+ algorithms on a dense social network
+- [Graph Analytics](../graph-analytics/) — All 15+ algorithms on a dense social network
 - [Graph Algorithms Reference](../../reference/algorithms/) — Complete algorithm parameter documentation
 - [Python API Reference](../../reference/python-api/) — `Graph`, `Connection`, and `GraphManager` API reference
-- [Parameterized Queries Guide](../../how-to/parameterized-queries/) — Why and how to always use parameters
+- [Parameterized Queries Guide](../../how-to/parameterized-queries/) — Why and how to use parameters in all queries

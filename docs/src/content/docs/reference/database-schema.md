@@ -2,7 +2,7 @@
 title: Database Schema Reference
 ---
 
-GraphQLite uses an Entity-Attribute-Value (EAV) schema stored in plain SQLite tables. All tables are created with `CREATE TABLE IF NOT EXISTS` during extension initialization, so they are safe to call multiple times.
+GraphQLite uses an Entity-Attribute-Value (EAV) schema stored in plain SQLite tables. Extension initialization creates all tables with `CREATE TABLE IF NOT EXISTS`, so it is safe to run it multiple times.
 
 ---
 
@@ -20,9 +20,9 @@ CREATE TABLE IF NOT EXISTS nodes (
 
 | Column | Type | Description |
 |--------|------|-------------|
-| `id` | INTEGER PK | Internal node identifier; auto-incremented |
+| `id` | INTEGER PK | Internal node identifier, auto-incremented |
 
-User-facing node IDs (strings) are stored as text properties and looked up by the higher-level API. The internal `id` is used in all join operations.
+User-facing node IDs (strings) are stored as text properties, and the higher-level API looks them up. All join operations use the internal `id`.
 
 ---
 
@@ -42,15 +42,15 @@ CREATE TABLE IF NOT EXISTS edges (
 | Column | Type | Description |
 |--------|------|-------------|
 | `id` | INTEGER PK | Internal edge identifier |
-| `source_id` | INTEGER FK → `nodes.id` | Source node; cascades on delete |
-| `target_id` | INTEGER FK → `nodes.id` | Target node; cascades on delete |
-| `type` | TEXT | Relationship type (e.g. `"KNOWS"`) |
+| `source_id` | INTEGER FK → `nodes.id` | Source node, cascades on delete |
+| `target_id` | INTEGER FK → `nodes.id` | Target node, cascades on delete |
+| `type` | TEXT | Relationship type (for example `"KNOWS"`) |
 
 ---
 
 ### `node_labels`
 
-Maps nodes to their labels. A node may have multiple labels.
+This table maps nodes to their labels. A node may have multiple labels.
 
 ```sql
 CREATE TABLE IF NOT EXISTS node_labels (
@@ -62,8 +62,8 @@ CREATE TABLE IF NOT EXISTS node_labels (
 
 | Column | Type | Description |
 |--------|------|-------------|
-| `node_id` | INTEGER FK → `nodes.id` | References `nodes.id`; cascades on delete |
-| `label` | TEXT | Label string (e.g. `"Person"`) |
+| `node_id` | INTEGER FK → `nodes.id` | References `nodes.id`, cascades on delete |
+| `label` | TEXT | Label string (for example `"Person"`) |
 
 The composite primary key `(node_id, label)` enforces uniqueness.
 
@@ -71,7 +71,7 @@ The composite primary key `(node_id, label)` enforces uniqueness.
 
 ### `property_keys`
 
-Normalized lookup table for property key names. Shared by all node and edge property tables.
+This is a normalized lookup table for property key names. All node and edge property tables share it.
 
 ```sql
 CREATE TABLE IF NOT EXISTS property_keys (
@@ -83,15 +83,15 @@ CREATE TABLE IF NOT EXISTS property_keys (
 | Column | Type | Description |
 |--------|------|-------------|
 | `id` | INTEGER PK | Numeric key identifier |
-| `key` | TEXT UNIQUE | Property name string (e.g. `"name"`, `"age"`) |
+| `key` | TEXT UNIQUE | Property name string (for example `"name"`, `"age"`) |
 
-All property value tables reference `property_keys.id` rather than storing key strings directly. An in-memory hash-map cache (`property_key_cache`) avoids repeated lookups during query execution.
+All property value tables reference `property_keys.id`. They do not store key strings directly. An in-memory hash-map cache (`property_key_cache`) avoids repeated lookups during query execution.
 
 ---
 
 ## Node Property Tables
 
-One table per Cypher type. A property is stored in exactly one table, determined at write time by the value type.
+There is one table per Cypher type. A property is stored in exactly one table. The value type at write time determines the table.
 
 ### `node_props_int`
 
@@ -137,7 +137,7 @@ CREATE TABLE IF NOT EXISTS node_props_bool (
 );
 ```
 
-Stores `0` (false) or `1` (true). The `CHECK` constraint enforces this.
+This table stores `0` (false) or `1` (true). The `CHECK` constraint enforces this.
 
 ### `node_props_json`
 
@@ -150,13 +150,13 @@ CREATE TABLE IF NOT EXISTS node_props_json (
 );
 ```
 
-Stores JSON objects and arrays as text. The `CHECK` constraint enforces valid JSON via SQLite's `json_valid()`.
+This table stores JSON objects and arrays as text. The `CHECK` constraint uses SQLite's `json_valid()` to enforce valid JSON.
 
 ---
 
 ## Edge Property Tables
 
-Identical structure to node property tables, with `edge_id` replacing `node_id`.
+These tables have the same structure as the node property tables, but with `edge_id` instead of `node_id`.
 
 ### `edge_props_int`
 
@@ -247,7 +247,7 @@ CREATE INDEX IF NOT EXISTS idx_edges_type   ON edges(type);
 
 - `idx_edges_source`: supports outgoing edge lookups and type-filtered traversals.
 - `idx_edges_target`: supports incoming edge lookups and type-filtered traversals.
-- `idx_edges_type`: supports edge type scans (e.g. `MATCH ()-[:TYPE]-()`).
+- `idx_edges_type`: supports edge type scans (for example `MATCH ()-[:TYPE]-()`).
 
 ### Label index
 
@@ -255,7 +255,7 @@ CREATE INDEX IF NOT EXISTS idx_edges_type   ON edges(type);
 CREATE INDEX IF NOT EXISTS idx_node_labels_label ON node_labels(label, node_id);
 ```
 
-Supports label-filtered `MATCH` patterns (e.g. `MATCH (n:Person)`).
+This index supports label-filtered `MATCH` patterns (for example `MATCH (n:Person)`).
 
 ### Property key index
 
@@ -263,7 +263,7 @@ Supports label-filtered `MATCH` patterns (e.g. `MATCH (n:Person)`).
 CREATE INDEX IF NOT EXISTS idx_property_keys_key ON property_keys(key);
 ```
 
-Speeds up property key lookups by name when the in-memory cache is cold.
+This index makes property key lookups by name faster when the in-memory cache is empty.
 
 ### Node property indexes
 
@@ -275,9 +275,9 @@ CREATE INDEX IF NOT EXISTS idx_node_props_bool_key_value ON node_props_bool(key_
 CREATE INDEX IF NOT EXISTS idx_node_props_json_key_value ON node_props_json(key_id, node_id);
 ```
 
-Cover index for `WHERE` predicates on node properties. The `(key_id, value, node_id)` order supports equality and range filters without a table scan.
+These are covering indexes for `WHERE` predicates on node properties. The `(key_id, value, node_id)` order supports equality and range filters without a table scan.
 
-The JSON index omits `value` (JSON columns are not range-indexed) but indexes `(key_id, node_id)` for existence checks.
+The JSON index omits `value`, because JSON columns are not range-indexed. It indexes `(key_id, node_id)` for existence checks.
 
 ### Edge property indexes
 
@@ -289,13 +289,13 @@ CREATE INDEX IF NOT EXISTS idx_edge_props_bool_key_value ON edge_props_bool(key_
 CREATE INDEX IF NOT EXISTS idx_edge_props_json_key_value ON edge_props_json(key_id, edge_id);
 ```
 
-Same structure as node property indexes.
+These indexes have the same structure as the node property indexes.
 
 ---
 
 ## Property Type Inference Rules
 
-When a Cypher write operation stores a property value, the type is inferred from the value and determines which table receives the row.
+When a Cypher write operation stores a property value, GraphQLite infers the type from the value. The type determines which table receives the row.
 
 | Condition | Table |
 |-----------|-------|
@@ -305,7 +305,7 @@ When a Cypher write operation stores a property value, the type is inferred from
 | Value is a JSON object (`{…}`) or JSON array (`[…]`) | `*_props_json` |
 | All other values | `*_props_text` |
 
-A property key may appear in only one type table per entity at a time. Updating a property with a different type removes the old row and inserts into the new table.
+A property key may appear in only one type table per entity at a time. If you update a property with a value of a different type, GraphQLite removes the old row and inserts a row into the new table.
 
 ---
 
@@ -317,10 +317,10 @@ The `property_key_cache` is an in-process hash map (djb2 hash, chained buckets) 
 
 ## Cascade Delete Behavior
 
-All `REFERENCES nodes(id)` and `REFERENCES edges(id)` foreign keys include `ON DELETE CASCADE`. This means:
+All `REFERENCES nodes(id)` and `REFERENCES edges(id)` foreign keys include `ON DELETE CASCADE`. This has two effects:
 
-- Deleting a row from `nodes` automatically removes all rows in `node_labels`, `node_props_*`, and all `edges` that reference it.
-- Deleting a row from `edges` automatically removes all rows in `edge_props_*`.
+- If you delete a row from `nodes`, SQLite automatically removes all rows in `node_labels`, `node_props_*`, and all `edges` that reference it.
+- If you delete a row from `edges`, SQLite automatically removes all rows in `edge_props_*` that reference it.
 
 SQLite foreign key enforcement must be enabled: `PRAGMA foreign_keys = ON;` (GraphQLite enables this automatically at connection open).
 

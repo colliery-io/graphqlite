@@ -35,9 +35,9 @@ const NINF_SENTINEL: &str = "\u{1}gqlite:-Infinity";
 
 /// Parse a result's JSON text. The engine writes a non-finite float as the
 /// bare token `NaN`, `Infinity` or `-Infinity` (as JavaScript and Python's
-/// json do); serde_json rejects them, and a result holding one came back as
-/// one string column (GQLITE-T-0532). Tokens outside strings become sentinel
-/// strings, which [`Value::from_json`] reads back as floats.
+/// json do). serde_json rejects these tokens, and a result that held one came
+/// back as one string column (GQLITE-T-0532). Tokens outside strings become
+/// sentinel strings, which [`Value::from_json`] reads back as floats.
 pub(crate) fn parse_result_json(text: &str) -> serde_json::Result<JsonValue> {
     if !(text.contains("NaN") || text.contains("Infinity")) {
         return serde_json::from_str(text);
@@ -199,7 +199,7 @@ impl Value {
 
     /// Access a field of an [`Value::Object`] by key.
     ///
-    /// Returns `None` if this is not an Object or the key doesn't exist.
+    /// Returns `None` if this is not an Object or the key does not exist.
     ///
     /// # Example
     ///
@@ -249,7 +249,7 @@ impl std::ops::Index<&str> for Value {
     ///
     /// # Panics
     ///
-    /// Panics if this is not an Object or the key doesn't exist.
+    /// Panics if this is not an Object or the key does not exist.
     fn index(&self, key: &str) -> &Self::Output {
         self.get(key)
             .unwrap_or_else(|| panic!("Value is not an Object or key '{}' not found", key))
@@ -300,7 +300,7 @@ impl Row {
 
     /// Get a raw [`Value`] by column name.
     ///
-    /// Returns `None` if the column doesn't exist. For type-safe extraction,
+    /// Returns `None` if the column does not exist. For type-safe extraction,
     /// prefer [`get`](Self::get).
     pub fn get_value(&self, column: &str) -> Option<&Value> {
         self.values.get(column)
@@ -321,8 +321,8 @@ impl Row {
     ///
     /// # Errors
     ///
-    /// Returns [`Error::ColumnNotFound`] if the column doesn't exist,
-    /// or [`Error::TypeError`] if the value can't be converted.
+    /// Returns [`Error::ColumnNotFound`] if the column does not exist,
+    /// or [`Error::TypeError`] if the value cannot be converted.
     pub fn get<T: FromValue>(&self, column: &str) -> crate::Result<T> {
         let value = self
             .values
@@ -349,7 +349,7 @@ impl Row {
 ///
 /// # Implementations
 ///
-/// - `String` - extracts string values (null → empty string)
+/// - `String` - extracts string values (null becomes an empty string)
 /// - `i64` - extracts integers
 /// - `i32` - extracts integers (with truncation)
 /// - `f64` - extracts floats (integers auto-convert)
@@ -441,7 +441,7 @@ impl<T: FromValue> FromValue for Option<T> {
 
 /// Result of a Cypher query, containing zero or more rows.
 ///
-/// `CypherResult` implements `IntoIterator` so you can iterate over rows directly,
+/// `CypherResult` implements `IntoIterator`, so you can iterate over rows directly,
 /// and `Index<usize>` for direct row access.
 ///
 /// # Example

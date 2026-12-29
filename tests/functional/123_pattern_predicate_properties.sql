@@ -4,7 +4,7 @@
 -- PURPOSE: WHERE (n)-[{rel: 1}]->() matched any relationship: the pattern
 --          predicate ignored property maps. It now runs as EXISTS { MATCH
 --          pattern }. A variable-length pattern in an EXISTS / COUNT
---          subquery body gave invalid SQL (no FROM); it now runs.
+--          subquery body gave invalid SQL (no FROM). It now runs.
 -- NOTE:    Assertions are hard: _assert has CHECK (ok = 1).
 -- ========================================================================
 

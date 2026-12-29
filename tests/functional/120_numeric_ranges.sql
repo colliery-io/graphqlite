@@ -1,11 +1,12 @@
 -- ========================================================================
 -- Test 120: float-to-integer and date ranges (GQLITE-T-0499, GQLITE-T-0503)
 -- ========================================================================
--- PURPOSE: toInteger() of NaN, Infinity or a value outside the integer
---          range, a duration component that is infinite or too large, and
---          a date with a huge year were undefined behaviour in C (found by
---          UBSan and the fuzzer). They now give an error (toInteger,
---          duration) or null (date), and ordinary values are unchanged.
+-- PURPOSE: these were undefined behaviour in C (found by UBSan and the
+--          fuzzer): toInteger() of NaN, Infinity or a value outside the
+--          integer range, a duration component that is infinite or too
+--          large, and a date with a huge year. They now give an error
+--          (toInteger, duration) or null (date). Ordinary values are
+--          unchanged.
 -- NOTE:    The error cases are in bindings/python/tests/test_new_functions.py
 --          (an error stops `sqlite3 -bail`). Assertions are hard: _assert
 --          has CHECK (ok = 1).

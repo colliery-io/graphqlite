@@ -244,7 +244,7 @@ static void test_complex_paths(void)
     }
 }
 
-/* Test AST structural integrity - validates the systematic AST traversal fixes */
+/* Test AST structural integrity: validates the systematic AST traversal fixes */
 static void test_ast_structural_integrity(void)
 {
     const char *query = "CREATE (a)-[:KNOWS]->(b)";
@@ -253,7 +253,7 @@ static void test_ast_structural_integrity(void)
     CU_ASSERT_PTR_NOT_NULL(result);
     CU_ASSERT_EQUAL(result->type, AST_NODE_QUERY);
     
-    /* Deep AST structure validation - this tests the systematic traversal bug fix */
+    /* Deep AST structure validation: this tests the systematic traversal bug fix */
     cypher_query *query_ast = (cypher_query*)result;
     CU_ASSERT_PTR_NOT_NULL(query_ast->clauses);
     CU_ASSERT_EQUAL(query_ast->clauses->count, 1);
@@ -360,7 +360,7 @@ static void test_ast_error_handling(void)
     /* Test malformed relationship syntax */
     const char *bad_query1 = "CREATE (a)-[:KNOWS(b)";
     ast_node *result1 = parse_cypher_query(bad_query1);
-    /* Should handle gracefully - either NULL or error flag set */
+    /* Should handle without a crash: either NULL or error flag set */
     if (result1) {
         cypher_parser_free_result(result1);
     }
@@ -387,7 +387,7 @@ static void test_ast_printing(void)
     
     ast_node *result = parse_cypher_query(query);
     if (result) {
-        /* Print AST for visual inspection - only in debug mode */
+        /* Print AST for visual inspection (only in debug mode) */
 #ifdef GRAPHQLITE_DEBUG
         printf("\n--- AST for '%s' ---\n", query);
         ast_node_print(result, 0);
@@ -406,7 +406,7 @@ static void test_create_node_properties(void)
     ast_node *result = parse_cypher_query(query);
     CU_ASSERT_PTR_NOT_NULL(result);
     
-    // Just verify parsing succeeded - the detailed validation is in our debug script
+    // Just verify parsing succeeded. The detailed validation is in our debug script
     if (result) {
         CU_ASSERT_EQUAL(result->type, AST_NODE_QUERY);
         cypher_parser_free_result(result);
@@ -979,7 +979,7 @@ static void test_call_without_braces_error(void)
     const char *query = "CALL MATCH (n) RETURN n";
 
     ast_node *result = parse_cypher_query(query);
-    /* Should fail to parse — result may be NULL or have error */
+    /* Should fail to parse: result may be NULL or have error */
     if (result) {
         /* If we get a result, it should not be a valid query with CALL */
         cypher_parser_free_result(result);
@@ -989,8 +989,8 @@ static void test_call_without_braces_error(void)
 
 /* GitHub #16: parse errors carry a 1-based line and column.
  * Scanner-stage failures (bad character, unterminated string, integer
- * overflow) used to report column 0 because the token bridge dropped the
- * scanner's column; they must now point at the offending token like the
+ * overflow) used to report column 0, because the token bridge dropped the
+ * scanner's column. They must now point at the offending token like the
  * grammar's syntax errors do. */
 static void test_parse_error_location_scanner(void)
 {
@@ -1259,7 +1259,7 @@ static void test_parser_scanner_edge_cases(void)
     ast_node *result1 = parse_cypher_query(unclosed_string);
     
     if (result1) {
-        /* If parsing succeeded, that's fine too */
+        /* If parsing succeeded, that is fine too */
         cypher_parser_free_result(result1);
         printf("\nUnclosed string query parsed successfully\n");
     } else {
@@ -1461,7 +1461,7 @@ static void test_delete_node_parsing(void)
 
 static void test_detach_delete_parsing(void)
 {
-    const char *query = "MATCH (n:Person) DELETE n";  /* Skip DETACH for now since it's not implemented */
+    const char *query = "MATCH (n:Person) DELETE n";  /* Skip DETACH for now since it is not implemented */
     
     ast_node *result = parse_cypher_query(query);
     
@@ -1969,7 +1969,7 @@ static void test_varlen_undirected(void)
 
 static void test_varlen_no_varlen(void)
 {
-    /* Verify regular relationships don't have varlen set */
+    /* Verify regular relationships do not have varlen set */
     const char *query = "MATCH (a)-[:KNOWS]->(b) RETURN a";
     ast_node *result = parse_cypher_query(query);
 

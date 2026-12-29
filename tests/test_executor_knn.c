@@ -107,7 +107,7 @@ static void test_knn_single_neighbor(void)
     sqlite3_open(":memory:", &test_db);
     executor = cypher_executor_create(test_db);
 
-    /* a and b both connect to c - they should be similar */
+    /* a and b both connect to c, so they should be similar */
     exec_cypher("CREATE (a:Node {id: 'a'}), (b:Node {id: 'b'}), (c:Node {id: 'c'})");
     exec_cypher("MATCH (a {id: 'a'}), (c {id: 'c'}) CREATE (a)-[:L]->(c)");
     exec_cypher("MATCH (b {id: 'b'}), (c {id: 'c'}) CREATE (b)-[:L]->(c)");
@@ -197,7 +197,7 @@ static void test_knn_no_similar_nodes(void)
     char *json = exec_get_json("RETURN knn('a', 5)");
     CU_ASSERT_PTR_NOT_NULL(json);
     if (json) {
-        /* No similar nodes - empty result */
+        /* No similar nodes: empty result */
         CU_ASSERT_STRING_EQUAL(json, "[]");
         free(json);
     }

@@ -591,7 +591,7 @@ static void test_sql_builder_pre_cte_only(void)
     sql_pre_cte(b, "_props", "SELECT 1", false);
     CU_ASSERT_EQUAL(b->pre_cte_count, 1);
     CU_ASSERT(!dbuf_is_empty(&b->pre_cte));
-    /* No leading WITH in the buffer — prepend_cte_to_sql adds it. */
+    /* No leading WITH in the buffer: prepend_cte_to_sql adds it. */
     CU_ASSERT(strncmp(dbuf_get(&b->pre_cte), "_props AS (SELECT 1)", 20) == 0);
 
     sql_builder_free(b);
@@ -651,8 +651,8 @@ static void test_sql_builder_pre_cte_reset(void)
 static void test_sql_builder_pre_cte_to_string_excludes(void)
 {
     /* pre_cte (like the user CTE buffer) is intentionally NOT included
-     * in sql_builder_to_string output — emission is owned by
-     * prepend_cte_to_sql in the transform layer. Confirm to_string
+     * in sql_builder_to_string output: prepend_cte_to_sql in the transform
+     * layer owns the emission. Confirm to_string
      * shows the main SELECT but no WITH. */
     sql_builder *b = sql_builder_create();
     CU_ASSERT_PTR_NOT_NULL(b);
@@ -683,8 +683,8 @@ static void test_sql_builder_deferred_joins_flush(void)
     CU_ASSERT_PTR_NULL(sql_builder_get_deferred_joins(b));
 
     sql_from(b, "nodes", "n");
-    /* Deferred text arrives while a projection item is being transformed,
-     * i.e. possibly BEFORE later joins are added to the JOIN section. */
+    /* Deferred text arrives while a projection item is being transformed.
+     * This is possibly BEFORE later joins are added to the JOIN section. */
     sql_join_deferred(b, " LEFT JOIN node_props_int AS _prop_1_int ON _prop_1_int.node_id = n.id");
     sql_join_deferred(b, " LEFT JOIN node_props_real AS _prop_1_real ON _prop_1_real.node_id = n.id");
     sql_join(b, SQL_JOIN_LEFT, "edges", "e", "e.source_id = n.id");
@@ -728,8 +728,8 @@ static void test_sql_builder_deferred_joins_flush(void)
 
 static void test_sql_builder_deferred_joins_not_in_to_string(void)
 {
-    /* Unflushed deferred JOINs are owned by the clause, not emitted by
-     * sql_builder_to_string; clear drops them. */
+    /* The clause owns unflushed deferred JOINs. sql_builder_to_string does
+     * not emit them, and clear drops them. */
     sql_builder *b = sql_builder_create();
     CU_ASSERT_PTR_NOT_NULL(b);
     if (!b) return;
@@ -791,7 +791,7 @@ static void test_sql_builder_to_string_idempotent(void)
     CU_ASSERT_PTR_NOT_NULL(first);
     CU_ASSERT_TRUE(b->finalized);
 
-    /* Second call must return NULL — protects against double-finalize. */
+    /* Second call must return NULL: protects against double-finalize. */
     char *second = sql_builder_to_string(b);
     CU_ASSERT_PTR_NULL(second);
 

@@ -96,9 +96,9 @@ jobs:
   windows-build:
     # Temporarily non-blocking: after the 187-commit TCK conformance push,
     # the MinGW64 DLL fails to load at runtime with "specified procedure
-    # could not be found" — symbol resolution issue not visible from the
-    # gcc link step. Same Windows-toolchain class as the timestamp drift
-    # tracked in T-0205; combine the debug there.
+    # could not be found". This is a symbol resolution issue that is not
+    # visible from the gcc link step. Same Windows-toolchain class as the
+    # timestamp drift tracked in T-0205: debug the two together there.
     continue-on-error: true
     runs-on: windows-latest
     defaults:
@@ -257,7 +257,7 @@ jobs:
 
   # The release workflow builds with RELEASE=1 (-O2). An -O2 build can show
   # a memory bug that the debug build hides (0.11.0: a block-local buffer
-  # read after its block), so test that build here too, not only at tag time.
+  # read after its block). So test that build here too, not only at tag time.
   release-build-tests:
     needs: [build-and-test, rust-check, python-check, windows-build]
     runs-on: ubuntu-latest
@@ -320,11 +320,11 @@ jobs:
           DYLD_LIBRARY_PATH="$SQLITE_PREFIX/lib:$DYLD_LIBRARY_PATH" python3 -m pytest tests/ -v
 
   full-windows-tests:
-    # Temporarily non-blocking: Windows GH-Actions runner image drifted since
-    # 2026-03-31 and julianday('now') returns 0 on the current MSYS2/MinGW
-    # SQLite — breaks test_set_timestamp_function and
+    # Temporarily non-blocking: the Windows GH-Actions runner image changed
+    # since 2026-03-31, and julianday('now') returns 0 on the current
+    # MSYS2/MinGW SQLite. This breaks test_set_timestamp_function and
     # test_merge_on_create_set_timestamp. Tracked as GQLITE-T-0205.
-    # Re-enable as required once that ticket ships a toolchain-portable
+    # Make this required again once that ticket ships a toolchain-portable
     # timestamp() implementation.
     continue-on-error: true
     needs: [build-and-test, rust-check, python-check, windows-build]
@@ -382,7 +382,7 @@ jobs:
   # TCK Conformance Gate
   # Runs the openCypher TCK suite and fails the build on regression vs
   # tests/tck/baseline.json. Improvements (more passing scenarios) are
-  # surfaced but non-fatal — refresh the baseline in a follow-up commit.
+  # reported but do not fail the build: refresh the baseline in a follow-up commit.
   # =============================================================================
 
   tck-conformance:

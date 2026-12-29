@@ -56,12 +56,12 @@ impl Graph {
 
     /// Create or update an edge between two nodes.
     ///
-    /// If an edge of the same type already exists, its properties are updated
-    /// (merge semantics — existing properties not in `props` are preserved).
+    /// If an edge of the same type already exists, its properties are updated.
+    /// These are merge semantics: existing properties not in `props` are preserved.
     /// If no edge of that type exists, a new one is created.
     ///
     /// Every property key must be a plain identifier
-    /// (`^[A-Za-z_][A-Za-z0-9_]*$`); otherwise
+    /// (`^[A-Za-z_][A-Za-z0-9_]*$`). Otherwise,
     /// [`crate::Error::InvalidIdentifier`] is returned before anything is
     /// written (GitHub #110). `rel_type` is sanitized via [`sanitize_rel_type`].
     pub fn upsert_edge<I, K, V>(
@@ -119,14 +119,14 @@ impl Graph {
     /// Create or update an edge identified by a caller-assigned edge id.
     ///
     /// The edge is matched/merged on `edge_id` (stored as an `id` property on
-    /// the relationship) instead of on the (source, target, rel_type) triple,
-    /// so multiple parallel edges can exist between the same two nodes with
-    /// the same relationship type. Repeated calls with the same `edge_id`
-    /// update that edge's properties in place; different `edge_id`s create
+    /// the relationship) instead of on the (source, target, rel_type) triple.
+    /// So multiple parallel edges with the same relationship type can exist
+    /// between the same two nodes. Repeated calls with the same `edge_id`
+    /// update that edge's properties in place. Different `edge_id`s create
     /// distinct edges.
     ///
     /// Both source and target nodes must exist. Every property key must be a
-    /// plain identifier; otherwise [`crate::Error::InvalidIdentifier`] is
+    /// plain identifier. Otherwise, [`crate::Error::InvalidIdentifier`] is
     /// returned before anything is written (GitHub #110).
     pub fn upsert_edge_with_id<I, K, V>(
         &self,

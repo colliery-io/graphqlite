@@ -37,7 +37,7 @@ static int init_graph_schema(sqlite3 *db)
     return 0;
 }
 
-/* Setup function - create main and attached databases */
+/* Setup function: create main and attached databases */
 static int setup_multigraph_suite(void)
 {
     int rc;
@@ -116,7 +116,7 @@ static void test_create_in_both_graphs(void)
             cypher_result_free(result);
         }
 
-        /* Create node in attached graph via direct SQL (since CREATE doesn't support FROM yet) */
+        /* Create node in attached graph via direct SQL (since CREATE does not support FROM yet) */
         int rc = sqlite3_exec(main_db,
             "INSERT INTO other_graph.nodes (id) VALUES (1);"
             "INSERT INTO other_graph.node_labels (node_id, label) VALUES (1, 'Person');"

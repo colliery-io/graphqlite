@@ -2,7 +2,7 @@
 -- Test 116: reduce() inside reduce() (GQLITE-T-0491, GQLITE-T-0493)
 -- ========================================================================
 -- PURPOSE: a reduce() whose step is a string reduce() gave a number
---          ("21" became 21) next to another column; an inner reduce()
+--          ("21" became 21) next to another column. An inner reduce()
 --          that read the outer variable gave null, because both levels
 --          read the same unaliased json_each.
 -- NOTE:    Assertions are hard: _assert has CHECK (ok = 1), so under

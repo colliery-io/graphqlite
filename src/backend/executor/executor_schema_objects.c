@@ -159,8 +159,8 @@ static bool sch_rule(sch_toks *ts, const char *var, sch_stmt *st)
     return false;
 }
 
-/* 1 when q is a schema statement (st filled), 0 when it is not one, -1 when
- * it is one with a syntax error (msg set). */
+/* 1 when q is a schema statement (st filled), 0 when it is not one, -1 when it
+ * is one with a syntax error (msg set). */
 static int sch_parse(const char *q, sch_stmt *st, char *msg, size_t msglen)
 {
     memset(st, 0, sizeof(*st));
@@ -297,10 +297,10 @@ static char *sch_props_json(const sch_stmt *s)
     return j;
 }
 
-/* The SQL key of a node's property `k` (`node_id` column of alias a):
- * a typed text; NULL when absent. An integer is its exact value, and a
- * whole-number float the same integer, so 1 = 1.0; a REAL key made ints
- * above 2^53 collide (GQLITE-T-0441). */
+/* The SQL key of a node's property `k` (`node_id` column of alias a): a typed
+ * text, or NULL when absent. An integer is its exact value, and a whole-number
+ * float is the same integer, so 1 = 1.0. A REAL key made ints above 2^53
+ * collide (GQLITE-T-0441). */
 static char *sch_key_expr(const char *a, const char *k)
 {
     char *ek = sqlite3_mprintf("%q", k);
@@ -358,7 +358,8 @@ static char *sch_check_one(sqlite3 *db, const char *name, const char *type, cons
     sqlite3_stmt *st = NULL;
     int src = sql ? sqlite3_prepare_v2(db, sql, -1, &st, NULL) : SQLITE_NOMEM;
     if (src != SQLITE_OK) {
-        /* a check that cannot run fails the write; it passed (GQLITE-T-0445) */
+        /* a check that cannot run fails the write. It passed before
+         * (GQLITE-T-0445). */
         char buf[700];
         snprintf(buf, sizeof(buf), "ConstraintVerificationFailed: could not check constraint %s: %s",
                  name, sql ? sqlite3_errmsg(db) : "out of memory");

@@ -1,9 +1,9 @@
 /*
  * executor_result_project.c
- *    RETURN-projection and aggregation helpers — project rows from
- *    variable_map, synthesize delete-count returns, compute aggregate
- *    cells, set column names.
- *    Moved from query_dispatch.c (I-0040 M3).
+ *   RETURN-projection and aggregation helpers: project rows from
+ *   variable_map, synthesize delete-count returns, compute aggregate
+ *   cells, set column names.
+ *   Moved from query_dispatch.c (I-0040 M3).
  */
 
 #include <stdio.h>

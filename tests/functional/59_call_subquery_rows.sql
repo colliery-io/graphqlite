@@ -1,8 +1,8 @@
 -- ========================================================================
 -- Test 59: CALL { } subqueries return their rows (GQLITE-T-0432)
 -- ========================================================================
--- PURPOSE: `CALL { RETURN 1 AS x } RETURN x` returned write statistics;
---          a CALL after UNWIND or WITH did not see the imported variables.
+-- PURPOSE: `CALL { RETURN 1 AS x } RETURN x` returned write statistics.
+--          A CALL after UNWIND or WITH did not see the imported variables.
 -- NOTE:    Assertions are hard: _assert has CHECK (ok = 1), so under
 --          `sqlite3 -bail` any failed expectation aborts the run.
 -- ========================================================================

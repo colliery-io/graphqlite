@@ -2,10 +2,10 @@
 -- Test 53: row-wise write pipeline (GQLITE-T-0371)
 -- ========================================================================
 -- PURPOSE: MATCH/WITH/UNWIND prefixes drive DELETE / MERGE / WITH / RETURN
---          per row: DELETEs run for all rows before any MERGE (eager),
---          scalar WITH projections feed MERGE property maps (with
---          expressions and list values), WITH rename chains carry entities,
---          and a double UNWIND + CREATE creates the cartesian product.
+--          per row. DELETEs run for all rows before any MERGE (eager).
+--          Scalar WITH projections feed MERGE property maps (with
+--          expressions and list values). WITH rename chains carry entities.
+--          A double UNWIND + CREATE creates the cartesian product.
 -- COVERS:  openCypher TCK Merge1 [9]/[14], Merge5 [14]/[18]/[19]/[21].
 -- NOTE:    Assertions are hard: _assert has CHECK (ok = 1), so under
 --          `sqlite3 -bail` any failed expectation aborts the run.

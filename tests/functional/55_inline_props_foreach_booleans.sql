@@ -7,7 +7,7 @@
 --          was dropped, so the pattern matched every node.
 --          0422: a stored boolean was equal to 1 / 0.
 --          0423: FOREACH over nodes(p) or a collected list could not write
---          the entities; FOREACH after CREATE did not see it.
+--          the entities. FOREACH after CREATE did not see it.
 --          0424: CREATE ... WITH ... UNWIND ... CREATE ran one CREATE.
 -- NOTE:    Assertions are hard: _assert has CHECK (ok = 1), so under
 --          `sqlite3 -bail` any failed expectation aborts the run.

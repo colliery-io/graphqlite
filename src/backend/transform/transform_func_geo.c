@@ -14,10 +14,10 @@
 #include "parser/cypher_debug.h"
 
 /* Transform point() function
- * point({x, y}) — 2D Cartesian point (SRID 7203)
- * point({x, y, z}) — 3D Cartesian point
- * point({latitude, longitude}) — 2D geographic WGS-84 point (SRID 4326)
- * point({latitude, longitude, height}) — 3D geographic point
+ * point({x, y}): 2D Cartesian point (SRID 7203)
+ * point({x, y, z}): 3D Cartesian point
+ * point({latitude, longitude}): 2D geographic WGS-84 point (SRID 4326)
+ * point({latitude, longitude, height}): 3D geographic point
  *
  * Stored as JSON object with type metadata for distance calculations.
  */

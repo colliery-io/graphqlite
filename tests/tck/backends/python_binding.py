@@ -4,8 +4,8 @@ Backend adapter for the Python binding (`graphqlite` package).
 Drives a long-lived worker subprocess (`tests/tck/_python_binding_worker.py`)
 with the same one-JSON-per-line protocol as the extension and Rust workers,
 plus a per-execute watchdog. Subprocess isolation matters because the
-binding loads the SQLite extension *in-process*; any infinite loop in the
-extension would otherwise hang the whole harness with no way out.
+binding loads the SQLite extension *in-process*. Without it, any infinite
+loop in the extension would hang the whole harness with no way out.
 """
 
 from __future__ import annotations

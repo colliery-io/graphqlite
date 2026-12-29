@@ -5,11 +5,11 @@
 -- PURPOSE: From the Neo4j acceptance features (NaNAcceptance,
 --          TernaryEqualityAcceptance):
 --          * an ordered comparison with NaN held in a variable, parameter
---            or property was null; it is false (NOT gives true);
---          * abs(), ceil() and other math functions of NaN gave a number;
---            they give NaN;
---          * $a = $b of two lists or maps compared JSON text; it is the
---            three-valued element equality ([1, 2] = [1, null] is null);
+--            or property was null. It is false (NOT gives true).
+--          * abs(), ceil() and other math functions of NaN gave a number.
+--            They give NaN.
+--          * $a = $b of two lists or maps compared JSON text. It is the
+--            three-valued element equality ([1, 2] = [1, null] is null).
 --          * a float literal may have a type suffix (1.0f, 2.5d).
 --          isNaN("foo") is a type error (in the Python tests: an error
 --          stops sqlite3 -bail). Assertions are hard: _assert has

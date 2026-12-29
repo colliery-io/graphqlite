@@ -4,7 +4,7 @@
 -- PURPOSE: an optional pattern gives all of its match, or one null row.
 --          - a variable-length pattern with a label, a WHERE or an inline
 --            property on its end node gave a null row for each walk that
---            ended elsewhere, next to the real matches; an inline property
+--            ended elsewhere, next to the real matches. An inline property
 --            was not applied at all
 --          - the labels of a new START node of a variable-length pattern
 --            (`OPTIONAL MATCH (x:L)<-[:T*]-(t)`) were not applied

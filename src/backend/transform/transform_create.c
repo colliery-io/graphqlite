@@ -71,7 +71,8 @@ static int transform_create_pattern(cypher_transform_context *ctx, ast_node *pat
             }
             
         } else if (element->type == AST_NODE_REL_PATTERN) {
-            /* Handle relationship creation - need source and target nodes */
+            /* Handle relationship creation, which needs source and target
+             * nodes */
             if (i == 0 || i >= path->elements->count - 1) {
                 ctx->has_error = true;
                 ctx->error_message = strdup("Relationship must be between two nodes");
@@ -122,8 +123,8 @@ static int generate_node_create(cypher_transform_context *ctx, cypher_node_patte
         sql_raw(ctx->unified_builder, "; ");
 
         /* Get the last inserted node ID */
-        /* In a real implementation, we'd need to handle this better,
-         * possibly using RETURNING clause or last_insert_rowid() */
+        /* A real implementation would need to handle this better, possibly with
+         * a RETURNING clause or last_insert_rowid() */
 
         /* Insert each label */
         if (has_labels(node)) {
@@ -152,7 +153,7 @@ static int generate_node_create(cypher_transform_context *ctx, cypher_node_patte
         
         if (node->variable) {
             /* Register the variable for later use */
-            /* In a real implementation, we'd need to track the created node ID */
+            /* A real implementation would need to track the created node ID */
             /* Register in unified system */
             transform_var_register_node(ctx->var_ctx, node->variable, "last_insert_rowid()", NULL);
         }
@@ -172,13 +173,15 @@ static int generate_relationship_create(cypher_transform_context *ctx, cypher_re
     
     /* We need to know the IDs of the source and target nodes */
     /* For now, assume they were just created and use last_insert_rowid() approach */
-    /* In a more sophisticated implementation, we'd track created node IDs properly */
+    /* A more sophisticated implementation would track created node IDs
+     * properly */
     
     /* Start a new statement */
     sql_raw(ctx->unified_builder, "; ");
     
     /* Create temporary variables for source and target node IDs */
-    /* This is a simplified approach - in reality we'd need better ID tracking */
+    /* This is a simplified approach. A real implementation would need better ID
+     * tracking. */
     char source_var[64], target_var[64];
     
     if (source_node->variable) {
@@ -199,7 +202,7 @@ static int generate_relationship_create(cypher_transform_context *ctx, cypher_re
     /* Insert into edges table */
     sql_raw(ctx->unified_builder, "INSERT INTO edges (source_id, target_id, type) VALUES (");
     
-    /* Handle direction - if left arrow only, reverse source/target */
+    /* Handle direction: if there is only a left arrow, reverse source/target */
     if (rel->left_arrow && !rel->right_arrow) {
         /* <-[:TYPE]- means target -> source */
         sql_raw(ctx->unified_builder, "(SELECT id FROM nodes WHERE rowid = last_insert_rowid() - 1), ");

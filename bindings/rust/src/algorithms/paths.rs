@@ -71,7 +71,7 @@ impl Graph {
         })
     }
 
-    /// Find shortest path using A* algorithm with heuristic guidance.
+    /// Find the shortest path using the A* algorithm with heuristic guidance.
     ///
     /// # Arguments
     ///
@@ -83,7 +83,7 @@ impl Graph {
     /// # Errors
     ///
     /// Returns [`crate::Error::InvalidIdentifier`] if a coordinate property
-    /// name is not a valid identifier; nothing is executed in that case.
+    /// name is not a valid identifier. Nothing is executed in that case.
     pub fn astar(
         &self,
         source_id: &str,

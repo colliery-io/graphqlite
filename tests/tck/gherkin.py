@@ -88,8 +88,8 @@ def parse_feature(path: Path) -> Feature:
 
         if line.startswith("Background:"):
             # Treat Background as a synthetic scenario only by appending
-            # its steps to every following scenario. For TCK this is rare;
-            # we record it as its own scenario for now and let the runner
+            # its steps to every following scenario. For TCK this is rare.
+            # We record it as its own scenario for now and let the runner
             # decide. Simpler: accumulate steps and prepend later.
             current_scenario = Scenario(name="__background__", line=i)
             assert feature is not None
@@ -115,7 +115,7 @@ def parse_feature(path: Path) -> Feature:
             if rows and current_scenario is not None and current_scenario.is_outline:
                 headers = rows[0]
                 template = current_scenario
-                # Remove the template from the feature; we replace it with
+                # Remove the template from the feature. We replace it with
                 # one expanded scenario per example row.
                 feature.scenarios.pop()
                 for ridx, row in enumerate(rows[1:], 1):
@@ -141,7 +141,7 @@ def parse_feature(path: Path) -> Feature:
             current_scenario.steps.append(step)
             continue
 
-        # Unknown line — ignore quietly. TCK files are tidy.
+        # Unknown line: ignore it without an error. TCK files are tidy.
 
     assert feature is not None, f"No Feature: in {path}"
     _inline_background(feature)
@@ -154,8 +154,8 @@ def _match_step_keyword(line: str) -> tuple[str, str] | None:
         if line.startswith(prefix):
             return kw, line[len(prefix):].strip().rstrip(":")
         if line == kw + ":":
-            # e.g. "When executing query:" arrives via the prefix branch;
-            # bare keyword on its own line is not valid Gherkin.
+            # For example, "When executing query:" arrives via the prefix branch.
+            # A bare keyword on its own line is not valid Gherkin.
             return kw, ""
     return None
 

@@ -1,7 +1,7 @@
 -- ========================================================================
 -- Test 144: graph algorithms with integer ids (GQLITE-T-0546)
 -- ========================================================================
--- PURPOSE: The algorithms read only a text id property: with integer ids
+-- PURPOSE: The algorithms read only a text id property. With integer ids
 --          user_id was null (triangleCount gave ""), bfs(0) found nothing
 --          and dijkstra(0, 1) failed. A text id with a quote broke the
 --          JSON. Now an id keeps its type, is escaped, and an integer

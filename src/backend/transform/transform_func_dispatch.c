@@ -28,8 +28,9 @@
  * Entries are checked in order, so more specific handlers should come first.
  * All lookups are case-insensitive.
  */
-/* linenumber() and file() of LOAD CSV (GQLITE-T-0134): the line and the
- * path that the LOAD CSV rewrite carries in the next clause; null outside. */
+/* linenumber() and file() of LOAD CSV (GQLITE-T-0134): the line and the path
+ * that the LOAD CSV rewrite carries in the next clause. They are null outside
+ * LOAD CSV. */
 static int transform_csv_context_function(cypher_transform_context *ctx, cypher_function_call *func_call)
 {
     const char *var = strcasecmp(func_call->function_name, "linenumber") == 0 ? "__gql_linenumber" : "__gql_file";
@@ -74,7 +75,7 @@ static const transform_func_entry dispatch_table[] = {
     {"percentileDisc",  transform_percentile_function},
     {"percentiledisc",  transform_percentile_function},
 
-    /* String functions - simple transforms */
+    /* String functions: simple transforms */
     {"toUpper",         transform_string_function},
     {"toLower",         transform_string_function},
     {"trim",            transform_string_function},
@@ -87,7 +88,7 @@ static const transform_func_entry dispatch_table[] = {
     {"reverse",         transform_string_function},
     {"length",          transform_length_function},
 
-    /* String functions - multi-arg */
+    /* String functions: multi-arg */
     {"substring",       transform_substring_function},
     {"replace",         transform_replace_function},
     {"split",           transform_split_function},
@@ -99,7 +100,7 @@ static const transform_func_entry dispatch_table[] = {
     {"endsWith",        transform_pattern_match_function},
     {"contains",        transform_pattern_match_function},
 
-    /* Math functions - single arg */
+    /* Math functions: single arg */
     {"abs",             transform_math_function},
     {"ceil",            transform_math_function},
     {"floor",           transform_math_function},
@@ -115,10 +116,10 @@ static const transform_func_entry dispatch_table[] = {
     {"acos",            transform_math_function},
     {"atan",            transform_math_function},
 
-    /* Math functions - two argument */
+    /* Math functions: two arguments */
     {"atan2",           transform_atan2_function},
 
-    /* Math functions - computed from primitives */
+    /* Math functions: computed from primitives */
     {"cot",             transform_math_function},
     {"degrees",         transform_math_function},
     {"radians",         transform_math_function},
@@ -133,10 +134,10 @@ static const transform_func_entry dispatch_table[] = {
     {"tanh",            transform_math_function},
     {"coth",            transform_math_function},
 
-    /* Math functions - special handling */
+    /* Math functions: special handling */
     {"round",           transform_round_function},
 
-    /* Math functions - no args */
+    /* Math functions: no args */
     {"rand",            transform_noarg_function},
     {"random",          transform_noarg_function},
     {"pi",              transform_noarg_function},
@@ -189,10 +190,11 @@ static const transform_func_entry dispatch_table[] = {
     {"localtime",       transform_time_function},
     {"duration",        transform_duration_function},
 
-    /* Clock-reader aliases — date.transaction(), date.statement(),
-     * date.realtime() and the equivalents on time/datetime/localtime/
-     * localdatetime. openCypher defines these as different snapshots of
-     * "now"; we collapse all three onto the plain no-arg constructor. */
+    /* Clock-reader aliases: date.transaction(), date.statement(),
+     * date.realtime() and the equivalents on
+     * time/datetime/localtime/localdatetime. openCypher defines these as
+     * different snapshots of "now". We map all three to the plain no-arg
+     * constructor. */
     {"date.transaction",        transform_date_function},
     {"date.statement",          transform_date_function},
     {"date.realtime",           transform_date_function},
@@ -264,7 +266,7 @@ static const transform_func_entry dispatch_table[] = {
     {"json_type",       transform_json_type_function},
     {"jsonType",        transform_json_type_function},
 
-    /* Graph algorithm functions - PageRank */
+    /* Graph algorithm functions: PageRank */
     {"pageRank",        transform_pagerank_function},
     {"pagerank",        transform_pagerank_function},
     {"topPageRank",     transform_top_pagerank_function},
@@ -272,7 +274,7 @@ static const transform_func_entry dispatch_table[] = {
     {"personalizedPageRank", transform_personalized_pagerank_function},
     {"personalizedpagerank", transform_personalized_pagerank_function},
 
-    /* Graph algorithm functions - Community detection */
+    /* Graph algorithm functions: Community detection */
     {"labelPropagation", transform_label_propagation_function},
     {"labelpropagation", transform_label_propagation_function},
     {"communities",     transform_label_propagation_function},
@@ -283,7 +285,7 @@ static const transform_func_entry dispatch_table[] = {
     {"communityCount",  transform_community_count_function},
     {"communitycount",  transform_community_count_function},
 
-    /* Sentinel - must be last */
+    /* Sentinel: must be last */
     {NULL, NULL}
 };
 

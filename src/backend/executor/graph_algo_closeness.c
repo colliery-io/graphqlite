@@ -1,9 +1,9 @@
 /*
  * graph_algo_closeness.c
  *
- * Closeness Centrality using harmonic centrality variant.
+ * Closeness Centrality with the harmonic centrality variant.
  * Measures how close a node is to all other reachable nodes.
- * O(V * (V + E)) complexity - BFS from each node.
+ * O(V * (V + E)) complexity: one BFS from each node.
  *
  * Uses harmonic centrality to handle disconnected graphs:
  * H(v) = sum of 1/d(v,u) for all reachable nodes u
@@ -37,7 +37,7 @@ graph_algo_result* execute_closeness_centrality(sqlite3 *db, csr_graph *cached)
     }
 
     if (!graph) {
-        /* Empty graph - no nodes exist */
+        /* Empty graph: no nodes exist */
         result->success = true;
         result->json_result = strdup("[]");
         return result;

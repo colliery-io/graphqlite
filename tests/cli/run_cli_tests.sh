@@ -423,7 +423,7 @@ echo "Running CLI tests..."
 echo "===================="
 echo ""
 
-# Critical test first - verifies release build
+# Critical test first: verifies release build
 test_no_debug_output
 
 # Basic functionality

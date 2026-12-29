@@ -75,7 +75,7 @@ static char* execute_and_format(const char *query)
         return err;
     }
 
-    /* Format like extension.c does - check agtype data FIRST */
+    /* Format like extension.c does: check agtype data FIRST */
     if (result->row_count > 0 && result->use_agtype && result->agtype_data) {
         /* Use AGE-compatible format with agtype values */
         int buffer_size = 1024;
@@ -209,7 +209,7 @@ static char* execute_and_format(const char *query)
         return strdup("[]");
     }
 
-    /* Modification query - return the same structured stats object the
+    /* Modification query: return the same structured stats object that the
      * extension emits (GitHub #116) */
     char *msg = malloc(256);
     snprintf(msg, 256,
@@ -426,8 +426,8 @@ static void test_match_with_properties(void)
 
 static void test_property_column_names(void)
 {
-    /* Test that property access expressions return proper column names
-     * e.g., n.name should produce column name "n.name", not just "name" */
+    /* Test that property access expressions return proper column names.
+     * For example, n.name should produce column name "n.name", not just "name" */
     execute_and_format("CREATE (p:ColNameTest {first: \"John\", last: \"Doe\"})");
 
     char *result = execute_and_format("MATCH (p:ColNameTest) RETURN p.first, p.last");
@@ -437,7 +437,7 @@ static void test_property_column_names(void)
     /* Verify column names include variable prefix (n.property format) */
     CU_ASSERT_PTR_NOT_NULL(strstr(result, "\"p.first\""));
     CU_ASSERT_PTR_NOT_NULL(strstr(result, "\"p.last\""));
-    /* Ensure we don't have bare property names as column names */
+    /* Ensure we do not have bare property names as column names */
     CU_ASSERT_PTR_NULL(strstr(result, "\"first\":"));
     CU_ASSERT_PTR_NULL(strstr(result, "\"last\":"));
 
@@ -632,7 +632,7 @@ static void test_return_multiple_nodes(void)
     CU_ASSERT_PTR_NOT_NULL(strstr(result, "\"a\":"));
     CU_ASSERT_PTR_NOT_NULL(strstr(result, "\"b\":"));
     /* Both should be node objects with id/labels/properties */
-    /* Count occurrences of "id": - should be at least 2 */
+    /* Count occurrences of "id": should be at least 2 */
     int id_count = 0;
     const char *p = result;
     while ((p = strstr(p, "\"id\":")) != NULL) {

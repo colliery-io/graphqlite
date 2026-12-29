@@ -14,7 +14,7 @@
 /* Test database handle */
 static sqlite3 *test_db = NULL;
 
-/* Setup function - create test database */
+/* Setup function: create test database */
 static int setup_match_suite(void)
 {
     int rc = sqlite3_open(":memory:", &test_db);
@@ -266,10 +266,10 @@ static void test_optional_match(void)
     const char *query = "MATCH (a:Person) OPTIONAL MATCH (a)-[r]->(b) RETURN a, b";
     cypher_query_result *result = parse_and_transform(query);
 
-    /* OPTIONAL MATCH may not be fully implemented - just verify we get a result */
+    /* OPTIONAL MATCH may not be fully implemented. Just verify we get a result */
     CU_ASSERT_PTR_NOT_NULL(result);
     if (result) {
-        /* Note: has_error may be true if OPTIONAL MATCH isn't fully supported */
+        /* Note: has_error may be true if OPTIONAL MATCH is not fully supported */
         cypher_free_result(result);
     }
 }

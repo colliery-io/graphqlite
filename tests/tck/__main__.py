@@ -89,7 +89,7 @@ def main(argv: list[str] | None = None) -> int:
 
 def _select_backends(name: str, debug: bool, ext: Path | None = None):
     # Only opt into a debug log when --debug is passed. Default runs send
-    # worker stdout/stderr to /dev/null — the GRAPHQLITE_DEBUG-compiled
+    # worker stdout/stderr to /dev/null. The GRAPHQLITE_DEBUG-compiled
     # extension emits dozens of lines per query and was producing hundreds
     # of GB of debug output across a full TCK run.
     debug_log = Path("build/tck-debug.log") if debug else None
@@ -146,7 +146,7 @@ def _build_parity_matrix(outcomes: list[ScenarioOutcome], backend_names: list[st
         actuals = {b: (per_backend[b].actual if b in per_backend else None) for b in backend_names}
         divergence = len(set(statuses.values())) > 1
         if not divergence:
-            # All same status; check actuals when status is pass.
+            # All same status: check actuals when status is pass.
             if statuses[backend_names[0]] == "pass":
                 seen = [actuals[b] for b in backend_names]
                 divergence = any(seen[i] != seen[0] for i in range(1, len(seen)))

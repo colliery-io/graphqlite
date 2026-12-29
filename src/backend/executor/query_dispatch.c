@@ -21,7 +21,7 @@
 #include "runtime/udf_helpers.h"
 
 /*
- * Clause extraction helpers - find specific clause types in a query
+ * Clause extraction helpers: find specific clause types in a query
  */
 static cypher_match *find_match_clause(cypher_query *query)
 {
@@ -138,7 +138,8 @@ static cypher_foreach *find_foreach_clause(cypher_query *query)
 static int handle_match_set(cypher_executor *executor, cypher_query *query,
                             cypher_result *result, clause_flags flags);
 /* project_return_row_from_var_map, set_return_column_names moved to
- * executor_result_project.c (I-0040 M3) — decls in executor_internal.h */
+ * executor_result_project.c (I-0040 M3). Their declarations are in
+ * executor_internal.h. */
 static int handle_match_delete(cypher_executor *executor, cypher_query *query,
                                cypher_result *result, clause_flags flags);
 static int handle_match_remove(cypher_executor *executor, cypher_query *query,
@@ -168,7 +169,8 @@ static int handle_unwind_merge(cypher_executor *executor, cypher_query *query,
                                cypher_result *result, clause_flags flags);
 static int handle_return_only(cypher_executor *executor, cypher_query *query,
                               cypher_result *result, clause_flags flags);
-/* handle_call_subquery moved to executor_call_subquery.c (I-0040 M1) — decl in executor_internal.h */
+/* handle_call_subquery moved to executor_call_subquery.c (I-0040 M1). Its
+ * declaration is in executor_internal.h. */
 static int handle_create_return(cypher_executor *executor, cypher_query *query,
                                 cypher_result *result, clause_flags flags);
 static int handle_unwind_create_return(cypher_executor *executor, cypher_query *query,
@@ -179,7 +181,7 @@ static int handle_merge_return(cypher_executor *executor, cypher_query *query,
                                cypher_result *result, clause_flags flags);
 
 /*
- * Pattern registry - ordered by priority (highest first)
+ * Pattern registry, ordered by priority (highest first)
  *
  * Patterns are matched by checking:
  *   1. All required clauses are present
@@ -243,11 +245,11 @@ static const query_pattern patterns[] = {
      */
     /*
      * GQLITE-T-0371: row-wise write pipeline. A read prefix (MATCH / WITH /
-     * UNWIND, or a leading CREATE) followed by DELETE / MERGE / WITH / SET
+     * UNWIND, or a leading CREATE), followed by DELETE / MERGE / WITH / SET
      * clauses and a RETURN. The prefix is evaluated once through the normal
-     * read pipeline, then every row drives the write clauses in order
-     * (DELETEs eagerly first, as Cypher requires), with scalar WITH
-     * projections available to MERGE property maps.
+     * read pipeline. Then every row drives the write clauses in order (DELETEs
+     * eagerly first, as Cypher requires). Scalar WITH projections are available
+     * to MERGE property maps.
      */
     {
         .name = "ROWWISE_WRITE (MERGE+DELETE)",
@@ -264,9 +266,9 @@ static const query_pattern patterns[] = {
         .priority = 96
     },
     {
-        /* GQLITE-T-0401: `WITH 42 AS x CREATE (:V {p: x})` — the CREATE
-         * handler skipped the WITH, so x was unbound (and a WITH ... WHERE
-         * did not filter). The WITH is a read prefix of the pipeline. */
+        /* GQLITE-T-0401: `WITH 42 AS x CREATE (:V {p: x})`. The CREATE handler
+         * skipped the WITH, so x was unbound (and a WITH ... WHERE did not
+         * filter). The WITH is a read prefix of the pipeline. */
         .name = "ROWWISE_WRITE (WITH+CREATE)",
         .required = CLAUSE_WITH | CLAUSE_CREATE,
         .forbidden = CLAUSE_MATCH | CLAUSE_UNWIND | CLAUSE_MERGE | CLAUSE_CALL |
@@ -330,8 +332,8 @@ static const query_pattern patterns[] = {
     },
 
     /*
-     * Priority 90: CALL {} subquery - highest priority since CALL
-     * can combine with any other clause type
+     * Priority 90: CALL {} subquery. Highest priority, because CALL can combine
+     * with any other clause type
      */
     {
         .name = "CALL",
@@ -444,7 +446,7 @@ static const query_pattern patterns[] = {
         .priority = 0
     },
 
-    /* Sentinel - marks end of array */
+    /* Sentinel: marks the end of the array */
     { NULL, 0, 0, NULL, 0 }
 };
 
@@ -513,7 +515,7 @@ clause_flags analyze_query_clauses(cypher_query *query)
                 flags |= CLAUSE_LOAD_CSV;
                 break;
             default:
-                /* Unknown clause type - ignore */
+                /* Unknown clause type: ignore */
                 break;
         }
     }
@@ -546,7 +548,7 @@ const query_pattern *find_matching_pattern(clause_flags present)
             continue;
         }
 
-        /* Found a match - check if it's higher priority than current best */
+        /* Found a match. Check if its priority is higher than the current best. */
         if (!best || p->priority > best->priority) {
             best = p;
         }
@@ -564,8 +566,8 @@ const query_pattern *get_pattern_registry(void)
 }
 
 /*
- * Convert clause flags to a human-readable string.
- * Uses a static buffer - not thread-safe, for debugging only.
+ * Convert clause flags to a human-readable string. Uses a static buffer, so it
+ * is not thread-safe and is for debugging only.
  */
 const char *clause_flags_to_string(clause_flags flags)
 {
@@ -608,13 +610,13 @@ const char *clause_flags_to_string(clause_flags flags)
 }
 
 /*
- * Main dispatch function - replaces the if-else chain.
+ * Main dispatch function. It replaces the if-else chain.
  */
-/* #136: true when an UNWIND or a WITH comes before the first write clause,
- * and the write part is a MATCH-bound write, or a MERGE followed by SET /
- * REMOVE / DELETE. Every clause after the first write must be one that the
- * row-wise pipeline runs. The generic transform lost $param values that
- * crossed a WITH (`WITH $v AS v MATCH (n) SET n.x = v` stored nothing). */
+/* #136: true when an UNWIND or a WITH comes before the first write clause. The
+ * write part must be a MATCH-bound write, or a MERGE followed by SET / REMOVE /
+ * DELETE. Every clause after the first write must be one that the row-wise
+ * pipeline runs. The generic transform lost $param values that crossed a WITH
+ * (`WITH $v AS v MATCH (n) SET n.x = v` stored nothing). */
 static bool unwind_feeds_write(cypher_query *query, clause_flags flags)
 {
     if (!(flags & (CLAUSE_UNWIND | CLAUSE_WITH))) return false;
@@ -634,9 +636,9 @@ static bool unwind_feeds_write(cypher_query *query, clause_flags flags)
         if (!c) continue;
         switch (c->type) {
             case AST_NODE_UNWIND:
-                /* An UNWIND after the write forks the written rows; the
-                 * read handlers ran the CREATE as SQL or interleaved the
-                 * rows (GQLITE-T-0535). */
+                /* An UNWIND after the write forks the written rows. The read
+                 * handlers ran the CREATE as SQL or interleaved the rows
+                 * (GQLITE-T-0535). */
                 if (write_seen) unwind_after_write = true;
                 unwind_seen = true;
                 break;
@@ -699,9 +701,9 @@ static bool rw_item_aggregates(ast_node **slot);
 static bool rw_is_write_clause(ast_node_type t);
 
 /* A write whose RETURN aggregates inside an expression (size(collect(x)),
- * count(*) + 1) or has no grouping key (one row even with no input): the
- * write+RETURN handlers gave null per row, or no row, or null for
- * collect() (GQLITE-T-0545). The row pipeline groups. */
+ * count(*) + 1) or has no grouping key (one row even with no input). The
+ * write+RETURN handlers gave null per row, or no row, or null for collect()
+ * (GQLITE-T-0545). The row pipeline groups. */
 static bool write_return_aggregates(cypher_query *query, clause_flags flags)
 {
     if (flags & (CLAUSE_CALL | CLAUSE_FOREACH | CLAUSE_UNION | CLAUSE_LOAD_CSV | CLAUSE_EXPLAIN))
@@ -734,10 +736,10 @@ static bool write_return_aggregates(cypher_query *query, clause_flags flags)
     return any_agg && (nested || !any_key);
 }
 
-/* MATCH .. DELETE .. CREATE: the MATCH+DELETE handler ran CREATE first,
- * then matched again for the DELETE, so it deleted what CREATE had just
- * made (`MATCH (a)-[r]->(b) DELETE r CREATE (b)-[:R]->(a)`, Match5 [27]).
- * The row pipeline matches once and deletes before it creates. */
+/* MATCH .. DELETE .. CREATE: the MATCH+DELETE handler ran CREATE first, then
+ * matched again for the DELETE. So it deleted what CREATE had made
+ * (`MATCH (a)-[r]->(b) DELETE r CREATE (b)-[:R]->(a)`, Match5 [27]). The row
+ * pipeline matches once and deletes before it creates. */
 static bool delete_then_create(cypher_query *query, clause_flags flags)
 {
     if (!(flags & CLAUSE_MATCH) || !(flags & CLAUSE_DELETE)) return false;
@@ -820,14 +822,17 @@ static bool delete_of_value(cypher_query *query, clause_flags flags)
     return false;
 }
 
-/* Write shapes the per-pattern handlers lost part of (GQLITE-T-0429, side
- * effects): a MERGE after a WITH or a MATCH (`WITH 42 AS v MERGE (:N {v: v})`
- * stored no property; `MATCH (p) MERGE (:C {name: p.x})` merged once), a
- * query with two or more writes where one is a MERGE (`MERGE (a) MERGE (b)
- * MERGE (a)-[:R]->(b)` made no relationship; `MERGE (t) CREATE ...` lost t's
- * label), and a MATCH after a write (`MATCH () CREATE () WITH * MATCH ()
- * CREATE ()` made one node). The row pipeline runs each row through every
- * clause. */
+/* Write shapes that the per-pattern handlers lost part of (GQLITE-T-0429, side
+ * effects):
+ * - A MERGE after a WITH or a MATCH. `WITH 42 AS v MERGE (:N {v: v})` stored no
+ *   property. `MATCH (p) MERGE (:C {name: p.x})` merged once.
+ * - A query with two or more writes where one is a MERGE.
+ *   `MERGE (a) MERGE (b) MERGE (a)-[:R]->(b)` made no relationship.
+ *   `MERGE (t) CREATE ...` lost t's label.
+ * - A MATCH after a write. `MATCH () CREATE () WITH * MATCH () CREATE ()` made
+ *   one node.
+ *
+ * The row pipeline runs each row through every clause. */
 static bool writes_need_rows(cypher_query *query, clause_flags flags)
 {
     if (flags & (CLAUSE_CALL | CLAUSE_FOREACH | CLAUSE_UNION | CLAUSE_LOAD_CSV | CLAUSE_EXPLAIN))
@@ -874,19 +879,19 @@ static bool writes_need_rows(cypher_query *query, clause_flags flags)
     /* ... unless its RETURN sorts, pages or dedupes: the batch handler
      * ignored ORDER BY (GQLITE-T-0548). */
     if (writes == 1 && merge && only_unwind_read && !read_after_write && !ret_modifiers) return false;
-    /* The MATCH + write handlers bind each MATCH on its own: a second
-     * MATCH's WHERE did not see the first one's variables (GQLITE-T-0469),
-     * and they kept the first row of each MATCH: `MATCH (a) MATCH
-     * (a)-->(b) SET b.x = 1` set one node, DELETE and REMOVE did nothing,
-     * and after OPTIONAL MATCH the write reached nodes the first MATCH
-     * never matched (GQLITE-T-0477). */
+    /* The MATCH + write handlers bind each MATCH on its own, so a second
+     * MATCH's WHERE did not see the first one's variables (GQLITE-T-0469). They
+     * also kept only the first row of each MATCH (GQLITE-T-0477):
+     * `MATCH (a) MATCH (a)-->(b) SET b.x = 1` set one node, and DELETE and
+     * REMOVE did nothing. After OPTIONAL MATCH, the write reached nodes that
+     * the first MATCH never matched. */
     if (later_match_where || matches >= 2) return true;
     return (merge && (read_before_merge || writes >= 2)) || read_after_write;
 }
 
-/* CALL { } with UNWIND / WITH before it, or with clauses after a leading
- * CALL: the CALL handler took its rows only from a MATCH, and dropped the
- * inner rows of `CALL { ... } RETURN ...` (GQLITE-T-0432). */
+/* CALL { } with UNWIND / WITH before it, or with clauses after a leading CALL.
+ * The CALL handler took its rows only from a MATCH, and dropped the inner rows
+ * of `CALL { ... } RETURN ...` (GQLITE-T-0432). */
 static bool rw_is_write_clause(ast_node_type t);
 
 static bool call_in_rows(cypher_query *query, clause_flags flags)
@@ -901,7 +906,7 @@ static bool call_in_rows(cypher_query *query, clause_flags flags)
         if (c->type == AST_NODE_CALL_SUBQUERY) { if (call_pos < 0) call_pos = i; }
     }
     if (call_pos < 0) return false;
-    /* A write before the CALL runs in the rows too; the CALL sees it
+    /* A write before the CALL runs in the rows too, and the CALL sees it
      * (GQLITE-T-0542: `CREATE ... WITH ... CALL { }` did nothing). */
     for (int i = 0; i < call_pos; i++) {
         ast_node_type t = query->clauses->items[i]->type;
@@ -927,8 +932,8 @@ static bool foreach_after_read(cypher_query *query, clause_flags flags)
     /* GQLITE-T-0423: a leading CREATE too (`CREATE (a) FOREACH (... |
      * CREATE (a)-[:R]->(:B))` ran the FOREACH without `a`). */
     /* GQLITE-T-0541: a leading MERGE or FOREACH too, and a MATCH or UNWIND
-     * after the FOREACH. The MATCH + MERGE and MERGE + WITH handlers took
-     * these and skipped the FOREACH, or refused the query. */
+     * after the FOREACH. The MATCH + MERGE and MERGE + WITH handlers took these
+     * and skipped the FOREACH, or refused the query. */
     if (!first || !(first->type == AST_NODE_MATCH || first->type == AST_NODE_UNWIND ||
                     first->type == AST_NODE_WITH || first->type == AST_NODE_CREATE ||
                     first->type == AST_NODE_MERGE || first->type == AST_NODE_FOREACH)) {
@@ -959,10 +964,11 @@ static bool foreach_after_read(cypher_query *query, clause_flags flags)
 /* ---- An aggregate inside a list operation of RETURN --------------------
  * `RETURN all(ok IN collect(x) WHERE ok)` put the aggregate inside a
  * json_each() in a subquery's FROM, which SQLite refuses ("misuse of
- * aggregate"; List11 [3]). Rewrite the RETURN as `WITH collect(x) AS a, <keys>
- * RETURN all(ok IN a WHERE ok)`: the aggregates and the grouping keys move
- * to a WITH in front. Only for a RETURN without ORDER BY whose other items
- * keep their column names (an alias, a variable, or var.prop). */
+ * aggregate", List11 [3]). Rewrite the RETURN as
+ *   WITH collect(x) AS a, <keys> RETURN all(ok IN a WHERE ok)
+ * The aggregates and the grouping keys move to a WITH in front. Only for a
+ * RETURN without ORDER BY whose other items keep their column names (an alias,
+ * a variable, or var.prop). */
 static bool expr_has_list_op_aggregate(ast_node *e, bool in_list_op)
 {
     if (!e) return false;
@@ -1118,8 +1124,8 @@ static char *rw_params_merged(const char *user, const rw_param_sink *sink);
 static graph_algo_result *run_graph_algorithm(cypher_executor *executor, graph_algo_params algo_params);
 
 /* ---- CALL name(args) [YIELD ...] (GQLITE-T-0389) -----------------------
- * The graph algorithms are the procedures. The algorithm runs in C; its
- * result objects become rows through
+ * The graph algorithms are the procedures. The algorithm runs in C. Its result
+ * objects become rows through
  *   UNWIND $__gql_algo_rows AS __gql_algo_row
  *   WITH __gql_algo_row.k AS a, ... [WHERE ...]
  * followed by the rest of the query (or a RETURN of the yielded names). */
@@ -1308,7 +1314,7 @@ static int handle_call_procedure(cypher_executor *executor, cypher_query *query,
         result->properties_set += ir->properties_set;
     }
     if (ir) cypher_result_free(ir);
-    /* free what was made here; the WHERE and the rest belong to the query */
+    /* free what was made here (the WHERE and the rest belong to the query) */
     ((cypher_with*)made->items[1])->where = NULL;
     for (int i = 0; i < made->count; i++) ast_node_free(made->items[i]);
     free(made->items); free(made);
@@ -1317,9 +1323,9 @@ static int handle_call_procedure(cypher_executor *executor, cypher_query *query,
 }
 
 /* ---- LOAD CSV (GQLITE-T-0134) --------------------------------------------
- * The file is read and parsed here (RFC 4180: quoted fields, "" in quotes,
- * line breaks in quotes). Each line becomes a row: a map with HEADERS, a
- * list without. The rest of the query runs as
+ * The file is read and parsed here (RFC 4180: quoted fields, "" in quotes, line
+ * breaks in quotes). Each line becomes a row: a map with HEADERS, a list
+ * without. The rest of the query runs as
  *   UNWIND $__gql_csv_rows AS __gql_csv
  *   WITH __gql_csv.row AS <var>, __gql_csv.line AS __gql_linenumber, ...
  * so linenumber() and file() work in the clause after LOAD CSV. */
@@ -1343,9 +1349,9 @@ typedef struct { char *text; size_t len; bool quoted; } csv_field;
 
 /* One record from text at *pos. Returns the field count (fields owned),
  * -1 at end of input. */
-/* The next record of t from *pos: its field count, -1 at the end, -2 for
- * a quote that is not closed (GQLITE-T-0443: the rest of the file became
- * one field), -3 when out of memory. */
+/* The next record of t from *pos. Returns its field count, -1 at the end, -2
+ * for a quote that is not closed, -3 when out of memory. GQLITE-T-0443: with an
+ * unclosed quote, the rest of the file became one field. */
 static int csv_next_record(const char *t, size_t n, size_t *pos, char sep, csv_field **out)
 {
     if (*pos >= n) return -1;
@@ -1598,9 +1604,9 @@ static const char *row_pipeline_shape(cypher_query *query, clause_flags flags)
     if (write_return_aggregates(query, flags)) return "write with an aggregating RETURN";
     if (delete_of_value(query, flags)) return "DELETE of a path or an expression";
     if (delete_then_create(query, flags)) return "MATCH .. DELETE .. CREATE";
-    /* #136: an UNWIND that feeds a MATCH + write, or a MERGE + SET, runs
-     * row by row: the per-pattern handlers drop the UNWIND variable (SET saw
-     * `row` as unbound) or the UNWIND itself (every node was updated). */
+    /* #136: an UNWIND that feeds a MATCH + write, or a MERGE + SET, runs row by
+     * row. The per-pattern handlers drop the UNWIND variable (SET saw `row` as
+     * unbound) or the UNWIND itself (every node was updated). */
     if (unwind_feeds_write(query, flags)) return "UNWIND feeding a write";
     /* A leading MERGE with a RETURN: every match of the pattern is a row
      * (`MERGE (b) RETURN count(*)` counted one row for two nodes). */
@@ -1608,15 +1614,15 @@ static const char *row_pipeline_shape(cypher_query *query, clause_flags flags)
         query->clauses->items[0]->type == AST_NODE_MERGE && (flags & CLAUSE_RETURN) &&
         !(flags & (CLAUSE_CALL | CLAUSE_FOREACH | CLAUSE_UNION | CLAUSE_LOAD_CSV | CLAUSE_EXPLAIN)))
         return "MERGE .. RETURN";
-    /* #135: FOREACH after a MATCH / UNWIND / WITH runs per row of that
-     * prefix; the FOREACH handler ignored the prefix. */
+    /* #135: FOREACH after a MATCH / UNWIND / WITH runs per row of that prefix.
+     * The FOREACH handler ignored the prefix. */
     if (foreach_after_read(query, flags)) return "FOREACH with other clauses";
     return NULL;
 }
 
 /* The name of the route that dispatch_query_pattern takes for a query, for
- * EXPLAIN and PROFILE (GQLITE-T-0541: they named the pattern table entry
- * even when a row pipeline shape ran the query). */
+ * EXPLAIN and PROFILE. GQLITE-T-0541: they named the pattern table entry even
+ * when a row pipeline shape ran the query. */
 const char *dispatch_route_name(cypher_query *query)
 {
     if (!query || !query->clauses || query->clauses->count == 0) return "NONE";
@@ -1676,10 +1682,10 @@ int dispatch_query_pattern(cypher_executor *executor, cypher_query *query,
 
     CYPHER_DEBUG("Matched pattern: %s (priority %d)", pattern->name, pattern->priority);
 
-    /* Perf review F8: only the pure read handlers may park their statement
-     * for the cache; anything else (writes, CALL, algorithms) runs with
-     * capture disarmed so a nested read cannot be mis-associated with the
-     * outer query's text. */
+    /* Perf review F8: only the pure read handlers may park their statement for
+     * the cache. Anything else (writes, CALL, algorithms) runs with capture
+     * disarmed, so a nested read cannot be associated with the outer query's
+     * text by mistake. */
     if (pattern->handler != handle_match_return && pattern->handler != handle_generic_transform) {
         executor->stmt_capture = false;
     }
@@ -1689,8 +1695,8 @@ int dispatch_query_pattern(cypher_executor *executor, cypher_query *query,
 }
 
 /*
- * Generic transform handler - uses full transform pipeline
- * This is the fallback for queries without a specialized handler
+ * Generic transform handler. It uses the full transform pipeline. This is the
+ * fallback for queries without a specialized handler.
  */
 int handle_generic_transform(cypher_executor *executor, cypher_query *query,
                              cypher_result *result, clause_flags flags)
@@ -1740,8 +1746,8 @@ int handle_generic_transform(cypher_executor *executor, cypher_query *query,
         if (err_msg) sqlite3_free(err_msg);
     }
 
-    /* T-0370: a read deferred past the DML (it selects from the
-     * `_gql_pipe_N` snapshot that DML just created). */
+    /* T-0370: a read deferred past the DML (it selects from the `_gql_pipe_N`
+     * snapshot that the DML created). */
     if (!transform_result->stmt && transform_result->deferred_sql) {
         int prc = sqlite3_prepare_v2(executor->db, transform_result->deferred_sql, -1,
                                      &transform_result->stmt, NULL);
@@ -1779,7 +1785,7 @@ int handle_generic_transform(cypher_executor *executor, cypher_query *query,
                 return -1;
             }
         } else {
-            /* No return clause - manually collect results from SQL columns */
+            /* No return clause: manually collect results from the SQL columns */
             result->data = NULL;
             result->row_count = 0;
             result->column_count = gql_visible_column_count(transform_result->stmt);
@@ -1828,15 +1834,15 @@ int handle_generic_transform(cypher_executor *executor, cypher_query *query,
 }
 
 /*
- * GQLITE-T-0393: RETURN after SET or REMOVE projects the rows the MATCH
+ * GQLITE-T-0393: RETURN after SET or REMOVE projects the rows that the MATCH
  * bound before the write, read after it.
  *
  * Before the write, every node and fixed-length relationship of the pattern
- * gets a variable (anonymous ones a temporary name) and the id of each is
- * read per row. After the write, RETURN runs over the same pattern with the
- * WHERE, labels and inline properties of those elements replaced by an id
- * filter: the write may have changed what they test. The rows are the
- * original rows, one for one.
+ * gets a variable (anonymous ones get a temporary name). The id of each is read
+ * per row. After the write, RETURN runs over the same pattern. An id filter
+ * replaces the WHERE, labels and inline properties of those elements, because
+ * the write may have changed what they test. The rows are the original rows,
+ * one for one.
  */
 typedef struct {
     char *var;               /* variable of the element */
@@ -1896,7 +1902,7 @@ static void row_pin_prepare(row_pin *pin, cypher_match *match)
                 varp = &pe->node->variable;
             } else if (el->type == AST_NODE_REL_PATTERN) {
                 pe->rel = (cypher_rel_pattern *)el;
-                /* A variable-length relationship is a list, not one id; its
+                /* A variable-length relationship is a list, not one id. Its
                  * endpoints are pinned and its own filters stay. */
                 if (pe->rel->varlen) { pe->rel = NULL; continue; }
                 varp = &pe->rel->variable;
@@ -1949,9 +1955,9 @@ static void row_pin_capture(row_pin *pin, cypher_executor *executor, cypher_matc
     if (ret) ast_node_free((ast_node *)ret);
 }
 
-/* id(v) IN [ids] for each variable, and for more than one variable the
- * row key toString(id(a)) + ',' + toString(id(b)) IN ['1,2', ...] so that
- * only the captured combinations match. */
+/* id(v) IN [ids] for each variable. For more than one variable, also the row
+ * key toString(id(a)) + ',' + toString(id(b)) IN ['1,2', ...], so that only the
+ * captured combinations match. */
 static ast_node *row_pin_where(row_pin *pin)
 {
     if (pin->row_count == 0) return (ast_node *)make_boolean_literal(false, 0);
@@ -2002,8 +2008,8 @@ static ast_node *row_pin_where(row_pin *pin)
     return where;
 }
 
-/* A MATCH over the captured rows (see row_pin): the same pattern, with the
- * labels and inline properties of the pinned elements switched off and the
+/* A MATCH over the captured rows (see row_pin). It is the same pattern, with
+ * the labels and inline properties of the pinned elements switched off and the
  * WHERE replaced by the id filter. row_pin_end puts the pattern back. */
 static cypher_match *row_pin_begin(row_pin *pin, cypher_match *match)
 {
@@ -2073,7 +2079,7 @@ static void row_pin_release(row_pin *pin)
 }
 
 /*
- * Pattern-specific handlers - wrap existing executor functions
+ * Pattern-specific handlers: wrap the existing executor functions
  */
 
 /* A SET value the MATCH + SET path evaluates itself: a literal, a
@@ -2101,9 +2107,9 @@ static bool set_value_plain(ast_node *v)
     }
 }
 
-/* Does a SET of the query take a value MATCH + SET cannot evaluate? It
- * refused CASE and `properties(n).s`, and stored nothing for `+=` maps
- * that read the node or for reverse() (GQLITE-T-0456). */
+/* Does a SET of the query take a value that MATCH + SET cannot evaluate? It
+ * refused CASE and `properties(n).s`. It stored nothing for `+=` maps that read
+ * the node or for reverse() (GQLITE-T-0456). */
 static bool set_values_need_pipeline(cypher_query *query)
 {
     for (int c = 0; query->clauses && c < query->clauses->count; c++) {
@@ -2114,9 +2120,10 @@ static bool set_values_need_pipeline(cypher_query *query)
             cypher_set_item *it = (cypher_set_item *)items->items[i];
             if (!it || !it->property || it->property->type == AST_NODE_LABEL_EXPR) continue;
             if (!set_value_plain(it->expr)) return true;
-            /* `SET a += {k: a.s}` reads the node it writes; `SET a = {k:
-             * a.s}` too, and bulk SET cleared a before it read the value
-             * (GQLITE-T-0479). Bulk SET stores only literal map values. */
+            /* `SET a += {k: a.s}` reads the node that it writes.
+             * `SET a = {k: a.s}` does too, and bulk SET cleared a before it
+             * read the value (GQLITE-T-0479). Bulk SET stores only literal map
+             * values. */
             if (it->expr && it->expr->type == AST_NODE_MAP) {
                 ast_list *a = ((cypher_map *)it->expr)->pairs;
                 for (int k = 0; a && k < a->count; k++) {
@@ -2146,7 +2153,7 @@ static int handle_match_set(cypher_executor *executor, cypher_query *query,
 
     CYPHER_DEBUG("Executing MATCH+SET via pattern dispatch (match_count=%d)", match_count);
 
-    /* GQLITE-T-0393: pin the rows before the write; RETURN reads them after. */
+    /* GQLITE-T-0393: pin the rows before the write. RETURN reads them after. */
     row_pin pin;
     memset(&pin, 0, sizeof(pin));
     cypher_return *pin_ret = (flags & CLAUSE_RETURN) ? find_return_clause(query) : NULL;
@@ -2176,8 +2183,8 @@ static int handle_match_set(cypher_executor *executor, cypher_query *query,
         rc = execute_set_operations(executor, set, ms_vars, result);
         free_variable_map(ms_vars);
     } else {
-        /* GQLITE-T-0405: every SET and REMOVE clause runs, in order. The
-         * first runs on the MATCH; the others on the pinned rows, since an
+        /* GQLITE-T-0405: every SET and REMOVE clause runs, in order. The first
+         * runs on the MATCH. The others run on the pinned rows, because an
          * earlier write may change what the MATCH tests. */
         int writes = 0;
         for (int i = 0; i < query->clauses->count; i++) {
@@ -2377,40 +2384,39 @@ static int handle_match_delete(cypher_executor *executor, cypher_query *query,
 
     CYPHER_DEBUG("Executing MATCH+DELETE via pattern dispatch");
 
-    /* T-0339 (part 3): MATCH+DELETE+CREATE — handle_match_delete previously
-     * dropped the CREATE clause entirely. Run CREATE first (per matched row,
-     * via execute_multi_match_create_query which iterates every row) using
-     * the live pre-delete bindings; then proceed with the delete. The new
-     * relationships/nodes from CREATE don't depend on the entities being
-     * deleted, so this ordering preserves Cypher semantics for the in-scope
-     * scenarios (Match5 [26] setup: rewires (a)-[r]->(b) by creating
-     * (b)-[:LIKES]->(a) and deleting r). */
+    /* T-0339 (part 3): MATCH+DELETE+CREATE. handle_match_delete previously
+     * dropped the CREATE clause entirely. Run CREATE first with the live
+     * pre-delete bindings (per matched row, through
+     * execute_multi_match_create_query, which iterates every row). Then do the
+     * delete. The new relationships/nodes from CREATE do not depend on the
+     * deleted entities. So this order preserves Cypher semantics for the
+     * in-scope scenarios. (Match5 [26] setup: rewires (a)-[r]->(b) by creating
+     * (b)-[:LIKES]->(a) and deleting r.) */
     if (cre) {
         if (execute_multi_match_create_query(executor, query, cre, result, NULL, NULL, NULL) < 0) {
             return -1;
         }
     }
 
-    /* T-0321: MATCH+DELETE+RETURN — capture the RETURN projection
-     * BEFORE delete when the projection references entity data
-     * (e.g. `type(r)` or `r.prop`). After DELETE, the entity is
-     * gone and the lookup yields NULL.
+    /* T-0321: MATCH+DELETE+RETURN. Capture the RETURN projection BEFORE the
+     * delete when the projection references entity data (for example `type(r)`
+     * or `r.prop`). After DELETE, the entity is gone and the lookup yields
+     * NULL.
      *
-     * I-0047 P1: `count(*)` is pre-captured too. It must reflect the
-     * number of MATCHED rows, which `execute_match_return_query`
-     * computes directly. The legacy `synthesize_delete_return` path
-     * derived `count` from the accumulated *delete* count
-     * (nodes_deleted + rels_deleted, with no endpoint dedup), which
-     * only coincidentally matched the expected aggregate for shapes
-     * our MATCH undercounted (e.g. undirected varlen, where 3 directed
-     * rows × 2 deleted endpoints == the 6 rows real Cypher matches).
-     * Now that undirected varlen traverses both orientations (the
-     * MATCH row count is correct), that coincidence would over-count
-     * (6 rows × 2 == 12) — so count() goes through the live MATCH.
+     * I-0047 P1: `count(*)` is pre-captured too. It must reflect the number of
+     * MATCHED rows, which `execute_match_return_query` computes directly. The
+     * legacy `synthesize_delete_return` path derived `count` from the
+     * accumulated *delete* count (nodes_deleted + rels_deleted, with no
+     * endpoint dedup). That matched the expected aggregate only by coincidence,
+     * for shapes that our MATCH undercounted. An example is undirected varlen,
+     * where 3 directed rows × 2 deleted endpoints == the 6 rows that real
+     * Cypher matches. Undirected varlen now traverses the two orientations, so
+     * the MATCH row count is correct and that coincidence would over-count (6
+     * rows × 2 == 12). So count() goes through the live MATCH.
      *
-     * Literal RETURNs still use synthesize_delete_return (its
-     * total_deleted row multiplier is left as-is); only count() and
-     * entity-data projections pre-capture. */
+     * Literal RETURNs still use synthesize_delete_return (its total_deleted row
+     * multiplier is left as it is). Only count() and entity-data projections
+     * pre-capture. */
     cypher_return *ret_clause = (flags & CLAUSE_RETURN) ? find_return_clause(query) : NULL;
     bool needs_pre_capture = false;
     if (ret_clause && ret_clause->items) {
@@ -2418,10 +2424,10 @@ static int handle_match_delete(cypher_executor *executor, cypher_query *query,
             cypher_return_item *it = (cypher_return_item *)ret_clause->items->items[i];
             if (!it || !it->expr) continue;
             ast_node_type t = it->expr->type;
-            /* synthesize_delete_return handles bare LITERAL rows.
-             * Everything else (count() aggregate, property access,
-             * type()/labels()/id() function calls, variable bare
-             * references, etc.) needs the live pre-delete MATCH. */
+            /* synthesize_delete_return handles bare LITERAL rows. Everything
+             * else needs the live pre-delete MATCH: count() aggregate, property
+             * access, type()/labels()/id() function calls, bare variable
+             * references and so on. */
             if (t == AST_NODE_LITERAL) continue;
             needs_pre_capture = true;
             break;
@@ -2459,8 +2465,8 @@ static int handle_match_delete(cypher_executor *executor, cypher_query *query,
     if (rc >= 0) {
         result->success = true;
         if (ret_clause && !ran_pre_return) {
-            /* Synthesize COUNT/literal results from the delete
-             * counts when possible; else last-resort re-MATCH. */
+            /* Synthesize COUNT/literal results from the delete counts when
+             * possible. Otherwise, re-MATCH as a last resort. */
             if (!synthesize_delete_return(ret_clause, result)) {
                 cypher_match *synth = make_cypher_match(match->pattern,
                                                        NULL,
@@ -2512,11 +2518,11 @@ static int handle_match_remove(cypher_executor *executor, cypher_query *query,
     return rc;
 }
 
-/* A value the fast CREATE paths evaluate correctly: a literal, a
+/* A value that the fast CREATE paths evaluate correctly: a literal, a
  * parameter, a variable, `var.key`, or a list / map / function call over
  * constants only. Any other expression (CASE, a list holding a variable,
- * toString(n.v), ...) needs the row's values, which only the row pipeline
- * has; the fast paths wrote null (GQLITE-T-0438). */
+ * toString(n.v), ...) needs the row's values, which only the row pipeline has.
+ * The fast paths wrote null (GQLITE-T-0438). */
 static bool create_value_is_simple(ast_node *v, bool constant_only)
 {
     if (!v) return true;
@@ -2589,9 +2595,9 @@ static bool create_props_need_pipeline(cypher_query *query)
     return write_props_need_pipeline(query, AST_NODE_CREATE);
 }
 
-/* The MERGE fast paths wrote no property for a computed value
- * (`UNWIND [1, 2] AS i MERGE (:N {k: i * 2})` merged every row into one
- * empty node; GQLITE-T-0461). */
+/* The MERGE fast paths wrote no property for a computed value.
+ * `UNWIND [1, 2] AS i MERGE (:N {k: i * 2})` merged every row into one empty
+ * node (GQLITE-T-0461). */
 static bool merge_props_need_pipeline(cypher_query *query)
 {
     return write_props_need_pipeline(query, AST_NODE_MERGE);
@@ -2608,10 +2614,10 @@ static int handle_match_create(cypher_executor *executor, cypher_query *query,
 
     CYPHER_DEBUG("Executing MATCH+CREATE via pattern dispatch");
 
-    /* Always take the multi-MATCH path — it handles 1+ MATCH clauses and
-     * optionally returns the post-CREATE var_map so a trailing SET can
-     * thread its scope. Single-MATCH queries behave identically to the
-     * legacy execute_match_create_query path. */
+    /* Always take the multi-MATCH path. It handles 1+ MATCH clauses and
+     * optionally returns the post-CREATE var_map, so a trailing SET can use its
+     * scope. Single-MATCH queries behave identically to the legacy
+     * execute_match_create_query path. */
     variable_map *mc_vars = NULL;
     int rc = execute_multi_match_create_query(executor, query, create, result,
                                                           set ? &mc_vars : NULL,
@@ -2632,11 +2638,11 @@ static int handle_match_create(cypher_executor *executor, cypher_query *query,
     return rc;
 }
 
-/* GitHub #95 helpers: detect RETURN items that reference a variable bound
- * only by a CREATE pattern (not by any MATCH), e.g.
+/* GitHub #95 helpers: detect RETURN items that reference a variable bound only
+ * by a CREATE pattern (not by any MATCH), for example
  *   MATCH (x), (y) CREATE (x)-[r:T]->(y) RETURN r
- * The legacy path re-executes MATCH+RETURN, which has no binding for `r`
- * and errored AFTER the CREATE had already committed. */
+ * The legacy path re-executes MATCH+RETURN, which has no binding for `r` and
+ * gave an error AFTER the CREATE had already committed. */
 static bool pattern_list_binds_var(ast_list *pattern, const char *name)
 {
     if (!pattern || !name) return false;
@@ -2691,11 +2697,11 @@ static int handle_match_create_return(cypher_executor *executor, cypher_query *q
     CYPHER_DEBUG("Executing MATCH+CREATE+RETURN via pattern dispatch");
 
     /* GitHub #95: if the RETURN references CREATE-only variables, project it
-     * from the per-row variable maps instead of re-running MATCH+RETURN
-     * (which cannot see them and would error after the write committed).
-     * Only taken when every RETURN item is a var-map-projectable shape
-     * (bare var, var.prop, or an aggregate over those), so all other
-     * queries keep the legacy path unchanged. */
+     * from the per-row variable maps. A second run of MATCH+RETURN cannot see
+     * them and would fail after the write committed. This path is only taken
+     * when every RETURN item has a shape that the var map can project (bare
+     * var, var.prop, or an aggregate over those). All other queries keep the
+     * legacy path unchanged. */
     bool any_create_only = false;
     bool all_projectable = true;
     if (ret && ret->items && !ret->return_all && !ret->order_by && query->clauses) {
@@ -2705,7 +2711,7 @@ static int handle_match_create_return(cypher_executor *executor, cypher_query *q
             if (aggregating_call_name(expr)) {
                 cypher_function_call *fc = (cypher_function_call*)expr;
                 expr = (fc->args && fc->args->count > 0) ? fc->args->items[0] : NULL;
-                if (!expr) continue; /* count(*) — no variable reference */
+                if (!expr) continue; /* count(*): no variable reference */
             }
             const char *base = projectable_base_var(expr);
             if (!base) { all_projectable = false; break; }
@@ -2823,11 +2829,10 @@ static int handle_match_create_return(cypher_executor *executor, cypher_query *q
         return 0;
     }
 
-    /* The legacy path ran MATCH + CREATE, then the MATCH again for the
-     * RETURN: the RETURN saw the new nodes, and a CREATE that bound no
-     * matched variable ran once for every row, or for no row
-     * (GQLITE-T-0488). The row pipeline runs the CREATE once per row and
-     * returns those rows. */
+    /* The legacy path ran MATCH + CREATE, then the MATCH again for the RETURN,
+     * so the RETURN saw the new nodes. A CREATE that bound no matched variable
+     * ran once for every row, or for no row (GQLITE-T-0488). The row pipeline
+     * runs the CREATE once per row and returns those rows. */
     (void)match;
     return handle_rowwise_write(executor, query, result, flags);
 }
@@ -2855,9 +2860,9 @@ static int handle_create(cypher_executor *executor, cypher_query *query,
 
     CYPHER_DEBUG("Executing CREATE via pattern dispatch");
 
-    /* No trailing SET: run every CREATE clause in document order, sharing
-     * one variable_map so a later CREATE can reference variables bound by
-     * an earlier one (e.g. `CREATE (a),(b) CREATE (a)-[:X]->(b)`). */
+    /* No trailing SET: run every CREATE clause in document order. They share
+     * one variable_map, so a later CREATE can reference variables bound by an
+     * earlier one (for example `CREATE (a),(b) CREATE (a)-[:X]->(b)`). */
     if (!set) {
         int rc = 0;
         bool any = false;
@@ -2981,15 +2986,15 @@ static int handle_match_only(cypher_executor *executor, cypher_query *query,
 }
 
 /*
- * UNWIND+CREATE handler - iterates over list and creates nodes
- * Extracted from cypher_executor.c inline code
+ * UNWIND+CREATE handler: iterates over the list and creates nodes. Extracted
+ * from inline code in cypher_executor.c.
  */
 /* GQLITE-T-0371: UNWIND ... UNWIND ... CREATE needs the cartesian product of
- * the UNWINDs; the dedicated UNWIND+CREATE handlers iterate one list only, so
+ * the UNWINDs. The dedicated UNWIND+CREATE handlers iterate one list only, so
  * two or more UNWINDs before the CREATE go to the row-wise pipeline. */
-/* GQLITE-T-0388: UNWIND before a MATCH ... CREATE. The MATCH+CREATE
- * handlers run CREATE per matched row without the UNWIND variable, so a
- * property such as {tag: s} was dropped; the row-wise pipeline keeps it. */
+/* GQLITE-T-0388: UNWIND before a MATCH ... CREATE. The MATCH+CREATE handlers
+ * run CREATE per matched row without the UNWIND variable, so a property such as
+ * {tag: s} was dropped. The row-wise pipeline keeps it. */
 static bool unwind_before_create(cypher_query *query)
 {
     for (int i = 0; query->clauses && i < query->clauses->count; i++) {
@@ -3001,10 +3006,11 @@ static bool unwind_before_create(cypher_query *query)
     return false;
 }
 
-/* GQLITE-T-0424: the fast paths run one UNWIND, then one CREATE (and a
- * SET, and a WITH after it). Any other shape goes row by row: a clause
- * before the UNWIND (`CREATE (n) WITH n UNWIND ... CREATE ...` ran only
- * the first CREATE), a second CREATE, or a MERGE / DELETE / REMOVE. */
+/* GQLITE-T-0424: the fast paths run one UNWIND, then one CREATE (and a SET, and
+ * a WITH after it). Any other shape goes row by row: a clause before the
+ * UNWIND, a second CREATE, or a MERGE / DELETE / REMOVE. For a clause before
+ * the UNWIND, `CREATE (n) WITH n UNWIND ... CREATE ...` ran only the first
+ * CREATE. */
 /* Does an expression mention the variable `name`? (GQLITE-T-0522) */
 static bool ast_mentions(ast_node *e, const char *name)
 {
@@ -3103,8 +3109,8 @@ static bool unwind_create_needs_pipeline(cypher_query *query)
                 break;
             case AST_NODE_WITH:
                 /* WITH ... WHERE / aggregation after the CREATE stays on the
-                 * fast path (Create6); a WITH before it does not, nor one
-                 * that reads the UNWIND value. */
+                 * fast path (Create6). A WITH before it does not, and one that
+                 * reads the UNWIND value does not. */
                 if (n_create == 0) return true;
                 if (alias && (((cypher_with *)c)->pass_all ||
                               items_mention(((cypher_with *)c)->items, alias) ||
@@ -3194,9 +3200,9 @@ static int handle_unwind_create(cypher_executor *executor, cypher_query *query,
         return 0;
     }
 
-    /* Handle range(start, end[, step]) — expand via SQLite recursive
-     * CTE and iterate like the parameter branch. Common UNWIND
-     * generator (Return4 [8], Set/Remove/Delete N-row scenarios). */
+    /* Handle range(start, end[, step]): expand it with a SQLite recursive CTE
+     * and iterate like the parameter branch. A common UNWIND generator (Return4
+     * [8], Set/Remove/Delete N-row scenarios). */
     if (unwind->expr->type == AST_NODE_FUNCTION_CALL) {
         cypher_function_call *fc = (cypher_function_call *)unwind->expr;
         if (fc->function_name && strcasecmp(fc->function_name, "range") == 0 &&
@@ -3249,17 +3255,17 @@ static int handle_unwind_create(cypher_executor *executor, cypher_query *query,
         }
     }
 
-    /* Handle list literal UNWIND. Other expression shapes (function
-     * calls like range(), variable references, list concatenation) are
-     * outside this fast-path; defer to the generic transform pipeline
-     * which has fuller UNWIND support. */
+    /* Handle list literal UNWIND. Other expression shapes (function calls like
+     * range(), variable references, list concatenation) are outside this fast
+     * path. Defer them to the generic transform pipeline, which has fuller
+     * UNWIND support. */
     if (unwind->expr->type != AST_NODE_LIST) {
         return handle_generic_transform(executor, query, result, flags);
     }
 
     cypher_list *list = (cypher_list *)unwind->expr;
     if (!list->items || list->items->count == 0) {
-        /* Empty list - nothing to create */
+        /* Empty list: nothing to create */
         result->success = true;
         return 0;
     }
@@ -3317,7 +3323,8 @@ static int handle_unwind_create(cypher_executor *executor, cypher_query *query,
 }
 
 /*
- * UNWIND+MERGE handler - iterates over list/parameter and merges nodes per item
+ * UNWIND+MERGE handler: iterates over the list/parameter and merges nodes per
+ * item
  */
 static int handle_unwind_merge(cypher_executor *executor, cypher_query *query,
                                cypher_result *result, clause_flags flags)
@@ -3533,7 +3540,7 @@ static graph_algo_result *run_graph_algorithm(cypher_executor *executor, graph_a
 }
 
 /*
- * Standalone RETURN handler - handles graph algorithms and expressions
+ * Standalone RETURN handler: handles graph algorithms and expressions
  */
 static int handle_return_only(cypher_executor *executor, cypher_query *query,
                               cypher_result *result, clause_flags flags)
@@ -3543,7 +3550,7 @@ static int handle_return_only(cypher_executor *executor, cypher_query *query,
 
     CYPHER_DEBUG("Executing standalone RETURN via pattern dispatch");
 
-    /* Check for graph algorithm functions - execute in C for performance */
+    /* Check for graph algorithm functions, which execute in C for performance */
     graph_algo_params algo_params = detect_graph_algorithm(ret, executor->params_json);
     if (algo_params.type != GRAPH_ALGO_NONE) {
         graph_algo_result *algo_result = run_graph_algorithm(executor, algo_params);
@@ -3556,9 +3563,8 @@ static int handle_return_only(cypher_executor *executor, cypher_query *query,
                 result->data[0] = malloc(sizeof(char*));
                 result->data[0][0] = strdup(algo_result->json_result);
                 result->success = true;
-                /* `RETURN pageRank() AS pr` names the column; without an
-                 * alias it stays column_0, which the bindings read
-                 * (GQLITE-T-0389). */
+                /* `RETURN pageRank() AS pr` names the column. Without an alias
+                 * it stays column_0, which the bindings read (GQLITE-T-0389). */
                 cypher_return_item *it0 = ret && ret->items && ret->items->count > 0
                     ? (cypher_return_item*)ret->items->items[0] : NULL;
                 if (it0 && it0->alias) {
@@ -3584,13 +3590,13 @@ static int handle_return_only(cypher_executor *executor, cypher_query *query,
  * Executes the CREATE clause, then queries the created nodes to build
  * the RETURN result.
  */
-/* GQLITE-T-0371: RETURN after write-only clauses (CREATE / MERGE, no
- * MATCH) used to be projected by hand from the variable map, which cannot
- * evaluate aggregates, path variables (`MERGE p = (..) RETURN p`), nested
- * function calls (`startNode(r).id`) or arithmetic. For those shapes we
- * re-run the normal MATCH+RETURN pipeline over the written patterns,
- * constrained to exactly the bound entity ids (`id(a) = 5 AND id(r) = 7`),
- * so the result is the written row and nothing else. */
+/* GQLITE-T-0371: RETURN after write-only clauses (CREATE / MERGE, no MATCH)
+ * used to be projected by hand from the variable map. That cannot evaluate
+ * aggregates, path variables (`MERGE p = (..) RETURN p`), nested function calls
+ * (`startNode(r).id`) or arithmetic. For those shapes we run the normal
+ * MATCH+RETURN pipeline again over the written patterns. It is constrained to
+ * exactly the bound entity ids (`id(a) = 5 AND id(r) = 7`), so the result is
+ * the written row and nothing else. */
 static bool return_item_is_hand_projectable(cypher_return_item *item, variable_map *vm)
 {
     ast_node *expr = item ? item->expr : NULL;
@@ -3690,10 +3696,9 @@ static int execute_return_via_bound_rematch(cypher_executor *executor, cypher_qu
         where = where ? (ast_node*)make_binary_op(BINARY_OP_AND, where, eq, 0) : eq;
     }
 
-    /* The ids pin every entity: the written property maps are not
-     * filters here, and one that reads another variable
-     * (`(c {t: type(m)})`) is not valid SQL in a MATCH (GQLITE-T-0516).
-     * Set them aside for the re-match. */
+    /* The ids pin every entity, so the written property maps are not filters
+     * here. One that reads another variable (`(c {t: type(m)})`) is not valid
+     * SQL in a MATCH (GQLITE-T-0516). Set them aside for the re-match. */
     int n_props = 0, cap_props = 16;
     ast_node ***prop_slots = malloc((size_t)cap_props * sizeof(*prop_slots));
     ast_node **prop_saved = malloc((size_t)cap_props * sizeof(*prop_saved));
@@ -3805,7 +3810,8 @@ static int handle_create_return(cypher_executor *executor, cypher_query *query,
         return 0;
     }
 
-    /* GQLITE-T-0371: aggregates, path variables, nested calls → re-match. */
+    /* GQLITE-T-0371: aggregates, path variables and nested calls go to the
+     * re-match. */
     if (return_needs_bound_rematch(ret, var_map)) {
         rc = execute_return_via_bound_rematch(executor, query, var_map, ret, result);
         free_variable_map(var_map);
@@ -3813,8 +3819,8 @@ static int handle_create_return(cypher_executor *executor, cypher_query *query,
         return rc;
     }
 
-    /* Honor LIMIT 0 / SKIP for CREATE+RETURN: side effects are already
-     * committed; LIMIT just clips the result set. */
+    /* Honor LIMIT 0 / SKIP for CREATE+RETURN. The side effects are already
+     * committed, so LIMIT only clips the result set. */
     int64_t limit_val = -1;
     int64_t skip_val = 0;
     if (ret->limit && ret->limit->type == AST_NODE_LITERAL) {
@@ -3949,7 +3955,7 @@ static int handle_create_return(cypher_executor *executor, cypher_query *query,
                 }
             }
         } else if (expr && expr->type == AST_NODE_IDENTIFIER) {
-            /* Return whole node: RETURN p — return node ID for now */
+            /* Return whole node: for RETURN p, return the node ID for now */
             const char *var_name = ((cypher_identifier*)expr)->name;
             int node_id = get_variable_node_id(var_map, var_name);
             if (node_id >= 0) {
@@ -3962,11 +3968,11 @@ static int handle_create_return(cypher_executor *executor, cypher_query *query,
                 result->data[0][i] = strdup(id_str);
             }
         } else if (expr && expr->type == AST_NODE_FUNCTION_CALL) {
-            /* T-0325: handle the common entity functions in
-             * CREATE+RETURN — labels(), id(), keys(). Without this,
-             * `CREATE (n) RETURN labels(n)` yielded `?column?: null`.
-             * Build a synthetic column name from the function call
-             * and run a one-shot SQL query to compute the value. */
+            /* T-0325: handle the common entity functions in CREATE+RETURN:
+             * labels(), id(), keys(). Without this,
+             * `CREATE (n) RETURN labels(n)` yielded `?column?: null`. Build a
+             * synthetic column name from the function call and run a one-shot
+             * SQL query to compute the value. */
             cypher_function_call *fc = (cypher_function_call*)expr;
             const char *fname = fc->function_name ? fc->function_name : "";
             const char *var_name = NULL;
@@ -3991,9 +3997,8 @@ static int handle_create_return(cypher_executor *executor, cypher_query *query,
                 if (entity_id >= 0) {
                     char sql[512];
                     if (strcmp(fname, "labels") == 0 && !is_edge) {
-                        /* json_group_array over an empty result set
-                         * yields NULL; COALESCE to json('[]') for
-                         * the no-label case. */
+                        /* json_group_array over an empty result set yields
+                         * NULL. COALESCE to json('[]') for the no-label case. */
                         snprintf(sql, sizeof(sql),
                             "SELECT COALESCE((SELECT json_group_array(label) "
                             "FROM node_labels WHERE node_id = %d), json('[]'))",
@@ -4035,8 +4040,8 @@ static int handle_create_return(cypher_executor *executor, cypher_query *query,
             }
         } else if (expr) {
             /* Any other expression (binary op, subscript like n['na'+'e'],
-             * list/map literal, ...) — evaluate against the created bindings.
-             * (Graph7 [2]/[3], RETURN a.numbers + [..], etc.) */
+             * list/map literal, ...): evaluate it against the created bindings.
+             * (Graph7 [2]/[3], RETURN a.numbers + [..], and so on.) */
             property_type pt; property_value pv; property_value_init(&pv);
             int erc = executor_eval_value(executor, expr, var_map, &pt, &pv);
             if (erc == 0) {
@@ -4135,23 +4140,22 @@ static int handle_unwind_create_return(cypher_executor *executor, cypher_query *
     g_foreach_ctx = prev_ctx;
     free_foreach_context(ctx);
 
-    /* T-0328: honor intermediate WITH-WHERE between CREATE and
-     * RETURN. For each `WITH … WHERE pred`, filter `maps` by
-     * evaluating `pred` against each map's bindings; drop maps
-     * whose predicate is false/null. CREATE side effects already
-     * happened — only the projected result set is filtered.
+    /* T-0328: honor an intermediate WITH-WHERE between CREATE and RETURN. For
+     * each `WITH … WHERE pred`, filter `maps`: evaluate `pred` against each
+     * map's bindings and drop maps whose predicate is false/null. The CREATE
+     * side effects already happened. Only the projected result set is filtered.
      *
-     * Only handles WITH with a WHERE; aggregating WITH (e.g.
-     * `WITH count(*) AS c`) is out of A4's scope and tracked
-     * under B4. Skip those WITHs silently and let the
-     * downstream projection see the unfiltered maps. */
+     * Only handles WITH with a WHERE. Aggregating WITH (for example
+     * `WITH count(*) AS c`) is out of A4's scope and tracked under B4. Skip
+     * those WITHs silently, and let the downstream projection see the
+     * unfiltered maps. */
     if (query->clauses) {
         for (int ci = 0; ci < query->clauses->count; ci++) {
             ast_node *cl = query->clauses->items[ci];
             if (cl->type != AST_NODE_WITH) continue;
             cypher_with *w = (cypher_with *)cl;
             if (!w->where) continue;
-            /* Aggregating WITH — skip; B4 handles that. */
+            /* Aggregating WITH: skip, because B4 handles that. */
             bool agg_with = false;
             if (w->items) {
                 for (int wi = 0; wi < w->items->count; wi++) {
@@ -4177,12 +4181,12 @@ static int handle_unwind_create_return(cypher_executor *executor, cypher_query *
         }
     }
 
-    /* B4: aggregating WITH between CREATE and RETURN, e.g.
+    /* B4: aggregating WITH between CREATE and RETURN, for example
      *   UNWIND [..] AS x CREATE (n {num:x}) WITH sum(n.num) AS s RETURN s
-     * When the WITH is pure-aggregate (every item is an aggregate, no
-     * grouping keys) it collapses the per-iteration maps to one row. Compute
-     * each WITH aggregate across `maps`, then satisfy RETURN by resolving its
-     * references to the WITH aliases. (Create6 [7]/[14].) */
+     * When the WITH is pure-aggregate (every item is an aggregate, no grouping
+     * keys), it collapses the per-iteration maps to one row. Compute each WITH
+     * aggregate across `maps`. Then resolve the references of the RETURN to the
+     * WITH aliases. (Create6 [7]/[14].) */
     {
         cypher_with *agg_w = NULL;
         if (query->clauses) {
@@ -4298,7 +4302,7 @@ static int handle_unwind_create_return(cypher_executor *executor, cypher_query *
                     result->data_types = save_types_all;
                     save_data[i] = tmp[i];
                     save_types[i] = tmp_t[i];
-                    /* Free the other tmp cells we didn't use */
+                    /* Free the other tmp cells, which are not used */
                     for (int k = 0; k < col_count; k++) if (k != i && tmp[k]) free(tmp[k]);
                     free(tmp); free(tmp_t);
                 } else {
@@ -4329,7 +4333,7 @@ static int handle_unwind_create_return(cypher_executor *executor, cypher_query *
 }
 
 /*
- * UNWIND+MERGE+RETURN handler — mirrors UNWIND+CREATE+RETURN but with MERGE
+ * UNWIND+MERGE+RETURN handler: mirrors UNWIND+CREATE+RETURN but with MERGE
  */
 static int handle_unwind_merge_return(cypher_executor *executor, cypher_query *query,
                                       cypher_result *result, clause_flags flags)
@@ -4493,9 +4497,9 @@ static int handle_unwind_merge_return(cypher_executor *executor, cypher_query *q
 }
 
 /*
- * MERGE+RETURN — execute MERGE, then project a single result row from
- * the resulting var_map. Handles non-aggregating and basic aggregating
- * RETURN items.
+ * MERGE+RETURN: execute MERGE, then project a single result row from the
+ * resulting var_map. Handles non-aggregating and basic aggregating RETURN
+ * items.
  */
 static int handle_merge_return(cypher_executor *executor, cypher_query *query,
                                cypher_result *result, clause_flags flags)
@@ -4512,9 +4516,9 @@ static int handle_merge_return(cypher_executor *executor, cypher_query *query,
 
     CYPHER_DEBUG("Executing MERGE+RETURN via pattern dispatch");
 
-    /* GQLITE-T-0371: run EVERY MERGE clause in document order, chaining the
-     * bindings (`MERGE (a) MERGE (b) MERGE p = (a)-[:R]->(b) RETURN p`); only
-     * the first MERGE used to run. */
+    /* GQLITE-T-0371: run EVERY MERGE clause in document order, and pass the
+     * bindings of each to the next (`MERGE (a) MERGE (b) MERGE p =
+     * (a)-[:R]->(b) RETURN p`). Only the first MERGE used to run. */
     variable_map *vm = NULL;
     for (int ci = 0; query->clauses && ci < query->clauses->count; ci++) {
         ast_node *c = query->clauses->items[ci];
@@ -4538,8 +4542,9 @@ static int handle_merge_return(cypher_executor *executor, cypher_query *query,
         }
     }
 
-    /* GQLITE-T-0371: `MERGE p = (..) RETURN p`, nested calls etc. go through
-     * the id-constrained re-match; aggregates keep the per-cell projection. */
+    /* GQLITE-T-0371: `MERGE p = (..) RETURN p`, nested calls and so on go
+     * through the id-constrained re-match. Aggregates keep the per-cell
+     * projection. */
     if (vm && !return_has_aggregation(ret) && return_needs_bound_rematch(ret, vm)) {
         int rc = execute_return_via_bound_rematch(executor, query, vm, ret, result);
         free_variable_map(vm);
@@ -4612,10 +4617,10 @@ typedef struct {
     variable_map *vm;
     rw_scalar *scalars;
     int n_scalars;
-    /* The row's place in the output: the index of its starting row, then
-     * one ".NNNNNN" per UNWIND or CALL { } that forked it, so a row's
-     * results stay together and in order (GQLITE-T-0523). NULL: after the
-     * rows that have one, in index order. */
+    /* The row's place in the output: the index of its starting row, then one
+     * ".NNNNNN" per UNWIND or CALL { } that forked it. So a row's results stay
+     * together and in order (GQLITE-T-0523). Rows with NULL come after the rows
+     * that have a place, in index order. */
     char *ord;
 } rw_row;
 
@@ -4657,8 +4662,8 @@ static const rw_scalar *rw_row_scalar(const rw_row *r, const char *name)
 }
 
 /* The id of a rendered entity: a node {"id":N,"labels":[..],"properties":{..}}
- * or an edge {"id":N,"type":..,"startNode":..,..}. -1 for any other cell, so
- * a plain map such as {"id":"a","value":1} stays a value (#124). */
+ * or an edge {"id":N,"type":..,"startNode":..,..}. -1 for any other cell, so a
+ * plain map such as {"id":"a","value":1} stays a value (#124). */
 static long long rw_entity_id(const char *cell, bool *is_edge)
 {
     if (!cell || strncmp(cell, "{\"id\":", 6) != 0) return -1;
@@ -4784,13 +4789,13 @@ static int rw_scope_after_prefix(ast_list *clauses, int prefix_len, char ***out_
 }
 
 /* SQL literal text for a scalar, for splicing into an expression. Owned. */
-/* SQL literal for a scalar. Always sqlite3_mprintf memory: the caller
- * frees it with sqlite3_free. strdup memory freed that way crashed on
- * Linux, where SQLite's allocator keeps a size header ("free(): invalid
+/* SQL literal for a scalar. It is always sqlite3_mprintf memory, and the caller
+ * frees it with sqlite3_free. When strdup memory was freed that way, it crashed
+ * on Linux, where SQLite's allocator keeps a size header ("free(): invalid
  * pointer"). */
-/* The SQL or JSON text of a float cell: an infinite float is 9e999 (both
- * SQLite and its JSON read that as Infinity; the text "Infinity" is not SQL
- * or JSON), NaN is the NaN sentinel (GQLITE-T-0484). NULL for a finite
+/* The SQL or JSON text of a float cell. An infinite float is 9e999, because
+ * SQLite and its JSON read that as Infinity, and the text "Infinity" is not SQL
+ * or JSON. NaN is the NaN sentinel (GQLITE-T-0484). Returns NULL for a finite
  * float, whose text is used as it is. */
 static const char *rw_float_special(const char *text, bool json)
 {
@@ -4808,8 +4813,8 @@ static char *rw_scalar_sql(const rw_scalar *sc)
     if (sc->type == SQLITE_FLOAT && rw_float_special(sc->text, false))
         return sqlite3_mprintf("%s", rw_float_special(sc->text, false));
     if (sc->type == SQLITE_INTEGER || sc->type == SQLITE_FLOAT) return sqlite3_mprintf("%s", sc->text);
-    /* GQLITE-A-0007: a boolean keeps its subtype; a known string is never
-     * read as JSON. */
+    /* GQLITE-A-0007: a boolean keeps its subtype. A known string is never read
+     * as JSON. */
     if (sc->type == GQL_COL_TYPE_BOOLEAN)
         return sqlite3_mprintf("_gql_bool_str(%d)", strcmp(sc->text, "true") == 0 || strcmp(sc->text, "1") == 0);
     if (sc->type == GQL_COL_TYPE_STRING) return sqlite3_mprintf("%Q", sc->text);
@@ -4876,8 +4881,8 @@ static bool rw_expr_scalar_only(ast_node *expr, const rw_row *row)
             return rw_expr_scalar_only(s->expr, row) && rw_expr_scalar_only(s->index, row) &&
                    rw_expr_scalar_only(s->slice_start, row) && rw_expr_scalar_only(s->slice_end, row);
         }
-        /* CASE, NOT, IS NULL and map literals over the row's values: they
-         * were left to the write executor, which has no row values, so
+        /* CASE, NOT, IS NULL and map literals over the row's values. They were
+         * left to the write executor, which has no row values, so
          * `CREATE (:S {f: CASE WHEN i = 1 ...})` wrote null (GQLITE-T-0438). */
         case AST_NODE_NOT_EXPR: return rw_expr_scalar_only(((cypher_not_expr*)expr)->expr, row);
         case AST_NODE_NULL_CHECK: return rw_expr_scalar_only(((cypher_null_check*)expr)->expr, row);
@@ -4954,16 +4959,16 @@ static bool rw_expr_yields_boolean(const ast_node *expr)
     return any;
 }
 
-/* Evaluate a scalar-only expression for a row. Returns the SQLite type;
- * *out_text is owned (NULL for SQL NULL). Returns -1 on failure. */
+/* Evaluate a scalar-only expression for a row. Returns the SQLite type, or -1
+ * on failure. *out_text is owned (NULL for SQL NULL). */
 static int rw_eval_scalar(cypher_executor *executor, ast_node *expr, const rw_row *row, char **out_text)
 {
     *out_text = NULL;
     cypher_transform_context *ctx = cypher_transform_create_context_ex(executor->db, false);
     if (!ctx) return -1;
     /* Each value is a numbered parameter (?100 + i), so the SQL text is the
-     * same for every row and its prepared statement is reused
-     * (GQLITE-T-0431); the wrapper keeps the type (a boolean, JSON). */
+     * same for every row and its prepared statement is reused (GQLITE-T-0431).
+     * The wrapper keeps the type (a boolean, JSON). */
     for (int i = 0; i < row->n_scalars; i++) {
         const rw_scalar *sc = &row->scalars[i];
         char ref[64];
@@ -5071,8 +5076,8 @@ static ast_node *rw_json_to_ast(sqlite3 *db, const char *text, int depth)
     }
     sqlite3_finalize(st);
     if (!ok || (!any_row && !(strcmp(text, "[]") == 0 || strcmp(text, "{}") == 0))) {
-        /* An empty result is an empty list/map only for those texts;
-         * otherwise the text was not valid JSON. */
+        /* An empty result is an empty list/map only for those texts. Otherwise
+         * the text was not valid JSON. */
         if (items) ast_list_free(items);
         return NULL;
     }
@@ -5099,9 +5104,9 @@ static ast_node *rw_make_literal(cypher_executor *executor, const char *text, in
     return (ast_node*)make_string_literal((char*)text, 0);
 }
 
-/* `row.key` where row holds a JSON map: a literal with the JSON type kept,
- * so true stays a boolean (SQL json_extract gives 1). NULL when expr is not
- * that shape; the caller then evaluates it through SQL. */
+/* `row.key` where row holds a JSON map: a literal with the JSON type kept, so
+ * true stays a boolean (SQL json_extract gives 1). NULL when expr is not that
+ * shape. The caller then evaluates it through SQL. */
 static ast_node *rw_map_property_literal(cypher_executor *executor, ast_node *expr, const rw_row *row)
 {
     if (expr->type != AST_NODE_PROPERTY) return NULL;
@@ -5304,9 +5309,9 @@ static void rw_find_entity_props(ast_node **slot, const rw_row *row, ast_node **
     }
 }
 
-/* Evaluate expr when its entities appear only as `entity.key`: read each
- * property (a cached statement), then run the rest as a value expression
- * with bound parameters (GQLITE-T-0431). -1 when expr has another shape. */
+/* Evaluate expr when its entities appear only as `entity.key`. Read each
+ * property (a cached statement), then run the rest as a value expression with
+ * bound parameters (GQLITE-T-0431). -1 when expr has another shape. */
 static int rw_eval_with_entity_props(cypher_executor *executor, ast_node *expr, const rw_row *row,
                                      char **out_text, int *out_type)
 {
@@ -5359,8 +5364,8 @@ static void rw_eval_cell_typed(cypher_executor *executor, ast_node *expr, rw_row
 static ast_node *rw_value_literal(cypher_executor *executor, ast_node *expr, const rw_row *row)
 {
     if (expr && rw_reads_graph(expr)) {
-        /* EXISTS { }, COUNT { }, a pattern comprehension: evaluated over
-         * the row before the write (GQLITE-T-0516; MERGE wrote null). */
+        /* EXISTS { }, COUNT { }, a pattern comprehension: evaluated over the
+         * row before the write (GQLITE-T-0516: MERGE wrote null). */
         char *text = NULL; int type;
         rw_eval_cell_typed(executor, expr, (rw_row*)row, &text, &type);
         ast_node *lit = rw_make_literal(executor, text, text ? type : SQLITE_NULL);
@@ -5407,13 +5412,13 @@ static void rw_subst_add(rw_subst **subs, int *n_subs, ast_node **slot, ast_node
     *slot = lit;
 }
 
-/* Row values of a pattern as named parameters, so the SQL text of a
- * per-row MATCH / MERGE is the same for every row and its prepared
- * statement is reused (GQLITE-T-0431). Off when NULL. */
+/* Row values of a pattern as named parameters. The SQL text of a per-row MATCH
+ * / MERGE is then the same for every row, and its prepared statement is reused
+ * (GQLITE-T-0431). Off when NULL. */
 static GQL_THREAD_LOCAL rw_param_sink *g_rw_params;
 
-/* A scalar literal as a parameter of the sink: the parameter node, or NULL
- * for a literal that stays as it is (null, a list, a map, inf / NaN). */
+/* A scalar literal as a parameter of the sink. Returns the parameter node, or
+ * NULL for a literal that stays as it is (null, a list, a map, inf / NaN). */
 static ast_node *rw_param_for_literal(ast_node *lit)
 {
     if (!g_rw_params || !lit || lit->type != AST_NODE_LITERAL) return NULL;
@@ -5507,10 +5512,10 @@ static void rw_literalize_set(cypher_executor *executor, cypher_set *set, const 
             rw_literalize_props(executor, it->expr, row, subs, n_subs);
             continue;
         }
-        /* A plain `n.q` is read by SET itself, which keeps a string that
-         * looks like JSON a string; any other value over entities (CASE,
-         * IS NULL, properties(n).s, ...) is computed for the row: SET
-         * refused it or stored nothing (GQLITE-T-0456). */
+        /* SET itself reads a plain `n.q`, and keeps a string that looks like
+         * JSON a string. Any other value over entities (CASE, IS NULL,
+         * properties(n).s, ...) is computed for the row, because SET refused it
+         * or stored nothing (GQLITE-T-0456). */
         if (!rw_expr_scalar_only(it->expr, row) && it->expr->type == AST_NODE_PROPERTY &&
             ((cypher_property *)it->expr)->expr &&
             ((cypher_property *)it->expr)->expr->type == AST_NODE_IDENTIFIER) continue;
@@ -5559,9 +5564,9 @@ static void rw_fold_map(variable_map *into, variable_map *from)
     }
 }
 
-/* The row's variables for SET and REMOVE: a null value (an OPTIONAL MATCH
- * miss) is bound as the null entity, which SET and REMOVE skip; unbound it
- * was "Unbound variable in SET" (GQLITE-T-0477). The caller frees it. */
+/* The row's variables for SET and REMOVE. A null value (an OPTIONAL MATCH miss)
+ * is bound as the null entity, which SET and REMOVE skip. When it was unbound,
+ * the error was "Unbound variable in SET" (GQLITE-T-0477). The caller frees it. */
 static variable_map *rw_write_map(rw_row *row)
 {
     variable_map *vm = create_variable_map();
@@ -5583,8 +5588,8 @@ static variable_map *rw_write_map(rw_row *row)
 static void rw_eval_cell(cypher_executor *executor, ast_node *expr, rw_row *row, char **text, int *type);
 static void rw_bind_value(rw_row *row, const char *name, const char *text, int type);
 
-/* Does a WITH ... WHERE keep the row? A predicate over values runs as SQL;
- * one over entities (`WHERE n.num % 2 = 0`) through the row's bindings. */
+/* Does a WITH ... WHERE keep the row? A predicate over values runs as SQL. One
+ * over entities (`WHERE n.num % 2 = 0`) runs through the row's bindings. */
 static bool rw_where_keeps(cypher_executor *executor, ast_node *where, rw_row *row)
 {
     char *text = NULL;
@@ -5671,11 +5676,12 @@ static char *rw_hydrate_path(cypher_executor *executor, const char *ids)
     return out;
 }
 
-/* The matches of a pattern for one row of a write pipeline: a read query
- * `MATCH <pattern> WHERE id(v) = <id> AND ... AND <where> RETURN <vars>`,
- * with each entity the row binds pinned to its id. *out gets one variable
- * map per match (the row's entities plus the pattern's), owned by the
- * caller. Returns the number of matches, or -1. */
+/* The matches of a pattern for one row of a write pipeline. It runs a read
+ * query
+ *   MATCH <pattern> WHERE id(v) = <id> AND ... AND <where> RETURN <vars>
+ * with each entity that the row binds pinned to its id. *out gets one variable
+ * map per match (the row's entities plus the pattern's), owned by the caller.
+ * Returns the number of matches, or -1. */
 /* Is `name` a node or a single-relationship variable of the pattern (not a
  * path, not a variable-length relationship)? / a relationship? */
 static int rw_pattern_var_kind(ast_list *pattern, const char *name)
@@ -5804,7 +5810,8 @@ static int rw_match_maps(cypher_executor *executor, ast_list *pattern, ast_node 
                     if (is_edge) set_variable_edge_id(o->vm, names[c], (int)id);
                     else set_variable_node_id(o->vm, names[c], (int)id);
                 } else {
-                    /* a value, e.g. a path variable (hydrated from its ids) */
+                    /* a value, for example a path variable (hydrated from its
+                     * ids) */
                     int ty = pr->data_types ? pr->data_types[r][c] : SQLITE_TEXT;
                     if (ty == GQL_COL_TYPE_JSON) ty = SQLITE_TEXT;
                     char *hp = is_path_name(pattern, names[c]) ? rw_hydrate_path(executor, pr->data[r][c]) : NULL;
@@ -5816,7 +5823,7 @@ static int rw_match_maps(cypher_executor *executor, ast_list *pattern, ast_node 
         }
     }
     if (pr) cypher_result_free(pr);
-    /* free what was made here; the pattern and the WHERE belong to the query */
+    /* free what was made here (the pattern and the WHERE belong to the query) */
     ast_node_free((ast_node*)ret);
     free(m);
     if (and_where) free(and_where);
@@ -5827,8 +5834,8 @@ static int rw_match_maps(cypher_executor *executor, ast_list *pattern, ast_node 
     return count;
 }
 
-/* The list of an UNWIND in a write pipeline's tail, as JSON text (owned;
- * NULL for a null list), evaluated with the row's values and entities. */
+/* The list of an UNWIND in a write pipeline's tail, evaluated with the row's
+ * values and entities. It is JSON text (owned, NULL for a null list). */
 static int rw_eval_list(cypher_executor *executor, ast_node *expr, rw_row *row, char **out)
 {
     *out = NULL;
@@ -5853,9 +5860,10 @@ static int rw_eval_list(cypher_executor *executor, ast_node *expr, rw_row *row, 
     return erc == -1 ? -1 : 0;
 }
 
-/* ---- Row-wise RETURN: projection, grouping, DISTINCT, ORDER BY, SKIP,
- * LIMIT (#136 review: the shapes routed here returned rows unsorted, not
- * deduplicated, not limited, and aggregated without grouping). ---------- */
+/* ---- Row-wise RETURN ---------------------------------------------------
+ * Projection, grouping, DISTINCT, ORDER BY, SKIP, LIMIT. #136 review: the
+ * shapes routed here returned rows unsorted, not deduplicated, not limited, and
+ * aggregated without grouping. */
 
 typedef struct { char **cells; int *types; } rw_out_row;
 
@@ -5958,9 +5966,9 @@ static int rw_cell_cmp(const char *a, int ta, const char *b, int tb)
 {
     if (!a || ta == SQLITE_NULL) return (!b || tb == SQLITE_NULL) ? 0 : 1;
     if (!b || tb == SQLITE_NULL) return -1;
-    /* Lists in Cypher order, element by element (GQLITE-T-0548: they
-     * compared as JSON text, so [] sorted after [2, 4, 6]); a list sorts
-     * before any other value. */
+    /* Lists in Cypher order, element by element. GQLITE-T-0548: they compared
+     * as JSON text, so [] sorted after [2, 4, 6]. A list sorts before any other
+     * value. */
     bool la = a[0] == '[' && ta != GQL_COL_TYPE_STRING;
     bool lb = b[0] == '[' && tb != GQL_COL_TYPE_STRING;
     if (la && lb) {
@@ -6029,9 +6037,10 @@ static int rw_count_value(cypher_executor *executor, ast_node *expr, long long *
     return -1;
 }
 
-/* ---- Row-wise aggregation (GQLITE-T-0426): count, collect, sum, avg, min
- * and max over the cells of the rows of a group, so collect(n) of entities
- * and an aggregate inside a larger expression work after a write. ------- */
+/* ---- Row-wise aggregation (GQLITE-T-0426) ------------------------------
+ * count, collect, sum, avg, min and max over the cells of the rows of a group.
+ * So collect(n) of entities and an aggregate inside a larger expression work
+ * after a write. */
 
 /* The value of expr for the row, as a result cell (an entity is rendered). */
 static void rw_eval_cell(cypher_executor *executor, ast_node *expr, rw_row *row, char **text, int *type)
@@ -6171,8 +6180,8 @@ static int rw_aggregate(cypher_executor *executor, ast_node *call, rw_row *rows,
         return 0;
     }
     if (is_count && arg->type == AST_NODE_IDENTIFIER) {
-        /* count(x): x bound and not null; DISTINCT by entity id or value.
-         * No need to render the entity (GQLITE-T-0431). */
+        /* count(x): x bound and not null. DISTINCT is by entity id or value.
+         * The entity does not need to be rendered (GQLITE-T-0431). */
         const char *v = ((cypher_identifier*)arg)->name;
         char **keys = calloc((size_t)(n > 0 ? n : 1), sizeof(char*));
         int cnt = 0;
@@ -6330,9 +6339,9 @@ static int rw_with_aggregate(cypher_executor *executor, cypher_with *w, rw_row *
                              rw_row **out, int *n_out, cypher_result *result)
 {
     *out = NULL; *n_out = 0;
-    /* DISTINCT changes nothing here: each group gives one row, and the
-     * groups differ in their grouping items (GQLITE-T-0554; `WITH DISTINCT
-     * k, collect(x)` after a CALL { } was refused). */
+    /* DISTINCT changes nothing here: each group gives one row, and the groups
+     * differ in their grouping items. GQLITE-T-0554:
+     * `WITH DISTINCT k, collect(x)` after a CALL { } was refused. */
     if (w->order_by || w->skip || w->limit) {
         set_result_error(result, "WITH with an aggregate and ORDER BY, SKIP or LIMIT after a write or a CALL { } is not supported");
         return -1;
@@ -6467,9 +6476,9 @@ static bool rw_item_aggregates(ast_node **slot)
     return n > 0;
 }
 
-/* An item with aggregates inside an expression, for one group: each
- * aggregate is computed over the members, then the expression over the
- * representative row (GQLITE-T-0545). 0, or -1 when it cannot. */
+/* An item with aggregates inside an expression, for one group. Each aggregate
+ * is computed over the members, then the expression over the representative row
+ * (GQLITE-T-0545). Returns 0, or -1 when it cannot. */
 static int rw_nested_aggregate(cypher_executor *executor, ast_node **slot, rw_row *rows,
                                const int *members, int k, char **out, int *type)
 {
@@ -6694,9 +6703,9 @@ static int rw_project_return(cypher_executor *executor, cypher_return *ret, rw_r
     return rc;
 }
 
-/* DELETE for one row of the pipeline. A plain variable deletes its entity;
- * an expression (`DELETE list[0]`, `DELETE m.key`, a path) deletes each node
- * and relationship in its value (Delete5). */
+/* DELETE for one row of the pipeline. A plain variable deletes its entity. An
+ * expression (`DELETE list[0]`, `DELETE m.key`, a path) deletes each node and
+ * relationship in its value (Delete5). */
 static char *rw_hydrate_path(cypher_executor *executor, const char *ids);
 
 /* Is `name` a path variable of a MATCH in clauses? */
@@ -6715,10 +6724,10 @@ static bool rw_is_match_path(ast_list *clauses, const char *name)
     return false;
 }
 
-/* The targets of a DELETE for one row, evaluated against the graph as it
- * is now: *vm_out and *items_out name every node and relationship to
- * delete. Both NULL when the items are plain entity variables of the row,
- * which rw_delete_apply reads from the row. -1 on error. */
+/* The targets of a DELETE for one row, evaluated against the graph as it is
+ * now. *vm_out and *items_out name every node and relationship to delete. Both
+ * are NULL when the items are plain entity variables of the row, which
+ * rw_delete_apply reads from the row. Returns -1 on error. */
 static int rw_delete_prepare(cypher_executor *executor, cypher_delete *del, rw_row *row,
                              ast_list *clauses, variable_map **vm_out, ast_list **items_out)
 {
@@ -6784,7 +6793,7 @@ static int rw_delete_prepare(cypher_executor *executor, cypher_delete *del, rw_r
     return 0;
 }
 
-/* Delete what rw_delete_prepare found; takes vm and items. */
+/* Delete what rw_delete_prepare found. Takes ownership of vm and items. */
 static int rw_delete_apply(cypher_executor *executor, cypher_delete *del, rw_row *row,
                            variable_map *vm, ast_list *items, cypher_result *result)
 {
@@ -6925,11 +6934,11 @@ static int rw_union_branches(ast_node *n, ast_node **out, int cap, int count)
 
 /* Run the inner query of a CALL for one row. NULL on error (result set).
  *
- * CALL { A UNION B } (GQLITE-T-0537): each branch runs as its own inner
- * query, with its own importing WITH, its writes, and its ORDER BY / LIMIT;
- * the rows are put together, and UNION (not ALL) drops the equal ones. The
- * union went to the read-only transform as one query before: a branch did
- * not see the imported variables, and a write in a branch did not run. */
+ * CALL { A UNION B } (GQLITE-T-0537): each branch runs as its own inner query,
+ * with its own importing WITH, its writes, and its ORDER BY / LIMIT. The rows
+ * are put together, and UNION (not ALL) drops the equal ones. Before, the union
+ * went to the read-only transform as one query. A branch did not see the
+ * imported variables, and a write in a branch did not run. */
 static cypher_result *rw_run_call(cypher_executor *executor, ast_node *inner, rw_row *row,
                                   ast_list *outer, cypher_result *result)
 {
@@ -7246,9 +7255,9 @@ static int handle_rowwise_write(cypher_executor *executor, cypher_query *query,
     ast_list *clauses = query->clauses;
     if (!clauses || clauses->count == 0) return -1;
 
-    /* Shape check: the first clause must be MATCH, UNWIND, CREATE or WITH
-     * (a WITH is a read prefix, GQLITE-T-0401). Anything else goes to the
-     * handlers that owned these flag sets before. */
+    /* Shape check: the first clause must be MATCH, UNWIND, CREATE or WITH (a
+     * WITH is a read prefix, GQLITE-T-0401). Anything else goes to the handlers
+     * that owned these flag sets before. */
     ast_node *first = clauses->items[0];
     if (!first || !(first->type == AST_NODE_MATCH || first->type == AST_NODE_UNWIND ||
                     first->type == AST_NODE_CREATE || first->type == AST_NODE_WITH ||
@@ -7271,8 +7280,8 @@ static int handle_rowwise_write(cypher_executor *executor, cypher_query *query,
     ast_node *synth_where = NULL;
     if (first->type == AST_NODE_CREATE) {
         /* Leading CREATE: run it once, then read its bindings back through a
-         * synthetic id-constrained MATCH so the rest of the prefix (WITH /
-         * UNWIND) sees the created entities. */
+         * synthetic id-constrained MATCH. The rest of the prefix (WITH /
+         * UNWIND) then sees the created entities. */
         if (execute_create_clause_with_varmap(executor, (cypher_create*)first, result, &created) < 0) {
             if (created) free_variable_map(created);
             return -1;
@@ -7324,7 +7333,7 @@ static int handle_rowwise_write(cypher_executor *executor, cypher_query *query,
         cypher_query *pq = make_cypher_query(pre, false);
 
         /* Run the prefix through this executor (its schema and params are
-         * live); the read dispatch creates its own transform contexts. */
+         * live). The read dispatch creates its own transform contexts. */
         cypher_result *pr = cypher_executor_execute_ast(executor, (ast_node*)pq);
         int rc_prefix = 0;
         if (!pr || !pr->success) {
@@ -7353,9 +7362,9 @@ static int handle_rowwise_write(cypher_executor *executor, cypher_query *query,
                         scope_is_entity[c] = true;
                         continue;
                     }
-                    /* A path variable of the prefix MATCH holds its ids:
-                     * hydrate it, as the tail MATCH does (RETURN p gave the
-                     * ids; GQLITE-T-0520). */
+                    /* A path variable of the prefix MATCH holds its ids.
+                     * Hydrate it, as the tail MATCH does (GQLITE-T-0520: RETURN
+                     * p gave the ids). */
                     char *hp = cell && rw_is_match_path(clauses, scope[c]) ? rw_hydrate_path(executor, cell) : NULL;
                     rw_row_add_scalar(row, scope[c], hp ? hp : cell, hp ? SQLITE_TEXT : (cell ? ty : SQLITE_NULL));
                     free(hp);
@@ -7364,7 +7373,7 @@ static int handle_rowwise_write(cypher_executor *executor, cypher_query *query,
             }
         }
         if (pr) cypher_result_free(pr);
-        /* The clauses are shared with `query`; free only what we made. */
+        /* The clauses are shared with `query`, so free only what was made here. */
         ast_node_free((ast_node*)ret);
         free(pre->items); free(pre); free(pq);
         if (rc_prefix < 0) {
@@ -7400,20 +7409,20 @@ static int handle_rowwise_write(cypher_executor *executor, cypher_query *query,
     bool *eager_done = calloc((size_t)clauses->count, sizeof(bool));
     bool *agg_done = calloc((size_t)clauses->count, sizeof(bool));   /* aggregating WITHs run */
     /* GQLITE-T-0516: a CREATE whose property values read the graph is a
-     * barrier. Every row reaches it, then its values are computed for each
-     * row, then the rows create: `UNWIND [1, 2] AS i CREATE (:N {c: COUNT
-     * { MATCH () }})` gives 0 for both rows, as in openCypher, and a CREATE
-     * before it has run for every row. 1 = barrier ahead, 2 = values done. */
+     * barrier. Every row reaches it, then its values are computed for each row,
+     * then the rows create. `UNWIND [1, 2] AS i CREATE (:N {c: COUNT { MATCH ()
+     * }})` gives 0 for the two rows, as in openCypher, and a CREATE before it
+     * has run for every row. 1 = barrier ahead, 2 = values done. */
     int *create_eager = calloc((size_t)clauses->count, sizeof(int));
     /* GQLITE-T-0547: a MATCH or CALL { } after a write in the tail is a
-     * barrier. Cypher runs a clause for every row before the next clause:
-     * `UNWIND [1, 2] AS i CREATE (:C) WITH 1 AS x MATCH (b:C)` sees both
-     * nodes on each row; row by row the first row saw one. Every row
-     * reaches the barrier (1), then they go on (2). */
+     * barrier. Cypher runs a clause for every row before the next clause.
+     * `UNWIND [1, 2] AS i CREATE (:C) WITH 1 AS x MATCH (b:C)` sees both nodes
+     * on each row. Row by row, the first row saw one. Every row reaches the
+     * barrier (1), then they go on (2). */
     int *read_barrier = calloc((size_t)clauses->count, sizeof(int));
     {
-        /* Once a write has run, each switch between reading (MATCH, CALL)
-         * and writing is a barrier, both ways: the write after the read
+        /* Once a write has run, each switch between reading (MATCH, CALL) and
+         * writing is a barrier, in the two directions. The write after the read
          * must not run before every row has read (Create3 [3]). */
         int last = 0;   /* 0 nothing yet, 1 read, 2 write */
         bool write_seen = false;
@@ -7436,8 +7445,8 @@ static int handle_rowwise_write(cypher_executor *executor, cypher_query *query,
             rw_eager_slots(((cypher_create*)c)->pattern, NULL, NULL) > 0)
             create_eager[i] = 1;
     }
-    /* A REMOVE right after the prefix: every row's targets first, then the
-     * removals (RemoveAcceptance, row-by-row visibility; GQLITE-T-0524). */
+    /* A REMOVE directly after the prefix: every row's targets first, then the
+     * removals (RemoveAcceptance, row-by-row visibility, GQLITE-T-0524). */
     for (int i = prefix_end; i < clauses->count && rc >= 0; i++) {
         ast_node *c = clauses->items[i];
         if (!c || c->type != AST_NODE_REMOVE) break;
@@ -7456,9 +7465,9 @@ static int handle_rowwise_write(cypher_executor *executor, cypher_query *query,
     for (int i = prefix_end; i < first_merge; i++) {
         ast_node *c = clauses->items[i];
         if (!c || c->type != AST_NODE_DELETE) continue;
-        /* Every row's targets first, against the graph before the clause,
-         * then the deletes: a row does not see what an earlier row deleted
-         * (DeleteAcceptance, row-by-row visibility; GQLITE-T-0524). */
+        /* Every row's targets first, against the graph before the clause, then
+         * the deletes. A row does not see what an earlier row deleted
+         * (DeleteAcceptance, row-by-row visibility, GQLITE-T-0524). */
         variable_map **dvm = calloc((size_t)(n_rows > 0 ? n_rows : 1), sizeof(*dvm));
         ast_list **ditems = calloc((size_t)(n_rows > 0 ? n_rows : 1), sizeof(*ditems));
         if (!dvm || !ditems) rc = -1;
@@ -7479,17 +7488,16 @@ static int handle_rowwise_write(cypher_executor *executor, cypher_query *query,
     }
 
     /* --- 4. Per-row tail --------------------------------------------------- */
-    /* An UNWIND in the tail forks a row into one row per element; the new
-     * rows go on the end and start at the clause after the UNWIND
-     * (row_start). */
+    /* An UNWIND in the tail forks a row into one row per element. The new rows
+     * go on the end and start at the clause after the UNWIND (row_start). */
     int rows_cap = n_rows > 0 ? n_rows : 1;
     bool *row_alive = calloc((size_t)rows_cap, sizeof(bool));
     int *row_start = calloc((size_t)rows_cap, sizeof(int));
     for (int r = 0; r < n_rows; r++) row_start[r] = prefix_end;
     /* An aggregating WITH is a barrier: a row that reaches it parks there
-     * (row_start = -(clause + 1)); when every row has run, the parked rows
-     * of the first barrier are grouped into new rows that go on from the
-     * clause after it. */
+     * (row_start = -(clause + 1)). When every row has run, the parked rows of
+     * the first barrier are grouped into new rows. Those go on from the clause
+     * after it. */
     int scan_from = 0;
     for (int r = 0; r < n_rows; r++) {
         char b[16];
@@ -7569,9 +7577,10 @@ static int handle_rowwise_write(cypher_executor *executor, cypher_query *query,
                 case AST_NODE_MATCH:
                 case AST_NODE_MERGE: {
                     /* MATCH / OPTIONAL MATCH after a write, and MERGE: every
-                     * match of the pattern is a row (Match8 [2]; MERGE (b)
-                     * with two nodes gave one row). The first match continues
-                     * this row; the others are new rows from the next clause. */
+                     * match of the pattern is a row (Match8 [2]). Before, MERGE
+                     * (b) with two nodes gave one row. The first match
+                     * continues this row. The others are new rows from the next
+                     * clause. */
                     bool is_merge = c->type == AST_NODE_MERGE;
                     cypher_merge *mg = is_merge ? (cypher_merge*)c : NULL;
                     cypher_match *mt = is_merge ? NULL : (cypher_match*)c;
@@ -7708,8 +7717,9 @@ static int handle_rowwise_write(cypher_executor *executor, cypher_query *query,
                     }
                     rw_subst *subs = NULL; int n_subs = 0;
                     rw_literalize_pattern(executor, cr->pattern, &rows[r], &subs, &n_subs);
-                    /* Entities bound by the row (e.g. CREATE (a)-[:R]->(b) after
-                     * MATCH) must be visible to CREATE: start from a copy. */
+                    /* Entities bound by the row (for example CREATE
+                     * (a)-[:R]->(b) after MATCH) must be visible to CREATE, so
+                     * start from a copy. */
                     variable_map *cm = create_variable_map();
                     if (cm) rw_fold_map(cm, rows[r].vm);
                     rc = execute_create_clause_with_varmap(executor, cr, result, &cm);
@@ -7868,10 +7878,10 @@ static int handle_rowwise_write(cypher_executor *executor, cypher_query *query,
                 goto run_rows;
             }
         } else if (barrier >= 0 && clauses->items[barrier]->type == AST_NODE_CREATE) {
-            /* GQLITE-T-0516: each parked row gets the values of the
-             * CREATE's graph-reading properties as hidden scalars, the
-             * properties then read those, and the rows go on (moved to the
-             * end, in order) from the CREATE. */
+            /* GQLITE-T-0516: each parked row gets the values of the CREATE's
+             * graph-reading properties as hidden scalars. The properties then
+             * read those. The rows go on (moved to the end, in order) from the
+             * CREATE. */
             int first = n_eager_slots;
             rw_eager_slots(((cypher_create*)clauses->items[barrier])->pattern, &eager_slots, &n_eager_slots);
             int old_n = n_rows, n_parked = 0;

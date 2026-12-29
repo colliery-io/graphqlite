@@ -2,13 +2,13 @@
 title: Graph Algorithms in SQL
 ---
 
-This tutorial shows how to run every graph algorithm directly from the SQLite CLI and integrate the results with regular SQL. The domain is a citation network of computer science papers.
+This tutorial shows how to run every graph algorithm directly from the SQLite CLI and use the results in regular SQL. The example is a citation network of computer science papers.
 
 ## What You Will Learn
 
 - Build a citation network in SQL
 - Load the graph algorithm cache
-- Run all 15+ algorithms via `cypher()` calls
+- Run all 15+ algorithms with `cypher()` calls
 - Extract structured results with `json_each()` and `json_extract()`
 - Create SQL views over algorithm results
 - Join algorithm output with regular SQL tables
@@ -17,7 +17,7 @@ This tutorial shows how to run every graph algorithm directly from the SQLite CL
 ## Prerequisites
 
 - SQLite 3.x CLI
-- GraphQLite extension built or extracted — see [Getting Started (SQL)](../sql-getting-started/) for setup
+- GraphQLite extension, built or extracted (for setup, see [Getting Started (SQL)](../sql-getting-started/))
 
 ## Step 1: Build the Citation Network
 
@@ -80,7 +80,7 @@ sqlite3 citations.db < citation_setup.sql
 
 ## Step 2: Load the Graph Cache
 
-All algorithms require the graph to be loaded into memory as a CSR structure. Run this once per session, and again after structural changes (node or edge additions/deletions).
+All algorithms require the graph to be loaded into memory as a CSR structure. Run this query once per session, and again after structural changes (node or edge additions/deletions).
 
 ```sql
 -- Load graph into algorithm cache
@@ -102,7 +102,7 @@ SELECT cypher('RETURN gql_reload_graph()');
 
 ### PageRank
 
-PageRank ranks papers by the importance of papers that cite them. A paper cited by many well-cited papers scores high.
+PageRank ranks papers by the importance of the papers that cite them. A paper that many well-cited papers cite has a high score.
 
 ```sql
 -- Raw result
@@ -131,11 +131,11 @@ Graph Convolutional Networks      0.1244          7
 ...
 ```
 
-`Word2Vec` and `ImageNet` score highest — they are cited by multiple downstream papers.
+`Word2Vec` and `ImageNet` score highest because multiple later papers cite them.
 
 ### Degree Centrality
 
-Counts how many papers cite each paper (in-degree) and how many papers each paper cites (out-degree).
+Degree centrality counts how many papers cite each paper (in-degree) and how many papers each paper cites (out-degree).
 
 ```sql
 SELECT
@@ -159,7 +159,7 @@ Attention Is All You Need         1         1      2
 
 ### Betweenness Centrality
 
-Measures how often a paper lies on the shortest path between two other papers — a proxy for "gateway" or "bridge" papers.
+Betweenness centrality measures how often a paper is on the shortest path between two other papers. Use it to find "gateway" or "bridge" papers.
 
 ```sql
 SELECT
@@ -193,7 +193,7 @@ ORDER BY json_extract(value, '$.score') DESC;
 
 ### Label Propagation
 
-Detects clusters by iteratively propagating labels through the network.
+Label propagation detects clusters. It propagates labels through the network in iterations.
 
 ```sql
 -- Raw
@@ -210,7 +210,7 @@ FROM json_each(cypher('RETURN labelPropagation(10)'), '$[0].column_0')
 ORDER BY json_extract(value, '$.community'), paper;
 ```
 
-Using `group_concat` to show communities on one line each:
+To show each community on one line, use `group_concat`:
 
 ```sql
 WITH community_data AS (
@@ -230,7 +230,7 @@ ORDER BY size DESC;
 
 ### Louvain
 
-Higher-quality community detection using modularity optimisation.
+Louvain uses modularity optimisation to find communities of higher quality.
 
 ```sql
 WITH louvain_data AS (
@@ -248,7 +248,7 @@ GROUP BY community
 ORDER BY size DESC;
 ```
 
-Try different resolutions to tune granularity:
+To change the granularity, try different resolutions:
 
 ```sql
 -- More communities (finer granularity)
@@ -262,7 +262,7 @@ SELECT cypher('RETURN louvain(0.5)');
 
 ### Weakly Connected Components (WCC)
 
-Finds groups of nodes reachable from one another, ignoring edge direction.
+WCC finds groups of nodes that are reachable from one another when edge direction is ignored.
 
 ```sql
 SELECT
@@ -305,7 +305,7 @@ GROUP BY component
 ORDER BY size DESC;
 ```
 
-In a citation graph (a DAG), every node is its own SCC — no paper can both cite and be cited by the same chain. If you add mutual edges, multi-node SCCs appear.
+In a citation graph (a DAG), every node is its own SCC, because no paper can both cite and be cited by the same chain. If you add mutual edges, multi-node SCCs appear.
 
 ## Step 6: Path Finding
 
@@ -342,7 +342,7 @@ FROM path_result;
 SELECT cypher('RETURN astar("BERT", "ImageNet Classification with CNN")');
 ```
 
-With geographic properties for the heuristic:
+To use geographic properties for the heuristic:
 
 ```sql
 SELECT cypher('RETURN astar("node_a", "node_b", "lat", "lon")');
@@ -350,7 +350,7 @@ SELECT cypher('RETURN astar("node_a", "node_b", "lat", "lon")');
 
 ### All-Pairs Shortest Paths (APSP)
 
-Computes shortest distances between every pair of nodes. O(n²) — use with caution on large graphs.
+APSP computes the shortest distances between every pair of nodes. It is O(n²), so use it with caution on large graphs.
 
 ```sql
 -- Compute all pairs
@@ -429,7 +429,7 @@ ORDER BY json_extract(value, '$.triangles') DESC;
 
 ## Step 9: Create SQL Views Over Algorithm Results
 
-Views let you query algorithm output like a table without re-running the algorithm each time.
+With views, you can query algorithm output like a table without re-running the algorithm each time.
 
 ```sql
 -- PageRank view
@@ -533,7 +533,7 @@ ORDER BY c.community, pm.title;
 
 ## Step 11: Cache Algorithm Results
 
-For expensive algorithms on large graphs, cache results in a real table:
+For expensive algorithms on large graphs, cache the results in a real table:
 
 ```sql
 -- Cache PageRank results
@@ -552,7 +552,7 @@ CREATE INDEX IF NOT EXISTS idx_pagerank_score ON pagerank_cache(score DESC);
 SELECT paper, score FROM pagerank_cache ORDER BY score DESC LIMIT 5;
 ```
 
-Export results to CSV for visualisation:
+To visualise the results, export them to CSV:
 
 ```sql
 .mode csv

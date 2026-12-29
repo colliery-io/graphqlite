@@ -3,7 +3,7 @@
 -- ========================================================================
 -- PURPOSE: openCypher does not reserve these keywords, and Neo4j takes them
 --          as names. `yield` became a keyword in 0.12.0, so
---          `RETURN 1 AS yield` and `MATCH (yield)` failed; the others failed
+--          `RETURN 1 AS yield` and `MATCH (yield)` failed. The others failed
 --          as variables before. Each is now a variable, an alias, a
 --          property key and a label.
 -- NOTE:    Assertions are hard: _assert has CHECK (ok = 1), so under

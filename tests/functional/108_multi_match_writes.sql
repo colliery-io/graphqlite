@@ -4,8 +4,8 @@
 -- ========================================================================
 -- PURPOSE: with two MATCH clauses (or MATCH then OPTIONAL MATCH) before a
 --          write, the MATCH + write handlers bound each MATCH on its own
---          and kept its first row: SET and CREATE ran once, DELETE and
---          REMOVE did nothing, and after OPTIONAL MATCH the write reached
+--          and kept its first row. SET and CREATE ran once, and DELETE and
+--          REMOVE did nothing. After OPTIONAL MATCH the write reached
 --          nodes the first MATCH never matched. SET or REMOVE through a
 --          null variable must do nothing.
 -- NOTE:    Assertions are hard: _assert has CHECK (ok = 1), so under

@@ -3,7 +3,7 @@
 --           (GQLITE-T-0521)
 -- ========================================================================
 -- PURPOSE: max() or min() of a boolean was integer 0 / 1, while every
---          other boolean in RETURN is the text of _gql_bool_str, so UNION
+--          other boolean in RETURN is the text of _gql_bool_str. So UNION
 --          kept `false` twice (found by the metamorphic harness, seed
 --          515000). Assertions are hard: _assert has CHECK (ok = 1).
 -- ========================================================================

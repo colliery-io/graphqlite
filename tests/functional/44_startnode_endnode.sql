@@ -3,8 +3,8 @@
 -- ========================================================================
 -- PURPOSE: Bare startNode(r) / endNode(r) used to return the raw source_id /
 --          target_id integer. They must project the node in the same shape
---          as `RETURN n` ({"id","labels","properties"}), while property
---          access, id(), labels() and equality on the endpoint keep working.
+--          as `RETURN n` ({"id","labels","properties"}). Property
+--          access, id(), labels() and equality on the endpoint must keep working.
 -- ASSERT:  _assert has CHECK (ok = 1), so a failed assertion aborts the
 --          -bail runner with a constraint violation.
 -- ========================================================================

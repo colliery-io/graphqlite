@@ -1,11 +1,11 @@
-"""Run cases in worker processes; check, group, shrink and report.
+"""Run cases in worker processes. Check, group, shrink and report.
 
 A case is identified by an id that rebuilds it exactly:
   r:<relation>:<seed>                      random mode
   c:<relation>:<row>:<rep>:<cover seed>    cover mode (row of the relation's
                                            covering array, repetition)
 Workers are separate processes: an extension crash or a hang kills only the
-worker; the case in flight is recorded as a crash or a timeout and a new
+worker. The case in flight is recorded as a crash or a timeout, and a new
 worker takes over.
 """
 
@@ -218,7 +218,7 @@ def run_one(engine: Engine, known: list, case_id: str, strength: int) -> dict:
 
 
 def _worker(ext: str, known: list, strength: int, conn) -> None:
-    """Run one case per message on `conn`; reply with its result. The
+    """Run one case per message on `conn` and reply with its result. The
     parent knows which case a worker holds, so a crash loses nothing."""
     engine = Engine(Path(ext))
     while True:

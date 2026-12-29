@@ -202,7 +202,7 @@ static void test_agtype_path_invalid(void)
     elements[2] = agtype_value_create_vertex(2, "Person");
 
     agtype_value *val = agtype_value_create_path(elements, 3);
-    CU_ASSERT_PTR_NULL(val); /* Should fail - starts with edge */
+    CU_ASSERT_PTR_NULL(val); /* Should fail: starts with edge */
 
     agtype_value_free(elements[0]);
     agtype_value_free(elements[1]);
@@ -210,7 +210,7 @@ static void test_agtype_path_invalid(void)
     free(elements);
 }
 
-/* Test value to string - null */
+/* Test value to string: null */
 static void test_agtype_to_string_null(void)
 {
     agtype_value *val = agtype_value_create_null();
@@ -223,7 +223,7 @@ static void test_agtype_to_string_null(void)
     agtype_value_free(val);
 }
 
-/* Test value to string - integer */
+/* Test value to string: integer */
 static void test_agtype_to_string_integer(void)
 {
     agtype_value *val = agtype_value_create_integer(42);
@@ -236,7 +236,7 @@ static void test_agtype_to_string_integer(void)
     agtype_value_free(val);
 }
 
-/* Test value to string - float */
+/* Test value to string: float */
 static void test_agtype_to_string_float(void)
 {
     agtype_value *val = agtype_value_create_float(3.5);
@@ -248,7 +248,7 @@ static void test_agtype_to_string_float(void)
     agtype_value_free(val);
 }
 
-/* Test value to string - string */
+/* Test value to string: string */
 static void test_agtype_to_string_string(void)
 {
     agtype_value *val = agtype_value_create_string("hello");
@@ -261,7 +261,7 @@ static void test_agtype_to_string_string(void)
     agtype_value_free(val);
 }
 
-/* Test value to string - boolean true */
+/* Test value to string: boolean true */
 static void test_agtype_to_string_bool_true(void)
 {
     agtype_value *val = agtype_value_create_bool(true);
@@ -274,7 +274,7 @@ static void test_agtype_to_string_bool_true(void)
     agtype_value_free(val);
 }
 
-/* Test value to string - boolean false */
+/* Test value to string: boolean false */
 static void test_agtype_to_string_bool_false(void)
 {
     agtype_value *val = agtype_value_create_bool(false);
@@ -287,7 +287,7 @@ static void test_agtype_to_string_bool_false(void)
     agtype_value_free(val);
 }
 
-/* Test value to string - vertex */
+/* Test value to string: vertex */
 static void test_agtype_to_string_vertex(void)
 {
     agtype_value *val = agtype_value_create_vertex(1, "Person");
@@ -300,7 +300,7 @@ static void test_agtype_to_string_vertex(void)
     agtype_value_free(val);
 }
 
-/* Test value to string - edge */
+/* Test value to string: edge */
 static void test_agtype_to_string_edge(void)
 {
     agtype_value *val = agtype_value_create_edge(1, "KNOWS", 10, 20);
@@ -320,7 +320,7 @@ static void test_agtype_null_handling(void)
     agtype_value_free(NULL);  /* Should not crash */
 
     char *str = agtype_value_to_string(NULL);
-    /* Implementation may return NULL or a string - just verify it doesn't crash */
+    /* Implementation may return NULL or a string. Just verify it does not crash */
     if (str) {
         free(str);
     }

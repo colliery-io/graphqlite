@@ -6,7 +6,7 @@
 
 #include "graphqlite_sqlite.h"
 
-/* JSON array of violations, "[]" when consistent; sqlite3_free it. */
+/* JSON array of violations, "[]" when consistent. Free it with sqlite3_free. */
 char *gql_check_storage_db(sqlite3 *db);
 
 void gql_check_storage_func(sqlite3_context *context, int argc, sqlite3_value **argv);

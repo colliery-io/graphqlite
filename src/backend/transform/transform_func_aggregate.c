@@ -23,13 +23,13 @@ int transform_count_function(cypher_transform_context *ctx, cypher_function_call
 {
     CYPHER_DEBUG("Transforming COUNT function");
 
-    /* COUNT() with no arguments - treat as COUNT(*) */
+    /* COUNT() with no arguments: treat it as COUNT(*) */
     if (!func_call->args || func_call->args->count == 0) {
         append_sql(ctx, "COUNT(*)");
         return 0;
     }
 
-    /* COUNT(*) case - represented as single NULL argument */
+    /* COUNT(*) case: represented as a single NULL argument */
     if (func_call->args->count == 1 && func_call->args->items[0] == NULL) {
         append_sql(ctx, "COUNT(*)");
         return 0;
@@ -46,15 +46,15 @@ int transform_count_function(cypher_transform_context *ctx, cypher_function_call
         }
 
         /* For bare node/edge identifiers, use alias.id instead of the full
-         * json_object expression. json_object() never returns NULL even when
-         * the underlying row is NULL (from LEFT JOIN / OPTIONAL MATCH),
-         * which causes COUNT to include null rows.
+         * json_object expression. The function json_object() never returns
+         * NULL, even when the underlying row is NULL (from LEFT JOIN / OPTIONAL
+         * MATCH). That causes COUNT to include null rows.
          *
-         * T-0252 follow-on: varlen-bound vars (e.g. `r` in `MATCH ()-[r*]->()`)
-         * resolve to a recursive-CTE alias whose schema is
-         * (start_id, end_id, depth, ...) — there is no `.id` column.
-         * For those, use `alias.start_id` (every CTE row has a start
-         * so it's never NULL when the row exists). Counts paths. */
+         * T-0252 follow-on: varlen-bound vars (for example `r` in
+         * `MATCH ()-[r*]->()`) resolve to a recursive-CTE alias whose schema is
+         * (start_id, end_id, depth, ...). It has no `.id` column. For those,
+         * use `alias.start_id` (every CTE row has a start, so it is never NULL
+         * when the row exists). This counts paths. */
         if (arg->type == AST_NODE_IDENTIFIER) {
             cypher_identifier *id = (cypher_identifier*)arg;
             const char *alias = transform_var_get_alias(ctx->var_ctx, id->name);
@@ -87,9 +87,8 @@ int transform_count_function(cypher_transform_context *ctx, cypher_function_call
 
 static int transform_aggregate_function_inner(cypher_transform_context *ctx, cypher_function_call *func_call);
 
-/* Transform other aggregate functions (MIN, MAX, AVG, SUM). sum() of no
- * rows, or of only nulls, is 0 in Cypher; SQLite's SUM gives NULL
- * (GQLITE-T-0455). */
+/* Transform other aggregate functions (MIN, MAX, AVG, SUM). In Cypher, sum() of
+ * no rows, or of only nulls, is 0. SQLite's SUM gives NULL (GQLITE-T-0455). */
 int transform_aggregate_function(cypher_transform_context *ctx, cypher_function_call *func_call)
 {
     bool is_sum = func_call && func_call->function_name &&
@@ -113,17 +112,17 @@ static int transform_aggregate_function_inner(cypher_transform_context *ctx, cyp
         return -1;
     }
 
-    /* min()/max() use Cypher orderability (object < list < text < bool <
-     * number < null), not SQLite's storage-class MIN/MAX — route to the
-     * custom aggregates _gql_min / _gql_max (Aggregation2 [9]/[11]/[12]). */
+    /* min()/max() use Cypher orderability (object < list < text < bool < number
+     * < null), not SQLite's storage-class MIN/MAX. Route them to the custom
+     * aggregates _gql_min / _gql_max (Aggregation2 [9]/[11]/[12]). */
     const char *fn = func_call->function_name;
     bool is_min = (strcasecmp(fn, "min") == 0);
     bool is_max = (strcasecmp(fn, "max") == 0);
 
-    /* A property argument of sum / avg takes the JOIN shortcut, which reads
-     * the value as a number. min / max must not: it gave 0.0 for strings
-     * (text cast to REAL) and null for booleans (their table was not read).
-     * Found by the differential test against Neo4j (GQLITE-T-0529). */
+    /* A property argument of sum / avg takes the JOIN shortcut, which reads the
+     * value as a number. min / max must not take it. It gave 0.0 for strings
+     * (text cast to REAL) and null for booleans (their table was not read). The
+     * differential test against Neo4j found this (GQLITE-T-0529). */
     ast_node *arg = func_call->args->items[0];
     if (arg->type == AST_NODE_PROPERTY && !is_min && !is_max) {
         cypher_property *prop = (cypher_property *)arg;
@@ -134,7 +133,8 @@ static int transform_aggregate_function_inner(cypher_transform_context *ctx, cyp
     if (is_min || is_max) {
         snprintf(upper_func, sizeof(upper_func), is_min ? "_gql_min" : "_gql_max");
     } else {
-        /* Generate SQL function call - convert to uppercase for SQL compliance */
+        /* Generate the SQL function call. Convert to uppercase for SQL
+         * compliance. */
         strncpy(upper_func, func_call->function_name, sizeof(upper_func) - 1);
         upper_func[sizeof(upper_func) - 1] = '\0';
         for (int i = 0; upper_func[i]; i++) {
@@ -195,10 +195,10 @@ int transform_aggregate_with_property(cypher_transform_context *ctx,
         node_id_ref = node_id_buf;
     }
 
-    /* T-0314: detect edge variables and pick the matching prop tables.
-     * Pre-T-0314, aggregation against edge properties (e.g.
-     * sum(r.num) where r is `()-[r:R]->()`) joined node_props_*,
-     * which never found edge IDs → returned NULL. */
+    /* T-0314: detect edge variables and pick the matching prop tables. Before
+     * T-0314, aggregation against edge properties (for example sum(r.num) where
+     * r is `()-[r:R]->()`) joined node_props_*. That join never found edge IDs,
+     * so it returned NULL. */
     bool is_edge_agg = transform_var_is_edge(ctx->var_ctx, id->name);
     const char *agg_int_table  = is_edge_agg ? "edge_props_int"  : "node_props_int";
     const char *agg_real_table = is_edge_agg ? "edge_props_real" : "node_props_real";
@@ -208,7 +208,7 @@ int transform_aggregate_with_property(cypher_transform_context *ctx,
     /* Generate unique alias for property joins */
     int join_id = ++ctx->prop_join_counter;
 
-    /* Generate SQL function call - convert to uppercase */
+    /* Generate the SQL function call. Convert to uppercase. */
     char upper_func[64];
     strncpy(upper_func, func_call->function_name, sizeof(upper_func) - 1);
     upper_func[sizeof(upper_func) - 1] = '\0';
@@ -262,12 +262,14 @@ int transform_aggregate_with_property(cypher_transform_context *ctx,
         }
     } else {
         /*
-         * sql_builder not active - need to use subquery approach but optimized.
-         * Generate a single subquery that does JOIN + aggregation instead of correlated subqueries per row.
+         * sql_builder is not active. This needs an optimized subquery approach:
+         * generate a single subquery that does JOIN + aggregation instead of
+         * correlated subqueries per row.
          * Pattern: (SELECT AGG_FUNC(COALESCE(...)) FROM matched_nodes LEFT JOIN props...)
          *
-         * This is tricky because we need to replicate the FROM clause context.
-         * For now, fall back to the original correlated subquery approach but preserve numeric types.
+         * This is difficult because the FROM clause context must be replicated.
+         * For now, fall back to the original correlated subquery approach but
+         * preserve numeric types.
          */
         CYPHER_DEBUG("sql_builder not active, using optimized correlated subquery");
 
@@ -318,7 +320,7 @@ int transform_type_function(cypher_transform_context *ctx, cypher_function_call 
 
     ast_node *arg = func_call->args->items[0];
 
-    /* type(null) → null. Same propagation rule as labels(). */
+    /* type(null) is null. Same propagation rule as labels(). */
     if (arg->type == AST_NODE_LITERAL) {
         cypher_literal *lit = (cypher_literal*)arg;
         if (lit->literal_type == LITERAL_NULL) {
@@ -335,10 +337,10 @@ int transform_type_function(cypher_transform_context *ctx, cypher_function_call 
          transform_var_get_alias(ctx->var_ctx, ((cypher_identifier*)arg)->name) &&
          transform_var_lookup(ctx->var_ctx, ((cypher_identifier*)arg)->name) &&
          transform_var_lookup(ctx->var_ctx, ((cypher_identifier*)arg)->name)->kind == VAR_KIND_PROJECTED)) {
-        /* type() accepts type Any (Graph4 [5]): a non-identifier argument
-         * (e.g. `type(list[0])`) is resolved at runtime by the _gql_type UDF —
-         * a relationship value yields its type, null yields null, anything else
-         * raises a TypeError. */
+        /* type() accepts type Any (Graph4 [5]). The _gql_type UDF resolves a
+         * non-identifier argument (for example `type(list[0])`) at runtime. A
+         * relationship value yields its type, null yields null, and anything
+         * else raises a TypeError. */
         append_sql(ctx, "_gql_type(");
         if (transform_expression(ctx, arg) < 0) return -1;
         append_sql(ctx, ")");
@@ -377,11 +379,11 @@ int transform_type_function(cypher_transform_context *ctx, cypher_function_call 
     return 0;
 }
 
-/* Transform stDev/stDevP - standard deviation aggregate functions
+/* Transform stDev/stDevP: standard deviation aggregate functions
  * stDev = sample standard deviation (divides by N-1)
  * stDevP = population standard deviation (divides by N)
  *
- * SQLite doesn't have built-in stdev, so we compute it as:
+ * SQLite does not have a built-in stdev, so we compute it as:
  * sqrt(avg(x*x) - avg(x)*avg(x)) for population, adjusted for sample.
  * Using the computational formula: sqrt((sum(x^2)/n - (sum(x)/n)^2) * n/(n-1)) for sample
  * Simplified: sqrt((SUM(x*x) - SUM(x)*SUM(x)/COUNT(x)) / (COUNT(x) - 1)) for sample
@@ -437,9 +439,9 @@ int transform_stdev_function(cypher_transform_context *ctx, cypher_function_call
     return 0;
 }
 
-/* Transform percentileCont/percentileDisc - percentile aggregate functions
- * percentileCont(expr, pct) - continuous (interpolated) percentile
- * percentileDisc(expr, pct) - discrete (nearest value) percentile
+/* Transform percentileCont/percentileDisc: percentile aggregate functions
+ * percentileCont(expr, pct): continuous (interpolated) percentile
+ * percentileDisc(expr, pct): discrete (nearest value) percentile
  *
  * Uses SQLite window functions or subquery-based approach.
  * percentileDisc: the smallest value where cumulative fraction >= pct

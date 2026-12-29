@@ -14,9 +14,9 @@
 #include "transform/cypher_transform.h"
 #include "parser/cypher_debug.h"
 
-/* Check if a list/map AST contains any function call (recursively).
- * Used to decide whether to fall back from pure AST-to-JSON serialization
- * (which can't evaluate functions) to SQL-based evaluation. */
+/* Check if a list/map AST contains any function call (recursively). Used to
+ * decide whether to fall back from pure AST-to-JSON serialization (which cannot
+ * evaluate functions) to SQL-based evaluation. */
 static bool ast_contains_function_call(ast_node *expr)
 {
     if (!expr) return false;
@@ -97,10 +97,10 @@ static char *list_or_map_json(cypher_executor *executor, ast_node *value, variab
                                              : serialize_ast_to_json(value);
 }
 
-/* Evaluate a list/map AST expression via SQL transform pipeline, returning
- * a JSON-text string the caller must free. Used for list/map literals that
- * embed function calls (date(), datetime(), etc.) which AST-only
- * serialization can't evaluate. */
+/* Evaluate a list/map AST expression with the SQL transform pipeline. Returns a
+ * JSON-text string that the caller must free. Used for list/map literals that
+ * embed function calls (date(), datetime() and so on), which AST-only
+ * serialization cannot evaluate. */
 static char* evaluate_expr_to_json(cypher_executor *executor, ast_node *expr)
 {
     cypher_transform_context *ctx = cypher_transform_create_context_ex(executor->db, false);
@@ -171,7 +171,7 @@ int execute_path_pattern_with_variables(cypher_executor *executor, cypher_path *
                     CYPHER_DEBUG("Mapped variable '%s' to node %d", node_pattern->variable, node_id);
                 }
 
-                /* Handle node labels and properties for new nodes - supports multiple labels */
+                /* Handle node labels and properties for new nodes (supports multiple labels) */
                 if (has_labels(node_pattern)) {
                     for (int li = 0; li < node_pattern->labels->count; li++) {
                         const char *label = get_label_string(node_pattern->labels->items[li]);
@@ -230,10 +230,11 @@ int execute_path_pattern_with_variables(cypher_executor *executor, cypher_path *
                                             continue;
                                     }
                                 } else if (pair->value->type == AST_NODE_MAP || pair->value->type == AST_NODE_LIST) {
-                                    /* Map or list literal - if it embeds function calls
-                                     * (e.g. [date(...), date(...)]), evaluate via SQL so
-                                     * temporals get their string forms; otherwise the pure
-                                     * AST-to-JSON path handles literals. */
+                                    /* Map or list literal. If it embeds function
+                                     * calls (for example [date(...), date(...)]),
+                                     * evaluate it with SQL so temporals get their
+                                     * string forms. Otherwise the pure AST-to-JSON
+                                     * path handles literals. */
                                     char *json_str = list_or_map_json(executor, pair->value, var_map);
                                     if (json_str) {
                                         if (cypher_schema_set_node_property_ex(executor->schema_mgr, node_id, pair->key, PROP_TYPE_JSON, json_str, true) == 0) {
@@ -254,7 +255,7 @@ int execute_path_pattern_with_variables(cypher_executor *executor, cypher_path *
 
                                     int rc = get_param_value(executor->params_json, param->name, &prop_type, &pv);
                                     if (rc == -2) {
-                                        /* null parameter - skip */
+                                        /* null parameter: skip */
                                         property_value_free(&pv);
                                         continue;
                                     } else if (rc == 0) {
@@ -308,15 +309,16 @@ int execute_path_pattern_with_variables(cypher_executor *executor, cypher_path *
                                            ((cypher_property *)pair->value)->expr &&
                                            ((cypher_property *)pair->value)->expr->type == AST_NODE_IDENTIFIER) {
                                     /* A property of another base (`{x: 2}.x`) takes
-                                     * the general evaluation below; it was dropped
+                                     * the general evaluation below. It was dropped
                                      * here (GQLITE-T-0438).
-                                     * T-0322: inter-pattern variable reference
-                                     * in CREATE — e.g. `CREATE (a:End {id: 0}),
-                                     * (:Begin {num: a.id})`. The base variable
-                                     * is bound by an EARLIER pattern in this
-                                     * CREATE; look up its entity_id in var_map,
-                                     * then fetch the requested property value
-                                     * from the database. */
+                                     *
+                                     * T-0322: a variable reference between patterns
+                                     * in CREATE, for example
+                                     * `CREATE (a:End {id: 0}), (:Begin {num: a.id})`.
+                                     * An EARLIER pattern in this CREATE binds the
+                                     * base variable. Look up its entity_id in
+                                     * var_map, then fetch the requested property
+                                     * value from the database. */
                                     cypher_property *prop_ref = (cypher_property *)pair->value;
                                     const char *base_var = NULL;
                                     if (prop_ref->expr &&
@@ -431,10 +433,10 @@ int execute_path_pattern_with_variables(cypher_executor *executor, cypher_path *
                                     }
                                     property_value_free(&func_pv);
                                 } else {
-                                    /* GQLITE-T-0339 (part 2): general expression
-                                     * (e.g. `d.name + '0'` where d is a MATCH-bound
-                                     * node). Evaluate via executor_eval_value with
-                                     * the current var_map so property access and
+                                    /* GQLITE-T-0339 (part 2): general expression (for
+                                     * example `d.name + '0'` where d is a MATCH-bound
+                                     * node). Evaluate it with executor_eval_value and
+                                     * the current var_map, so property access and
                                      * arithmetic/concatenation resolve. */
                                     property_value gen_pv;
                                     property_value_init(&gen_pv);
@@ -478,7 +480,7 @@ int execute_path_pattern_with_variables(cypher_executor *executor, cypher_path *
             previous_node_id = node_id;
 
         } else if (element->type == AST_NODE_REL_PATTERN) {
-            /* Create a relationship - need the next node */
+            /* Create a relationship: needs the next node */
             if (i + 1 >= path->elements->count) {
                 set_result_error(result, "Incomplete relationship pattern");
                 return -1;
@@ -519,7 +521,8 @@ int execute_path_pattern_with_variables(cypher_executor *executor, cypher_path *
                     CYPHER_DEBUG("Mapped target variable '%s' to node %d", target_pattern->variable, target_node_id);
                 }
 
-                /* Handle target node labels and properties for new nodes - supports multiple labels */
+                /* Handle target node labels and properties for new nodes
+                 * (supports multiple labels) */
                 if (has_labels(target_pattern)) {
                     for (int li = 0; li < target_pattern->labels->count; li++) {
                         const char *label = get_label_string(target_pattern->labels->items[li]);
@@ -578,10 +581,11 @@ int execute_path_pattern_with_variables(cypher_executor *executor, cypher_path *
                                             continue;
                                     }
                                 } else if (pair->value->type == AST_NODE_MAP || pair->value->type == AST_NODE_LIST) {
-                                    /* Map or list literal - if it embeds function calls
-                                     * (e.g. [date(...), date(...)]), evaluate via SQL so
-                                     * temporals get their string forms; otherwise the pure
-                                     * AST-to-JSON path handles literals. */
+                                    /* Map or list literal. If it embeds function
+                                     * calls (for example [date(...), date(...)]),
+                                     * evaluate it with SQL so temporals get their
+                                     * string forms. Otherwise the pure AST-to-JSON
+                                     * path handles literals. */
                                     char *json_str = list_or_map_json(executor, pair->value, var_map);
                                     if (json_str) {
                                         if (cypher_schema_set_node_property_ex(executor->schema_mgr, target_node_id, pair->key, PROP_TYPE_JSON, json_str, true) == 0) {
@@ -656,8 +660,9 @@ int execute_path_pattern_with_variables(cypher_executor *executor, cypher_path *
                                     }
                                     property_value_free(&func_pv2);
                                 } else {
-                                    /* GQLITE-T-0339 (part 2): general expression
-                                     * referencing MATCH-bound vars (e.g. `d.name + '0'`). */
+                                    /* GQLITE-T-0339 (part 2): general expression that
+                                     * references MATCH-bound variables (for example
+                                     * `d.name + '0'`). */
                                     property_value gen_pv2;
                                     property_value_init(&gen_pv2);
                                     int erc = executor_eval_value(executor, pair->value, var_map, &prop_type, &gen_pv2);
@@ -751,7 +756,7 @@ int execute_path_pattern_with_variables(cypher_executor *executor, cypher_path *
                             }
 
                             if (pair->value->type == AST_NODE_MAP || pair->value->type == AST_NODE_LIST) {
-                                /* Map or list literal - serialize to JSON and store as JSON type */
+                                /* Map or list literal: serialize to JSON and store as JSON type */
                                 char *json_str = list_or_map_json(executor, pair->value, var_map);
                                 if (json_str) {
                                     if (cypher_schema_set_edge_property(executor->schema_mgr, edge_id, pair->key, PROP_TYPE_JSON, json_str) == 0) {
@@ -816,9 +821,9 @@ int execute_path_pattern_with_variables(cypher_executor *executor, cypher_path *
                                 }
                             } else if (pair->value->type == AST_NODE_FUNCTION_CALL) {
                                 /* GQLITE-T-0301: function call in an edge
-                                 * property map, e.g.
+                                 * property map, for example
                                  * `CREATE ()-[:R {name: toUpper("x")}]->()`.
-                                 * Mirrors the node-property path above; this
+                                 * Mirrors the node-property path above. This
                                  * branch was missing, so the property was
                                  * silently dropped. */
                                 cypher_function_call *func = (cypher_function_call*)pair->value;
@@ -860,7 +865,7 @@ int execute_path_pattern_with_variables(cypher_executor *executor, cypher_path *
                                 }
                                 property_value_free(&func_pv);
                             } else if (pair->value->type == AST_NODE_IDENTIFIER && g_foreach_ctx) {
-                                /* foreach/UNWIND binding reference, e.g.
+                                /* foreach/UNWIND binding reference, for example
                                  * `UNWIND [1,2,3] AS x CREATE ()-[r {num: x}]->()`.
                                  * Mirrors the node-property path above. */
                                 cypher_identifier *id = (cypher_identifier*)pair->value;
@@ -889,9 +894,9 @@ int execute_path_pattern_with_variables(cypher_executor *executor, cypher_path *
                                 }
                             } else if (pair->value->type != AST_NODE_IDENTIFIER) {
                                 /* GQLITE-T-0301: general expression in an edge
-                                 * property map (e.g. `a.id + "!"` with `a`
-                                 * MATCH-bound). Same fallback as the node
-                                 * path (GQLITE-T-0339 part 2). */
+                                 * property map (for example `a.id + "!"` with `a`
+                                 * MATCH-bound). Same fallback as the node path
+                                 * (GQLITE-T-0339 part 2). */
                                 property_value gen_pv;
                                 property_value_init(&gen_pv);
                                 static GQL_THREAD_LOCAL int64_t rel_gen_int_buf;
@@ -1017,9 +1022,9 @@ int execute_create_clause_with_varmap(cypher_executor *executor, cypher_create *
         ast_node *pattern = create->pattern->items[i];
         if (pattern->type == AST_NODE_PATH) {
             if (execute_path_pattern_with_variables(executor, (cypher_path*)pattern, result, var_map) < 0) {
-                /* A map the caller passed in stays the caller's to free;
-                 * freeing it here gave a use-after-free and a double free
-                 * in the callers that fold it back. */
+                /* The caller must free a map that it passed in. When this code
+                 * freed it, the callers that fold it back got a use-after-free
+                 * and a double free. */
                 if (var_map != *out_var_map) free_variable_map(var_map);
                 return -1;
             }

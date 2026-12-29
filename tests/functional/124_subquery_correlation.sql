@@ -2,9 +2,9 @@
 -- Test 124: EXISTS / COUNT { } and the outer variables (GQLITE-T-0513)
 -- ========================================================================
 -- PURPOSE: the subquery lost the outer variable after WITH p AS person,
---          when its body opened with WITH or UNWIND, and in SET; a leading
+--          when its body opened with WITH or UNWIND, and in SET. A leading
 --          OPTIONAL MATCH with an inline map gave no row instead of a null
---          row; toString(EXISTS {...}) gave "1"; CREATE ... RETURN gave
+--          row. toString(EXISTS {...}) gave "1". CREATE ... RETURN gave
 --          booleans as strings.
 -- NOTE:    Assertions are hard: _assert has CHECK (ok = 1).
 -- ========================================================================

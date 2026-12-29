@@ -42,7 +42,7 @@ static void free_var(transform_var *var)
     free(var->source_expr);
     free(var->tag_expr);
     free(var->graph);
-    /* path_elements is owned by AST, don't free */
+    /* path_elements is owned by the AST. Do not free it. */
 }
 
 void transform_var_ctx_free(transform_var_context *ctx)
@@ -107,7 +107,7 @@ int transform_var_register(transform_var_context *ctx,
 {
     if (!ctx || !name) return -1;
 
-    /* Check if already exists - update if so */
+    /* Check if it already exists. If so, update it. */
     int idx = find_var_index(ctx, name);
     if (idx >= 0) {
         /* Update existing variable */
@@ -151,8 +151,8 @@ int transform_var_register(transform_var_context *ctx,
     var->declared_in_clause = ctx->current_clause;
     var->is_visible = true;
     var->is_bound = false;
-    /* VAR_KIND_NODE == 0, so the memset above would otherwise tag every list
-     * as a list-of-nodes. Default to PROJECTED ("unknown / scalar"); only an
+    /* VAR_KIND_NODE == 0, so the memset above would otherwise tag every list as
+     * a list of nodes. Default to PROJECTED ("unknown / scalar"). Only an
      * explicit collect(node|edge) sets this to NODE/EDGE. */
     var->list_inner_kind = VAR_KIND_PROJECTED;
 
@@ -307,7 +307,8 @@ const char *transform_var_get_alias(transform_var_context *ctx,
     transform_var *var = transform_var_lookup(ctx, name);
     if (!var) return NULL;
 
-    /* For projected variables, source_expr contains the alias (e.g., "_with_0.name") */
+    /* For projected variables, source_expr contains the alias (for example
+     * "_with_0.name") */
     if (var->kind == VAR_KIND_PROJECTED && var->source_expr) {
         return var->source_expr;
     }

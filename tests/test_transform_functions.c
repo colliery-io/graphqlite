@@ -14,7 +14,7 @@
 /* Test database handle */
 static sqlite3 *test_db = NULL;
 
-/* Setup function - create test database */
+/* Setup function: create test database */
 static int setup_functions_suite(void)
 {
     /* Create in-memory database */
@@ -96,7 +96,7 @@ static void test_type_function_basic(void)
     CU_ASSERT_PTR_NOT_NULL(result);
     
     if (result) {
-        /* Should succeed - no errors */
+        /* Should succeed: no errors */
         CU_ASSERT_FALSE(result->has_error);
         if (result->has_error) {
             printf("Transform error: %s\n", result->error_message);
@@ -848,7 +848,7 @@ static void test_relationship_endpoint_functions(void)
 /* Test list functions: head, tail, last, range, collect */
 static void test_list_functions(void)
 {
-    /* Test head() function - need a list expression, use labels() which returns a list */
+    /* Test head() function: it needs a list expression, use labels() which returns a list */
     const char *query1 = "MATCH (n) RETURN head(labels(n))";
     cypher_query_result *result1 = parse_and_transform(query1);
     CU_ASSERT_PTR_NOT_NULL(result1);
@@ -991,7 +991,7 @@ static void test_multiple_relationship_types_transform(void)
 
     CU_ASSERT_PTR_NOT_NULL(result);
     if (result) {
-        /* Should succeed without error - transform should handle multiple types */
+        /* Should succeed without error: transform should handle multiple types */
         if (result->has_error) {
             printf("\nMultiple relationship types transform failed: %s\n",
                    result->error_message ? result->error_message : "Unknown error");
@@ -1092,8 +1092,8 @@ static void test_size_string(void)
 /* Test reverse() function */
 static void test_reverse_function(void)
 {
-    /* reverse() maps to REVERSE in SQL - verify transform only since
-     * SQLite doesn't have a built-in REVERSE function */
+    /* reverse() maps to REVERSE in SQL. Verify transform only, since
+     * SQLite does not have a built-in REVERSE function */
     const char *query = "RETURN reverse(\"hello\")";
     ast_node *ast = parse_cypher_query(query);
     CU_ASSERT_PTR_NOT_NULL(ast);
@@ -1353,7 +1353,7 @@ static void test_collect_function(void)
     }
 }
 
-/* Test date() function - no args */
+/* Test date() function: no args */
 static void test_date_function_noargs(void)
 {
     const char *query = "RETURN date()";
@@ -1368,7 +1368,7 @@ static void test_date_function_noargs(void)
     }
 }
 
-/* Test date() function - with argument */
+/* Test date() function: with argument */
 static void test_date_function_arg(void)
 {
     const char *query = "RETURN date(\"2024-01-15\")";
@@ -1404,7 +1404,7 @@ static void test_datetime_function(void)
     }
 }
 
-/* Test json_keys() function - transform only */
+/* Test json_keys() function: transform only */
 static void test_json_keys_function(void)
 {
     ast_node *ast = parse_cypher_query("RETURN json_keys(\"{}\")");
@@ -1429,7 +1429,7 @@ static void test_json_keys_function(void)
     cypher_parser_free_result(ast);
 }
 
-/* Test json_type() function - transform only */
+/* Test json_type() function: transform only */
 static void test_json_type_function(void)
 {
     ast_node *ast = parse_cypher_query("RETURN json_type(\"[1,2]\")");

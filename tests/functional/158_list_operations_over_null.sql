@@ -2,7 +2,7 @@
 -- Test 158: list comprehensions and list predicates over null
 --           (GQLITE-T-0557)
 -- ========================================================================
--- PURPOSE: [x IN null | x] gave []; any / all / none / single over null
+-- PURPOSE: [x IN null | x] gave []. any / all / none / single over null
 --          gave the answer for an empty list. Cypher gives null for each.
 -- NOTE:    Assertions are hard: _assert has CHECK (ok = 1), so under
 --          `sqlite3 -bail` any failed expectation aborts the run.

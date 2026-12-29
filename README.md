@@ -7,7 +7,7 @@
 
 An SQLite extension that adds graph database capabilities using the Cypher query language.
 
-Store and query graph data directly in SQLite—combining the simplicity of a single-file, zero-config embedded database with Cypher's expressive power for modeling relationships.
+Store and query graph data directly in SQLite. You keep a single-file embedded database that needs no configuration, and you use Cypher to model relationships.
 
 ## Installation
 
@@ -84,13 +84,13 @@ Measured numbers are in
 
 GraphQLite passes all 3,880 scenarios of the
 [openCypher Technology Compatibility Kit (TCK)](https://github.com/opencypher/openCypher).
-CI runs the TCK on each change; run it yourself with `angreal test tck`. The TCK
+CI runs the TCK on each change. To run it yourself, use `angreal test tck`. The TCK
 does not cover everything that Neo4j accepts: see what is
 [not supported](https://colliery-io.github.io/graphqlite/reference/cypher/).
 
 ## Documentation
 
-**[Full Documentation](https://colliery-io.github.io/graphqlite/)** — Tutorials, how-to guides, and API reference
+**[Full Documentation](https://colliery-io.github.io/graphqlite/)**: tutorials, how-to guides, and API reference
 
 ## Examples
 

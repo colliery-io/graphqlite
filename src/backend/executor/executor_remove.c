@@ -187,7 +187,8 @@ int execute_remove_operations(cypher_executor *executor, cypher_remove *remove, 
                 result->properties_set++; /* Reuse counter for label removals */
                 CYPHER_DEBUG("Removed label '%s' from node %d", label_expr->label_name, node_id);
             } else {
-                /* Label removal failing is not necessarily an error - it might not exist */
+                /* A failed label removal is not necessarily an error, because
+                 * the label might not exist */
                 CYPHER_DEBUG("Label '%s' not found on node %d (or already removed)", label_expr->label_name, node_id);
             }
             continue;
@@ -227,7 +228,8 @@ int execute_remove_operations(cypher_executor *executor, cypher_remove *remove, 
                 result->properties_set++;
                 CYPHER_DEBUG("Removed property '%s' from edge %d", prop->property_name, entity_id);
             } else {
-                /* Property removal failing is not necessarily an error - it might not exist */
+                /* A failed property removal is not necessarily an error,
+                 * because the property might not exist */
                 CYPHER_DEBUG("Property '%s' not found on edge %d (or already removed)", prop->property_name, entity_id);
             }
         } else {
@@ -248,7 +250,8 @@ int execute_remove_operations(cypher_executor *executor, cypher_remove *remove, 
                 result->properties_set++;
                 CYPHER_DEBUG("Removed property '%s' from node %d", prop->property_name, entity_id);
             } else {
-                /* Property removal failing is not necessarily an error - it might not exist */
+                /* A failed property removal is not necessarily an error,
+                 * because the property might not exist */
                 CYPHER_DEBUG("Property '%s' not found on node %d (or already removed)", prop->property_name, entity_id);
             }
         }

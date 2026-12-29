@@ -48,9 +48,9 @@ class Graph(
     """
     High-level graph interface for GraphQLite.
 
-    Provides an intuitive API for working with graphs, including:
+    Provides an API for working with graphs, including:
     - Node and edge CRUD operations
-    - Graph algorithms (PageRank, community detection, shortest paths, etc.)
+    - Graph algorithms (PageRank, community detection, shortest paths, and so on)
     - Query operations
 
     Example:
@@ -91,9 +91,9 @@ class Graph(
         """
         Load the graph into an in-memory CSR cache for fast algorithm execution.
 
-        When the cache is loaded, graph algorithms run ~28x faster by avoiding
-        repeated SQLite I/O. The cache persists until explicitly unloaded or
-        the connection is closed.
+        When the cache is loaded, graph algorithms run ~28x faster because
+        they avoid repeated SQLite I/O. The cache persists until you unload it
+        or close the connection.
 
         Returns:
             dict with 'status', 'nodes', and 'edges' keys
@@ -117,7 +117,7 @@ class Graph(
         Free the cached graph from memory.
 
         Call this after algorithm execution to reclaim memory, or when the
-        graph has been modified and you want to invalidate the cache.
+        graph has changed and you want to invalidate the cache.
 
         Returns:
             dict with 'status' key
@@ -188,7 +188,7 @@ class Graph(
         return self
 
     def __exit__(self, exc_type, exc_val, exc_tb):
-        """Context manager exit - close connection."""
+        """Context manager exit: close connection."""
         self.close()
         return False
 

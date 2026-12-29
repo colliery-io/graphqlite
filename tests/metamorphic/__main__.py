@@ -5,13 +5,13 @@ Usage:
 
 random: --count cases from --seed (or --minutes), relations in turn.
 cover:  for each relation, a covering array over the dimensions it reads
-        (all pairs; all triples of the clause-structure dimensions), each
+        (all pairs, and all triples of the clause-structure dimensions), each
         row run --reps times with different random fill-ins.
 --replay ID reruns one case and prints it.
 
 Each case is a random graph and query variants that must give the same
 result. A failure is a variant that errors, or results that differ. Open
-bugs are listed in known.json with their Kairos task; they are reported but
+bugs are listed in known.json with their Kairos task. They are reported but
 do not fail the run. Exit 1 on a new signature, a crash or a timeout.
 """
 

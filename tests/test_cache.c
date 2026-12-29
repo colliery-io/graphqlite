@@ -22,7 +22,7 @@
 /* Test database handle */
 static sqlite3 *test_db = NULL;
 
-/* Setup function - create test database with graph */
+/* Setup function: create test database with graph */
 static int setup_cache_suite(void)
 {
     int rc = sqlite3_open(":memory:", &test_db);
@@ -127,7 +127,7 @@ static void test_csr_graph_free(void)
         csr_graph_free(graph);
     }
 
-    /* Double-free protection - this test ensures no crash on NULL */
+    /* Double-free protection: this test ensures no crash on NULL */
     csr_graph_free(NULL);
 }
 
@@ -151,7 +151,7 @@ static void test_executor_cached_graph_field(void)
             /* Access node_count through the typed pointer */
             CU_ASSERT_EQUAL(graph->node_count, 3);
 
-            /* Clean up - executor doesn't own cached_graph normally */
+            /* Clean up: executor does not own cached_graph normally */
             csr_graph_free(graph);
             executor->cached_graph = NULL;
         }
@@ -248,7 +248,7 @@ static void test_empty_graph_cache(void)
     CU_ASSERT_EQUAL(rc, SQLITE_OK);
 
     if (empty_db) {
-        /* Initialize schema but don't add any nodes */
+        /* Initialize schema but do not add any nodes */
         cypher_schema_manager *schema_mgr = cypher_schema_create_manager(empty_db);
         if (schema_mgr) {
             cypher_schema_initialize(schema_mgr);
@@ -310,7 +310,7 @@ static void test_cache_invalidation_pattern(void)
 /* Initialize cache test suite */
 /* Perf review F8: the statement cache keeps prepared statements alive across
  * calls. sqlite3_close() (v1) refuses to close a connection with unfinalized
- * statements, so the executor finalizes them from the SQLITE_TRACE_CLOSE
+ * statements. So the executor finalizes them from the SQLITE_TRACE_CLOSE
  * callback. This test would fail with SQLITE_BUSY without that hook. */
 static void test_stmt_cache_allows_v1_close(void)
 {

@@ -55,7 +55,7 @@ cargo run --example knowledge_graph
 The Python and Rust examples demonstrate a complete knowledge graph workflow:
 
 - **Dataset**: Research publications with Researchers, Articles, and Topics
-- **Relationships**: `PUBLISHED` (researcher → article), `IN_TOPIC` (article → topic)
+- **Relationships**: `PUBLISHED` (from researcher to article), `IN_TOPIC` (from article to topic)
 - **Queries covered**:
   - Counting and aggregating nodes
   - Finding co-author relationships

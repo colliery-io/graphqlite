@@ -1,20 +1,20 @@
-"""Upgrade test (GQLITE-T-0527): databases written by earlier releases open
-with this build and answer the same.
+"""Upgrade test (GQLITE-T-0527): this build opens databases written by earlier
+releases and gives the same answers.
 
     python -m tests.upgrade.run [--ext build/graphqlite] [--releases v0.9.4,...]
 
 For each release: export its source with `git archive` into
-build/upgrade/<tag>/src and build the extension there (kept between runs),
-write a fixture graph with it into build/upgrade/<tag>/fixture.db, and run
+build/upgrade/<tag>/src and build the extension there (kept between runs).
+Write a fixture graph with it into build/upgrade/<tag>/fixture.db, and run
 QUERIES against it, still with the old build. Then open the same file with
 this build and:
 
   * run QUERIES and compare with this build's answers on a fixture it
-    wrote itself: a difference means the old file is read differently
-    (or the old release stored a value differently, listed in OLD_WRITES);
-  * report where the old release's own answers differ (bugs fixed since;
-    information, not a failure);
-  * check gql_check_storage() and gql_check_constraints();
+    wrote itself. A difference means the old file is read differently
+    (or the old release stored a value differently, listed in OLD_WRITES).
+  * report where the old release's own answers differ (bugs fixed since,
+    information, not a failure).
+  * check gql_check_storage() and gql_check_constraints().
   * write to it (WRITES), and check the storage again.
 
 Exit code 1 when a release differs or fails.
@@ -81,10 +81,10 @@ WRITES = [
 # differently from a fixture it wrote itself: (query index, release prefix)
 # -> why. Listed differences are reported but do not fail.
 OLD_WRITES: dict[tuple[int, str], str] = {
-    # Up to 0.12.0 a CREATE of 1.0 / 0.0 stored no property at all; the
+    # Up to 0.12.0 a CREATE of 1.0 / 0.0 stored no property at all. The
     # file reads back as written (GQLITE-T-0484 stores Infinity).
     # Up to 0.12.0 a time or datetime kept zero seconds as written
-    # ('10:30:00'); this build prints one form ('10:30', GQLITE-T-0550). The
+    # ('10:30:00'). This build prints one form ('10:30', GQLITE-T-0550). The
     # stored text reads back as it was written.
     (0, "v0."): "Infinity / -Infinity were not stored (GQLITE-T-0484); zero seconds of stored "
                 "times kept as written (GQLITE-T-0550)",

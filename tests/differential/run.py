@@ -1,21 +1,21 @@
-"""Differential test against Neo4j (GQLITE-T-0529): the metamorphic
+"""Differential test against Neo4j (GQLITE-T-0529): run the metamorphic
 harness's random graphs and queries on Neo4j Community and on GraphQLite,
-results compared.
+and compare the results.
 
     python -m tests.differential.run --start [--count 2000] [--seed 1]
 
 Needs the `neo4j` Python driver (angreal test differential makes a venv in
 build/differential/venv). With --start it runs Neo4j Community in Docker
 (image NEO4J_IMAGE, heap 1 GB, container memory 2 GB, Bolt on 127.0.0.1
-only) and removes the container at the end; without it, it uses the server
+only) and removes the container at the end. Without it, it uses the server
 at --bolt. Neo4j is GPL-3.0: it is only run as a service, nothing of it is
 in this repository.
 
-For each case it builds the graph on both engines, runs the case's first
-plain variant (a write case: the write, then its read-back) and compares
+For each case it builds the graph on both engines and runs the case's first
+plain variant (a write case: the write, then its read-back). Then it compares
 the rows the way the harness does (bag or set order, lists sorted, floats
 rounded, 1 / 1.0 / true apart). Nodes, relationships and paths are compared
-without their ids, which each engine numbers its own way; a query that
+without their ids, which each engine numbers its own way. A query that
 returns id() is skipped. Rows that differ in a known Neo4j-only way are
 counted, not failed (KNOWN). Results go to build/differential/results.json.
 """
@@ -48,11 +48,11 @@ PORT = 17687
 # error: (query pattern, why) or (query pattern, why, neo4j error pattern).
 KNOWN: list[tuple] = [
     # GraphQLite gives null for range() with a null bound, as other functions
-    # with a null argument; Neo4j raises a TypeError (GQLITE-T-0534).
+    # with a null argument. Neo4j raises a TypeError (GQLITE-T-0534).
     (r"\brange\(", "range() with a null bound: null here, TypeError in Neo4j",
      r"Invalid input for (start|end|step) value in function 'range\(\)'"),
     # Neo4j 5 refuses `:A|B` and `:A:B` in one query (GQL label expressions
-    # do not mix with colon conjunction); openCypher takes both.
+    # do not mix with colon conjunction). openCypher takes both.
     (r"(?=.*\(\w*:[A-Za-z_]+\|)(?=.*(?:\(\w*|\b\w+):[A-Za-z_]+:[A-Za-z_])",
      "Neo4j: label | and : : not mixed in one query"),
 ]

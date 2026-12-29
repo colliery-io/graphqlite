@@ -4,7 +4,7 @@ _EXT_NAME = {"Darwin": "graphqlite.dylib", "Windows": "graphqlite.dll"}.get(plat
 EXT = os.environ.get("GQL_EXT", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "build", _EXT_NAME))
 
 def _proc_status_kb(field):
-    """Read a /proc/self/status field in kB (Linux); None elsewhere."""
+    """Read a /proc/self/status field in kB (Linux). None elsewhere."""
     try:
         with open("/proc/self/status") as f:
             for line in f:

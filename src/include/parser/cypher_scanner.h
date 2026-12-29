@@ -18,8 +18,8 @@ typedef enum CypherTokenType {
     CYPHER_TOKEN_IDENTIFIER,       /* variable_name */
     CYPHER_TOKEN_PARAMETER,        /* $param */
     CYPHER_TOKEN_BQIDENT,          /* `quoted identifier` */
-    CYPHER_TOKEN_OPERATOR,         /* +, -, *, etc. */
-    CYPHER_TOKEN_CHAR,             /* Single character tokens like (, ), etc. */
+    CYPHER_TOKEN_OPERATOR,         /* +, -, * and so on */
+    CYPHER_TOKEN_CHAR,             /* Single character tokens such as ( and ) */
     
     /* Multi-character operators */
     CYPHER_TOKEN_NOT_EQ,           /* != or <> */
@@ -30,7 +30,7 @@ typedef enum CypherTokenType {
     CYPHER_TOKEN_PLUS_EQ,          /* += */
     CYPHER_TOKEN_REGEX_MATCH,      /* =~ */
 
-    /* Keywords - will be mapped from our keyword system */
+    /* Keywords. They will be mapped from our keyword system */
     CYPHER_TOKEN_KEYWORD           /* Any keyword from our keyword table */
 } CypherTokenType;
 
@@ -59,20 +59,20 @@ typedef struct CypherScannerError {
     char *message;
 } CypherScannerError;
 
-/* Scanner state - holds Flex reentrant handle and per-scan mutable state */
+/* Scanner state: holds Flex reentrant handle and per-scan mutable state */
 typedef struct CypherScannerState {
     void *flex_scanner;            /* Flex reentrant yyscan_t handle */
     void *flex_buffer;             /* YY_BUFFER_STATE from yy_scan_string */
     const char *input_string;      /* Input string */
     CypherScannerError last_error; /* Last error encountered */
     bool has_error;                /* Error flag */
-    /* Per-scan state (no globals - enables concurrent parsing) */
+    /* Per-scan state (no globals, which enables concurrent parsing) */
     int current_line;
     int current_column;
     CypherToken current_token;
     /* 2^63 is in range only as the operand of a unary minus
      * (`-9223372036854775808`, Literals2-4 [8]). The scanner gives it as
-     * INT64_MIN and counts it here; the unary-minus rule takes one off. One
+     * INT64_MIN and counts it here. The unary-minus rule takes one off. One
      * left at the end of the parse is an IntegerOverflow. */
     int int_min_pending;
     int int_min_line;

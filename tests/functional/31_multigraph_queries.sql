@@ -296,7 +296,7 @@ SELECT 'Test 12.1 - AS aliases:' as test_name;
 SELECT cypher('MATCH (n:Person) FROM other_graph RETURN n.name AS person_name, n.age AS person_age ORDER BY person_name');
 
 -- ========================================================================
--- TEST 13: Verify graph isolation - main graph unchanged
+-- TEST 13: Verify graph isolation: main graph unchanged
 -- ========================================================================
 SELECT '=== TEST 13: Graph Isolation Verification ===' as test_section;
 

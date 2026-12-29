@@ -3,10 +3,10 @@
  *    Predicate expression transformations for Cypher queries
  *
  * This file contains transformations for predicate expressions:
- * - EXISTS { pattern } - pattern existence check
- * - EXISTS(n.property) - property existence check
- * - all/any/none/single(x IN list WHERE predicate) - list predicates
- * - reduce(acc = initial, x IN list | expr) - list reduction
+ * - EXISTS { pattern }: pattern existence check
+ * - EXISTS(n.property): property existence check
+ * - all/any/none/single(x IN list WHERE predicate): list predicates
+ * - reduce(acc = initial, x IN list | expr): list reduction
  */
 
 #include <ctype.h>
@@ -46,15 +46,16 @@ static bool ep_append_type_pred(cypher_transform_context *ctx,
 }
 
 /* I-0047 P1: handle the `(a)-[*..]-(b)` shape inside a WHERE existential
- * pattern predicate (Pattern1 [10]/[17]/[18]). The legacy emitter below
- * treats every relationship as a single fixed hop, ignoring `rel->varlen`.
- * For a path of exactly [node, varlen-rel, node] where the left node is
- * bound in the outer scope, emit a correlated recursive-CTE reachability
- * check instead. Returns true if handled (caller appends the closing ")").
+ * pattern predicate (Pattern1 [10]/[17]/[18]). The legacy emitter below treats
+ * every relationship as a single fixed hop and ignores `rel->varlen`. For a
+ * path of exactly [node, varlen-rel, node] where the left node is bound in the
+ * outer scope, emit a correlated recursive-CTE reachability check instead.
+ * Returns true if handled (caller appends the closing ")").
  *
- * Mirrors generate_varlen_cte's traversal: directed honors arrows,
- * undirected walks both orientations; node-based cycle prevention. Only
- * start/end/depth/visited columns are needed for an existence test. */
+ * This mirrors the traversal of generate_varlen_cte. A directed pattern honors
+ * arrows, and an undirected one walks both orientations. Cycle prevention is
+ * node-based. An existence test needs only the start/end/depth/visited
+ * columns. */
 static bool emit_exists_varlen_path(cypher_transform_context *ctx, cypher_path *path)
 {
     if (!path->elements || path->elements->count != 3) return false;
@@ -71,9 +72,9 @@ static bool emit_exists_varlen_path(cypher_transform_context *ctx, cypher_path *
     cypher_node_pattern *lnode = (cypher_node_pattern*)e0;
     cypher_node_pattern *rnode = (cypher_node_pattern*)e2;
 
-    /* Inline endpoint property maps aren't modelled here — bail so we
-     * don't silently ignore them (preserves pre-I-0047 behavior for that
-     * shape rather than emitting a wrong-but-different result). */
+    /* Inline endpoint property maps are not modelled here. Return false, so
+     * that they are not silently ignored. This preserves the pre-I-0047
+     * behavior for that shape. It does not emit a wrong-but-different result. */
     if (lnode->properties || rnode->properties) return false;
 
     /* Left endpoint must be bound in the outer scope to correlate. */
@@ -148,8 +149,8 @@ static bool emit_exists_varlen_path(cypher_transform_context *ctx, cypher_path *
     if (min_hops >= 0) append_sql(ctx, " AND %s.depth >= %d", cte, min_hops);
     append_sql(ctx, " AND %s.depth <= %d", cte, max_hops);
 
-    /* Honor endpoint label constraints against the CTE's start/end ids
-     * (e.g. `(a)-[:T*]->(b:MissingLabel)`). */
+    /* Honor endpoint label constraints against the CTE's start/end ids (for
+     * example `(a)-[:T*]->(b:MissingLabel)`). */
     if (has_labels(lnode)) {
         for (int j = 0; j < lnode->labels->count; j++) {
             const char *lbl = get_label_string(lnode->labels->items[j]);
@@ -193,17 +194,17 @@ static cypher_return *subquery_return(cypher_query *q)
 }
 
 /* EXISTS { A UNION B } and COUNT { A UNION [ALL] B } (GQLITE-T-0537): each
- * branch is transformed as its own subquery, with the outer variables; the
+ * branch is transformed as its own subquery, with the outer variables. The
  * branches are joined with UNION or UNION ALL.
  *
  * A branch with no RETURN has no columns in Cypher. It gets `RETURN 1` for
  * the transform, so UNION keeps one row of it and UNION ALL keeps each row.
  *
  * A branch whose RETURN has ORDER BY, SKIP or LIMIT is wrapped in a SELECT
- * (SQL takes them only after the last branch). SQLite 3.53 then runs a
- * UNION ALL of such wrapped branches once for all outer rows when the only
- * outer references are inside the wrapped SELECTs; a reference to an outer
- * variable beside the wrapper keeps it correlated. */
+ * (SQL takes them only after the last branch). When the only outer references
+ * are inside the wrapped SELECTs, SQLite 3.53 then runs a UNION ALL of such
+ * branches once for all outer rows. A reference to an outer variable beside the
+ * wrapper keeps it correlated. */
 static char *subquery_union_sql(cypher_transform_context *ctx, ast_node *node)
 {
     if (!node) return NULL;
@@ -276,19 +277,18 @@ static int emit_query_subquery(cypher_transform_context *ctx, cypher_exists_expr
     return 0;
 }
 
-/* The SQL of one query of a subquery body; NULL with the error in ctx.
- * `outer_ref`, when given, gets an SQL expression of one outer variable
- * (NULL when the outer scope has none). */
+/* The SQL of one query of a subquery body. Returns NULL with the error in ctx.
+ * `outer_ref`, when given, gets an SQL expression of one outer variable (NULL
+ * when the outer scope has none). */
 static char *subquery_branch_sql(cypher_transform_context *ctx, cypher_query *q, char **outer_ref)
 {
     if (outer_ref) *outer_ref = NULL;
-    /* GQLITE-T-0139: EXISTS { <read-only query> }. Transform the
-     * body in a CHILD context whose variable scope is seeded with
-     * every outer variable, bound to its outer alias, so the body's
-     * pattern references to outer variables become correlated
-     * references. Counters continue from the outer values so inner
-     * aliases and CTE names cannot shadow outer ones. The result
-     * is embedded as EXISTS (<sql>). Nested EXISTS { } recurse. */
+    /* GQLITE-T-0139: EXISTS { <read-only query> }. Transform the body in a
+     * CHILD context whose variable scope is seeded with every outer variable,
+     * bound to its outer alias. The body's pattern references to outer
+     * variables then become correlated references. Counters continue from the
+     * outer values, so inner aliases and CTE names cannot shadow outer ones.
+     * The result is embedded as EXISTS (<sql>). Nested EXISTS { } recurse. */
     if (!q || q->base.type != AST_NODE_QUERY || !q->clauses || q->clauses->count == 0) {
         ctx->has_error = true;
         ctx->error_message = strdup("EXISTS subquery is empty");
@@ -345,12 +345,11 @@ static char *subquery_branch_sql(cypher_transform_context *ctx, cypher_query *q,
             }
             continue;
         }
-        /* Register the outer entity the way a WITH does: the
-         * "alias" IS its id expression (`<alias>.id`, or the alias
-         * itself when the outer var is already a post-WITH id
-         * column). generate_node_match then JOINs the inner table
-         * on that id instead of re-emitting FROM nodes AS <alias>,
-         * which would shadow the outer alias and break the
+        /* Register the outer entity the way a WITH does: the "alias" IS its id
+         * expression. That is `<alias>.id`, or the alias itself when the outer
+         * var is already a post-WITH id column. generate_node_match then JOINs
+         * the inner table on that id. It does not re-emit FROM nodes AS
+         * <alias>, which would shadow the outer alias and break the
          * correlation. */
         char id_expr[300];
         if (transform_var_alias_is_id(ctx->var_ctx, v->name)) {
@@ -450,7 +449,7 @@ static bool pattern_has_properties(ast_list *pattern)
 }
 
 /* Two or more relationships in one path: `(a)--(b)--()`. Each must be a
- * different relationship, as in MATCH; the pattern emitter below let one
+ * different relationship, as in MATCH. The pattern emitter below let one
  * relationship match twice, so `(a)--(b)--()` was true for a `b` with one
  * relationship (GQLITE-T-0540). The MATCH transform keeps them apart. */
 static bool pattern_has_two_relationships(ast_list *pattern)
@@ -478,9 +477,9 @@ static bool pattern_is_single_node(ast_list *pattern)
 }
 
 /* A pattern predicate with property maps, as the subquery EXISTS { MATCH
- * pattern [WHERE ...] }: the pattern emitter below ignored every property
- * map, so WHERE (n)-[{rel: 1}]->() matched any relationship (GQLITE-T-0514).
- * The AST nodes are borrowed for the call and handed back. */
+ * pattern [WHERE ...] }. The pattern emitter below ignored every property map,
+ * so WHERE (n)-[{rel: 1}]->() matched any relationship (GQLITE-T-0514). The AST
+ * nodes are borrowed for the call and handed back. */
 static int emit_pattern_as_query(cypher_transform_context *ctx, cypher_exists_expr *exists_expr)
 {
     cypher_match *m = make_cypher_match(exists_expr->expr.pattern, exists_expr->where_clause, false, NULL);
@@ -540,11 +539,11 @@ int transform_exists_expression(cypher_transform_context *ctx, cypher_exists_exp
                 if (pattern->type == AST_NODE_PATH) {
                     cypher_path *path = (cypher_path*)pattern;
 
-                    /* I-0047 P1: variable-length rel inside the predicate
-                     * (`(a)-[*..]-(b)`) needs a recursive reachability CTE,
-                     * not the single-hop join the legacy emitter below
-                     * produces. Handle that shape first; fall through
-                     * otherwise. */
+                    /* I-0047 P1: a variable-length rel inside the predicate
+                     * (`(a)-[*..]-(b)`) needs a recursive reachability CTE, not
+                     * the single-hop join that the legacy emitter below
+                     * produces. Handle that shape first. Otherwise fall
+                     * through. */
                     if (emit_exists_varlen_path(ctx, path)) {
                         append_sql(ctx, ")");
                         return 0;
@@ -562,12 +561,13 @@ int transform_exists_expression(cypher_transform_context *ctx, cypher_exists_exp
                         bool node_is_external[10];  /* Track which nodes are from outer context */
                         int node_count = 0;
 
-                        /* Brace form may carry an inner WHERE referencing the
-                         * subquery's own pattern variables (e.g. `m`, `r`).
-                         * Register those inner variables against their subquery
-                         * aliases so transform_expression can resolve them, then
-                         * truncate the var context back once the subquery SQL is
-                         * emitted (mirrors pattern-comprehension save/restore). */
+                        /* Brace form may carry an inner WHERE that references
+                         * the subquery's own pattern variables (for example
+                         * `m`, `r`). Register those inner variables against
+                         * their subquery aliases, so that transform_expression
+                         * can resolve them. Truncate the var context back after
+                         * the subquery SQL is emitted (this mirrors the
+                         * pattern-comprehension save/restore). */
                         int exists_saved_vars = transform_var_count(ctx->var_ctx);
 
                         /* Process each element in the path */
@@ -584,15 +584,18 @@ int transform_exists_expression(cypher_transform_context *ctx, cypher_exists_exp
                                 }
 
                                 if (outer_alias) {
-                                    /* Use alias from outer query - don't add to FROM */
+                                    /* Use the alias from the outer query. Do not
+                                     * add it to FROM. */
                                     strncpy(node_aliases[node_count], outer_alias,
                                            sizeof(node_aliases[node_count]) - 1);
                                     node_aliases[node_count][sizeof(node_aliases[node_count]) - 1] = '\0';
                                     /* An outer variable whose alias is its id
-                                     * expression: an entity seeded into an EXISTS { }
-                                     * body (`<alias>.id`, GQLITE-T-0139), or a node
-                                     * carried through WITH / UNWIND (`_with_0.a`,
-                                     * GQLITE-T-0450). Otherwise the id is `<alias>.id`. */
+                                     * expression: an entity seeded into an
+                                     * EXISTS { } body (`<alias>.id`,
+                                     * GQLITE-T-0139), or a node carried through
+                                     * WITH / UNWIND (`_with_0.a`,
+                                     * GQLITE-T-0450). Otherwise the id is
+                                     * `<alias>.id`. */
                                     if (transform_var_alias_is_id(ctx->var_ctx, node->variable)) {
                                         snprintf(node_ids[node_count], sizeof(node_ids[node_count]), "%s", outer_alias);
                                     } else if (transform_var_is_projected(ctx->var_ctx, node->variable)) {
@@ -702,7 +705,8 @@ int transform_exists_expression(cypher_transform_context *ctx, cypher_exists_exp
                             } else if (element->type == AST_NODE_NODE_PATTERN) {
                                 cypher_node_pattern *node = (cypher_node_pattern*)element;
 
-                                /* Add label constraints if specified - one condition per label */
+                                /* Add label constraints if specified: one
+                                 * condition per label */
                                 if (has_labels(node)) {
                                     for (int j = 0; j < node->labels->count; j++) {
                                         const char *label = get_label_string(node->labels->items[j]);
@@ -750,7 +754,7 @@ int transform_exists_expression(cypher_transform_context *ctx, cypher_exists_exp
                         /* Restore the outer variable scope. */
                         transform_var_truncate_to(ctx->var_ctx, exists_saved_vars);
                     } else {
-                        /* Empty pattern - should not happen */
+                        /* Empty pattern: should not happen */
                         append_sql(ctx, "SELECT 0");
                     }
                 } else {
@@ -874,11 +878,10 @@ int transform_list_predicate(cypher_transform_context *ctx, cypher_list_predicat
      * that did not exist (GQLITE-T-0540). */
     transform_var *saved_var = transform_var_save(ctx->var_ctx, pred->variable);
 
-    /* Give this level's json_each a unique alias so nested quantifiers
-     * (e.g. single(x IN ... WHERE none(y IN x ...))) don't shadow each
-     * other — the inner json_each must not capture the outer iteration
-     * variable. Map the predicate variable to "<alias>.value".
-     * (Quantifier6 family.) */
+    /* Give this level's json_each a unique alias, so that nested quantifiers
+     * (for example single(x IN ... WHERE none(y IN x ...))) do not shadow each
+     * other. The inner json_each must not capture the outer iteration variable.
+     * Map the predicate variable to "<alias>.value". (Quantifier6 family.) */
     char je_alias[32], je_value[40];
     snprintf(je_alias, sizeof(je_alias), "_je_%d", ctx->quantifier_counter++);
     snprintf(je_value, sizeof(je_value), "%s.value", je_alias);
@@ -895,14 +898,14 @@ int transform_list_predicate(cypher_transform_context *ctx, cypher_list_predicat
         transform_var_set_tag(ctx->var_ctx, pred->variable, tag);
     }
 
-    /* all/any/none/single all use strict openCypher 3VL via the SUM-over-
-     * json_each CASE below. (An earlier note claimed `all` had to keep a
-     * legacy "ignore NULL → TRUE" form to satisfy Precedence1 [14]–[28];
-     * that conflict no longer exists — Precedence1 stays 55/55 under strict
-     * 3VL, and strict 3VL fixes Quantifier4 [10].) */
+    /* all/any/none/single all use strict openCypher 3VL through the CASE below,
+     * which uses SUM over json_each. (An earlier note claimed that `all` had to
+     * keep a legacy "ignore NULL → TRUE" form to satisfy Precedence1 [14]–[28].
+     * That conflict no longer exists: Precedence1 stays 55/55 under strict 3VL,
+     * and strict 3VL fixes Quantifier4 [10].) */
     {
-        /* all / any / none / single over null is null (GQLITE-T-0557; they
-         * gave the answer for an empty list). */
+        /* all / any / none / single over null is null (GQLITE-T-0557). Before,
+         * they gave the answer for an empty list. */
         append_sql(ctx, "(CASE WHEN (%s) IS NULL THEN NULL ELSE (SELECT CASE ", list_sql);
         switch (pred->pred_type) {
             case LIST_PRED_ALL:

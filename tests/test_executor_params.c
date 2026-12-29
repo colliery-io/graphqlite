@@ -159,7 +159,7 @@ static void test_match_param_filter(void)
     CU_ASSERT_PTR_NOT_NULL(result);
     CU_ASSERT_TRUE(result->success);
 
-    /* Should return exactly 1 result - only Alice */
+    /* Should return exactly 1 result: only Alice */
     CU_ASSERT_EQUAL_FATAL(get_row_count(result), 1);  /* FATAL: This is the key bug test */
 
     CU_ASSERT_TRUE(result_contains_value(result, "name", "Alice"));
@@ -334,8 +334,8 @@ static void test_null_param(void)
 
 /*
  * GitHub #96: inline relationship-pattern property filter with a parameter
- * value, e.g. MATCH ()-[r:KNOWS {tag: $t}]->(). Previously the parameter
- * was silently skipped and the filter matched every edge of the type.
+ * value, for example MATCH ()-[r:KNOWS {tag: $t}]->(). Previously the parameter
+ * was skipped without an error and the filter matched every edge of the type.
  */
 static void test_rel_inline_param_filter(void)
 {

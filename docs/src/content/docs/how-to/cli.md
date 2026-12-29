@@ -2,7 +2,7 @@
 title: Using the gqlite CLI
 ---
 
-`gqlite` is an interactive Cypher shell for querying GraphQLite databases from the command line. It supports interactive mode, multi-line statements, dot commands, and script execution.
+`gqlite` is an interactive Cypher shell that queries GraphQLite databases from the command line. It supports interactive mode, multi-line statements, dot commands, and script execution.
 
 ## Building
 
@@ -18,7 +18,7 @@ For a release build with optimizations:
 make graphqlite RELEASE=1
 ```
 
-The binary is placed at `build/gqlite`.
+The build writes the binary to `build/gqlite`.
 
 See [Building from Source](../building-from-source/) for prerequisites.
 
@@ -53,7 +53,7 @@ Usage: build/gqlite [OPTIONS] [DATABASE_FILE]
 
 ## Interactive Mode
 
-Start `gqlite` without piping stdin to enter interactive mode:
+To enter interactive mode, start `gqlite` with no input piped to stdin:
 
 ```
 GraphQLite Interactive Shell
@@ -65,7 +65,7 @@ graphqlite>
 
 ### Statement Termination
 
-All Cypher statements must end with a semicolon (`;`). `gqlite` buffers input across multiple lines until it sees a `;`.
+End each Cypher statement with a semicolon (`;`). `gqlite` buffers input across multiple lines until it reads a `;`.
 
 ```
 graphqlite> CREATE (a:Person {name: "Alice", age: 30});
@@ -81,7 +81,7 @@ Alice     30
 
 ### Multi-Line Statements
 
-Press Enter to continue a statement on the next line. A `...>` prompt indicates continuation:
+To continue a statement on the next line, press Enter. The `...>` prompt shows that the statement continues:
 
 ```
 graphqlite> MATCH (a:Person {name: "Alice"}), (b:Person {name: "Bob"})
@@ -128,7 +128,7 @@ CREATE TABLE edges (rowid INTEGER PRIMARY KEY, source_id INTEGER, target_id INTE
 
 ## Script Mode
 
-Pipe a file or inline text to `gqlite` to run a script non-interactively:
+To run a script non-interactively, pipe a file or inline text to `gqlite`:
 
 ```bash
 # Execute a script file
@@ -172,7 +172,7 @@ RETURN fof.name AS friend_of_friend;
 
 ## Worked Example: Build and Query a Graph
 
-The following session creates a small knowledge graph, queries it, and inspects statistics.
+This session creates a small knowledge graph, queries it, and shows its statistics.
 
 ### Step 1: Initialize the Database
 
@@ -264,7 +264,7 @@ Goodbye!
 
 ## Tips
 
-- Use `.tables` to see all underlying SQLite tables, which is useful for debugging the graph schema.
+- To debug the graph schema, use `.tables`. It shows all underlying SQLite tables.
 - In verbose mode (`-v`), each query prints timing and row count information.
-- The CLI loads the bundled extension automatically; no separate `GRAPHQLITE_EXTENSION_PATH` configuration is needed.
-- For large imports, use [Bulk Import](../bulk-import/) from Python rather than piping thousands of `CREATE` statements through the CLI.
+- The CLI loads the bundled extension automatically. No separate `GRAPHQLITE_EXTENSION_PATH` configuration is needed.
+- For large imports, use [Bulk Import](../bulk-import/) from Python. Do not pipe thousands of `CREATE` statements through the CLI.

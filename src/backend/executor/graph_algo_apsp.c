@@ -61,7 +61,7 @@ graph_algo_result* execute_apsp(sqlite3 *db, csr_graph *cached)
         return result;
     }
 
-    /* Allocate distance matrix - O(V²) space */
+    /* Allocate the distance matrix: O(V²) space */
     double *dist = malloc(n * n * sizeof(double));
     if (!dist) {
         if (should_free_graph) csr_graph_free(graph);
@@ -91,7 +91,7 @@ graph_algo_result* execute_apsp(sqlite3 *db, csr_graph *cached)
         }
     }
 
-    /* Floyd-Warshall main loop - O(V³) */
+    /* Floyd-Warshall main loop: O(V³) */
     for (int k = 0; k < n; k++) {
         for (int i = 0; i < n; i++) {
             double dist_ik = dist[i * n + k];

@@ -64,8 +64,8 @@ impl<'a> CypherQuery<'a> {
 
     /// Merge parameters from a JSON object.
     ///
-    /// Non-object values are silently ignored. Keys already set via
-    /// [`param`](Self::param) are overwritten by matching keys in the object.
+    /// Non-object values are ignored without an error. Matching keys in the
+    /// object overwrite keys already set via [`param`](Self::param).
     ///
     /// # Examples
     ///
@@ -89,7 +89,7 @@ impl<'a> CypherQuery<'a> {
 
     /// Execute the query and return results.
     ///
-    /// If no parameters have been set, delegates to the non-parameterized
+    /// If no parameters have been set, this uses the non-parameterized
     /// path for efficiency.
     pub fn run(self) -> Result<CypherResult> {
         if self.params.is_empty() {

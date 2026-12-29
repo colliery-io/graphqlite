@@ -167,7 +167,7 @@ class TestListSlicing:
     def test_slice_range(self, db):
         results = db.cypher("RETURN [1,2,3,4,5][1..3] AS result")
         val = results[0]["result"]
-        # Expect elements at index 1 and 2 (i.e., [2, 3])
+        # Expect elements at index 1 and 2 (that is, [2, 3])
         if isinstance(val, str):
             assert "2" in val and "3" in val
         else:
@@ -297,7 +297,7 @@ class TestIsNaN:
 
 class TestNumericRanges:
     """NaN, Infinity or an out-of-range value as an integer was undefined
-    behaviour in C; it is an error now (GQLITE-T-0499)."""
+    behaviour in C. It is an error now (GQLITE-T-0499)."""
 
     @pytest.mark.parametrize("query", [
         "RETURN toInteger(1e30) AS r",
@@ -373,8 +373,8 @@ class TestTemporalFromEpoch:
 class TestDurationIn:
     # durationInDays / durationInSeconds now return a spec-compliant
     # Duration object ({"days": …, "seconds": …, "_iso8601": …}) rather
-    # than a bare int. The pre-spec-push tests asserted int values;
-    # we now look at the corresponding Duration field.
+    # than a bare int. The pre-spec-push tests asserted int values.
+    # We now look at the corresponding Duration field.
     def test_duration_in_days(self, db):
         results = db.cypher(
             "RETURN durationInDays('2024-01-01', '2024-03-15') AS result"
@@ -683,7 +683,7 @@ class TestReturnStarEdgeCases:
 
 class TestIsNaNArgumentType:
     """isNaN() of a value that is not a number is a type error at compile
-    time (Neo4j NaNAcceptance; GQLITE-T-0518). It returned false."""
+    time (Neo4j NaNAcceptance, GQLITE-T-0518). It returned false."""
 
     @pytest.mark.parametrize("query", [
         'RETURN isNaN("foo") AS r',

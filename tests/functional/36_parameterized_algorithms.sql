@@ -3,7 +3,7 @@
 -- ========================================================================
 -- PURPOSE: Test parameter binding ($param) in graph algorithm functions
 -- COVERS:  bfs, dfs, dijkstra, astar, nodeSimilarity, knn with params
--- BUG:     GitHub Issue #27 - segfault on parameterized traversals
+-- BUG:     GitHub Issue #27: segfault on parameterized traversals
 -- ========================================================================
 
 .load ./build/graphqlite
@@ -30,7 +30,7 @@ SELECT cypher('MATCH (c:City {id: "C"}), (d:City {id: "D"}) CREATE (c)-[:ROAD {w
 SELECT '=== Setup complete ===' as section;
 
 -- =======================================================================
--- SECTION 1: BFS with parameters (GitHub Issue #27 - segfault)
+-- SECTION 1: BFS with parameters (GitHub Issue #27: segfault)
 -- =======================================================================
 SELECT '=== Section 1: BFS with parameters ===' as section;
 

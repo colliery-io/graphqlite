@@ -29,7 +29,7 @@ def main() -> None:
     g = graphqlite.graph(db_path, extension_path=ext)
     conn = g.connection
     sq = conn.sqlite_connection
-    sq.isolation_level = None                 # autocommit; BEGIN / COMMIT by hand
+    sq.isolation_level = None                 # autocommit, with BEGIN / COMMIT by hand
     sq.execute(f"PRAGMA journal_mode = {journal}")
     sq.execute("PRAGMA synchronous = FULL")
     batch = int(rnd) * 100000

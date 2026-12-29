@@ -217,7 +217,7 @@ def test_upsert_edge_multiple_types(g):
     g.upsert_edge("a", "b", {"since": 2020}, rel_type="KNOWS")
     g.upsert_edge("a", "b", {"project": "X"}, rel_type="WORKS_WITH")
 
-    # Both should exist — verify via get_all_edges count
+    # Both should exist: verify via get_all_edges count
     assert len(g.get_all_edges()) == 2
 
 
@@ -228,7 +228,7 @@ def test_upsert_edge_updates_properties(g):
     # Create edge with initial properties
     g.upsert_edge("a", "b", {"weight": 1}, rel_type="KNOWS")
 
-    # Upsert again with updated properties — should SET, not create a second edge
+    # Upsert again with updated properties. It should SET, not create a second edge
     g.upsert_edge("a", "b", {"weight": 2}, rel_type="KNOWS")
 
     # Still only one edge
@@ -700,7 +700,7 @@ def test_pagerank(g):
 
 
 def test_pagerank_dangling_node(g):
-    # #125: rank on nodes without out-edges was dropped; scores must sum to 1.
+    # #125: rank on nodes without out-edges was dropped. Scores must sum to 1.
     g.upsert_node("a", {}, label="Node")
     g.upsert_node("b", {}, label="Node")
     g.upsert_edge("a", "b", {}, rel_type="LINK")
@@ -1754,7 +1754,7 @@ def test_issue_50_startnode_endnode_same_return(g):
     result = g.query('MATCH ()-[r:K50Py]->() RETURN startNode(r).name, endNode(r).name')
     assert len(result) == 1
     row = result[0]
-    # Columns must be distinct — both values present
+    # Columns must be distinct: both values present
     values = list(row.values())
     assert "Alice" in values
     assert "Bob" in values

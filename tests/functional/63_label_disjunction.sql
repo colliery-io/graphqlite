@@ -1,7 +1,7 @@
 -- ========================================================================
--- Test 63: label disjunction (n:A|B); OPTIONAL MATCH with a left arrow
+-- Test 63: label disjunction (n:A|B), and OPTIONAL MATCH with a left arrow
 -- ========================================================================
--- PURPOSE: `MATCH (n:A|B)` matches a node with either label (GQLITE-T-0125);
+-- PURPOSE: `MATCH (n:A|B)` matches a node with either label (GQLITE-T-0125).
 --          CREATE / MERGE reject it. `OPTIONAL MATCH (p)<-[r:K]-(q)` with p
 --          bound matched nothing: the edge columns came from the positions.
 -- NOTE:    Assertions are hard: _assert has CHECK (ok = 1), so under

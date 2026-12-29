@@ -10,7 +10,7 @@ Crate: `graphqlite`
 
 ## `Connection`
 
-Low-level connection type wrapping `rusqlite::Connection` with Cypher support.
+`Connection` is a low-level connection type. It wraps `rusqlite::Connection` and adds Cypher support.
 
 ### Constructors
 
@@ -25,7 +25,7 @@ Connection::open_with_extension<P: AsRef<Path>>(path: P, ext_path: &str) -> Resu
 |--------|-------------|
 | `open` | Open or create a database at `path` |
 | `open_in_memory` | Open an in-memory database |
-| `from_rusqlite` | Wrap an existing `rusqlite::Connection`; loads the extension into it |
+| `from_rusqlite` | Wrap an existing `rusqlite::Connection` and load the extension into it |
 | `open_with_extension` | Open database and load extension from explicit path |
 
 ### Methods
@@ -46,7 +46,7 @@ Execute a Cypher query with no parameters.
 fn cypher_with_params(&self, query: &str, params: &serde_json::Value) -> Result<CypherResult>
 ```
 
-Execute a Cypher query with parameters. `params` must be a JSON object; keys correspond to `$name` placeholders.
+Execute a Cypher query with parameters. `params` must be a JSON object. Its keys correspond to `$name` placeholders.
 
 #### `Connection::cypher_rows_each`
 
@@ -57,9 +57,9 @@ where
 ```
 
 Stream a Cypher query's rows through the `cypher_rows` virtual table. `f`
-receives each `Row` as SQLite steps the result, so peak memory is one row;
-returning an error from `f` stops the scan and propagates. A write query
-without `RETURN` yields one row of modification counts.
+receives each `Row` as SQLite steps the result, so peak memory is one row. If
+`f` returns an error, the scan stops and the method returns that error. A write
+query without `RETURN` yields one row of modification counts.
 
 ```rust
 conn.cypher_rows_each("MATCH (n:Person) RETURN n.name AS name", None, |row| {
@@ -76,16 +76,19 @@ fn validate(&self, query: &str) -> Result<ValidationResult>
 ```
 
 Validate a Cypher query without executing it. The query goes through the
-scanner, the grammar and the same compile-time semantic pass `cypher()` runs
-before transform; the graph is never read or written, so validating a
-`CREATE` creates nothing. Errors that only surface during transform or
-execution (an unknown variable, for example) are not detected.
+scanner, the grammar and the same compile-time semantic pass that `cypher()`
+runs before transform. This method never reads or writes the graph, so when you
+validate a `CREATE`, it creates nothing. It does not detect errors that occur
+only during transform or execution (an unknown variable, for example).
 
-The outcome is data, not an `Err`: `ValidationResult { valid, diagnostic }`,
-where `diagnostic` is a `Diagnostic { code, message, line, column }` with
-`code` `PARSE_ERROR` (scanner or grammar; `line` and `column` are the 1-based
-location of the offending token) or `VALIDATION_ERROR` (static semantic
-violation such as `RETURN NOT 1`; no location).
+The outcome is data, not an `Err`: `ValidationResult { valid, diagnostic }`.
+`diagnostic` is a `Diagnostic { code, message, line, column }`. The `code` is one
+of these:
+
+- `PARSE_ERROR`: a scanner or grammar error. `line` and `column` are the 1-based
+  location of the token that caused the error.
+- `VALIDATION_ERROR`: a static semantic violation such as `RETURN NOT 1`. It has
+  no location.
 
 ```rust
 let v = conn.validate("MATCH (n:Person RETURN n.name")?;
@@ -100,7 +103,7 @@ if let Some(d) = v.diagnostic {
 fn cypher_builder(&self, query: &str) -> CypherQuery
 ```
 
-Return a `CypherQuery` builder for chaining parameter additions before execution.
+Return a `CypherQuery` builder. Use it to add parameters before execution.
 
 #### `Connection::execute`
 
@@ -122,7 +125,7 @@ Borrow the underlying `rusqlite::Connection`.
 
 ## `CypherQuery`
 
-Builder returned by `Connection::cypher_builder`.
+`Connection::cypher_builder` returns this builder.
 
 ```rust
 cypher_query
@@ -135,7 +138,7 @@ cypher_query
 
 ## `CypherResult`
 
-Represents the rows returned by a Cypher query.
+`CypherResult` represents the rows that a Cypher query returns.
 
 ### Methods
 
@@ -185,7 +188,7 @@ let age: Option<i64> = row.get("n.age")?;
 
 ## `Graph`
 
-High-level graph API mirroring the Python `Graph`.
+`Graph` is a high-level graph API that corresponds to the Python `Graph`.
 
 ### Constructors
 
@@ -265,7 +268,7 @@ All return `Result<Vec<T>>` where `T` is a typed result struct. See [Graph Algor
 
 ## `GraphManager`
 
-Manages named graphs stored as SQLite files in a directory.
+`GraphManager` manages named graphs, which are SQLite files in a directory.
 
 ### Constructor
 
@@ -287,13 +290,13 @@ fn query_sql(&mut self, sql: &str, graph_names: &[&str]) -> Result<Vec<Vec<rusql
 fn close(self) -> Result<()>
 ```
 
-`graph_names` must list every graph referenced by a `FROM` clause (or by table prefix in `query_sql`); an empty slice returns `Error::InvalidArgument`. Graph names must be identifiers (`^[A-Za-z_][A-Za-z0-9_]*$`); anything else returns `Error::InvalidGraphName`.
+`graph_names` must list every graph referenced by a `FROM` clause (or by table prefix in `query_sql`). An empty slice returns `Error::InvalidArgument`. Graph names must be identifiers (`^[A-Za-z_][A-Za-z0-9_]*$`). Any other name returns `Error::InvalidGraphName`.
 
 ---
 
 ## Result Types
 
-All are plain structs deriving `Debug`, `Clone`, `serde::Serialize`, `serde::Deserialize`.
+Unless noted, these are plain structs that derive `Debug`, `Clone`, `serde::Serialize`, `serde::Deserialize`.
 
 ### `ValidationResult` / `Diagnostic`
 
@@ -311,9 +314,9 @@ pub struct Diagnostic {
 }
 ```
 
-Returned by `Connection::validate` and `Graph::validate`. `Diagnostic`
-implements `Display` (`PARSE_ERROR at 1:17: ...`). These two derive `Debug`,
-`Clone`, `PartialEq`, `Eq` rather than serde traits.
+`Connection::validate` and `Graph::validate` return `ValidationResult`.
+`Diagnostic` implements `Display` (`PARSE_ERROR at 1:17: ...`). These two structs
+derive `Debug`, `Clone`, `PartialEq`, `Eq`, and not the serde traits.
 
 ### `PageRankResult`
 
@@ -479,8 +482,8 @@ pub enum Error {
 |---------|-------|
 | `Sqlite` | SQLite or rusqlite error |
 | `Json` | JSON serialization/deserialization failure |
-| `Cypher` | The extension rejected a query (parse, validation or execution). Raised by `cypher()`, the query builder, `cypher_rows_each()` and `GraphManager::query`; the string is the extension's `error` message |
-| `ExtensionNotFound` | Could not locate the extension library |
+| `Cypher` | The extension rejected a query (parse, validation or execution). Raised by `cypher()`, the query builder, `cypher_rows_each()` and `GraphManager::query`. The string is the extension's `error` message |
+| `ExtensionNotFound` | The binding could not find the extension library |
 | `TypeError` | Type mismatch when reading a column value |
 | `ColumnNotFound` | Column name not present in result |
 | `GraphError` | General graph operation failure |

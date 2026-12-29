@@ -72,7 +72,7 @@ fn test_create_node() {
         .unwrap();
 
     assert_eq!(results.len(), 1);
-    // Column names include variable prefix (e.g., n.name)
+    // Column names include the variable prefix (for example, n.name)
     assert_eq!(results[0].get::<String>("n.name").unwrap(), "Alice");
     assert_eq!(results[0].get::<i64>("n.age").unwrap(), 30);
 }
@@ -411,7 +411,7 @@ fn test_upsert_edge_multiple_types() {
     g.upsert_edge("a", "b", [("project", "X")], "WORKS_WITH")
         .unwrap();
 
-    // Both should exist — verify via get_all_edges count
+    // Both should exist: verify via get_all_edges count
     let edges = g.get_all_edges().unwrap();
     assert_eq!(edges.len(), 2);
 }
@@ -498,7 +498,7 @@ fn test_upsert_edge_updates_properties() {
     // Create edge with initial properties
     g.upsert_edge("a", "b", [("weight", 1i64)], "KNOWS").unwrap();
 
-    // Upsert again with updated properties — should SET, not create a second edge
+    // Upsert again with updated properties. It should SET, not create a second edge
     g.upsert_edge("a", "b", [("weight", 2i64)], "KNOWS").unwrap();
 
     // Still only one edge
@@ -841,7 +841,7 @@ fn test_remove_multiple_properties() {
 fn test_remove_label() {
     let conn = test_connection();
 
-    // Create node with multiple labels - use unique label to avoid conflicts
+    // Create node with multiple labels. Use a unique label to avoid conflicts
     conn.cypher("CREATE (n:RemoveLabelTest:RemoveLabelEmp:RemoveLabelMgr {name: 'Bob'})")
         .unwrap();
 
@@ -963,7 +963,7 @@ fn test_remove_nonexistent_property() {
     conn.cypher("CREATE (n:RemoveNonexistTest {name: 'Test'})")
         .unwrap();
 
-    // Remove a property that doesn't exist - should succeed without error
+    // Remove a property that does not exist. This should succeed without error
     let result = conn.cypher("MATCH (n:RemoveNonexistTest) REMOVE n.nonexistent");
     assert!(result.is_ok());
 
@@ -979,7 +979,7 @@ fn test_remove_nonexistent_property() {
 fn test_remove_no_match() {
     let conn = test_connection();
 
-    // Remove property on non-existent nodes - should succeed (0 rows affected)
+    // Remove property on non-existent nodes. This should succeed (0 rows affected)
     let result = conn.cypher("MATCH (n:NonExistentLabel) REMOVE n.property");
     assert!(result.is_ok());
 }
@@ -1388,8 +1388,8 @@ fn test_math_round() {
 fn test_math_sqrt() {
     let conn = test_connection();
 
-    // sqrt() requires SQLite to be compiled with -DSQLITE_ENABLE_MATH_FUNCTIONS
-    // which isn't always available
+    // sqrt() requires SQLite to be compiled with -DSQLITE_ENABLE_MATH_FUNCTIONS,
+    // which is not always available
     let result = conn.cypher("RETURN sqrt(16) AS result");
     if let Err(ref e) = result {
         if e.to_string().contains("no such function") {
@@ -2117,7 +2117,7 @@ fn test_manager_graph_isolation() {
             .unwrap();
     }
 
-    // Verify isolation - reopen and check each graph
+    // Verify isolation: reopen and check each graph
     {
         let social = gm.open_graph("social").unwrap();
         let social_stats = social.stats().unwrap();
@@ -2246,7 +2246,7 @@ fn test_regression_gqlite_t_0092_detach_delete_property_filter() {
 
     let stats = g.stats().expect("stats");
     // EXPECTED: 2 nodes remain
-    // ACTUAL (bug): 0 nodes remain - all deleted due to AST mutation
+    // ACTUAL (bug): 0 nodes remain, all deleted due to AST mutation
     assert_eq!(
         stats.node_count, 2,
         "Should have 2 nodes after deleting node_a"
@@ -2525,7 +2525,7 @@ fn test_bulk_insert_edges_fallback_lookup() {
     g.upsert_node("existing2", [("name", "Existing2")], "Node")
         .unwrap();
 
-    // Insert edges using empty id_map - should fall back to database lookup
+    // Insert edges using an empty id_map. The lookup should use the database
     let empty_map = std::collections::HashMap::new();
     let edges_inserted = g
         .insert_edges_bulk(
@@ -3012,7 +3012,7 @@ fn test_bulk_set_empty_map_clears() {
         .cypher("MATCH (n:SetTest) RETURN n.name, n.age")
         .unwrap();
     assert_eq!(results.len(), 1);
-    // Properties should be cleared - values come back as null
+    // Properties should be cleared: values come back as null
     let name = results[0].get::<Option<String>>("n.name").unwrap();
     let age = results[0].get::<Option<i64>>("n.age").unwrap();
     assert!(name.is_none());
@@ -3356,7 +3356,7 @@ fn test_remove_property_return() {
 }
 
 // =============================================================================
-// Spec Compliance: Tranche 1 — RETURN *, new functions
+// Spec Compliance: Tranche 1: RETURN *, new functions
 // =============================================================================
 
 #[test]
@@ -3484,7 +3484,7 @@ fn test_char_length() {
 }
 
 // =============================================================================
-// Spec Compliance: Tranche 2 — List slicing, math, stats
+// Spec Compliance: Tranche 2: List slicing, math, stats
 // =============================================================================
 
 #[test]
@@ -3527,7 +3527,7 @@ fn test_stdev() {
         let sd: f64 = r[0].get("sd").unwrap();
         assert!((sd - 15.811).abs() < 0.1);
     }
-    // If SQRT not available, query will fail — that's OK for system SQLite
+    // If SQRT is not available, the query fails. That is OK for system SQLite
 }
 
 #[test]
@@ -3547,7 +3547,7 @@ fn test_stdevp() {
 fn test_trig_functions() {
     let conn = test_connection();
 
-    // These require SQLite math functions — skip gracefully if unavailable
+    // These require SQLite math functions. Skip without a failure if unavailable
     if conn.cypher("RETURN atan2(1, 1) AS r").is_err() {
         return; // System SQLite lacks math functions
     }
@@ -3606,7 +3606,7 @@ fn test_isnan() {
 }
 
 // =============================================================================
-// Spec Compliance: Tranche 3 — Temporal and Spatial
+// Spec Compliance: Tranche 3: Temporal and Spatial
 // =============================================================================
 
 #[test]
@@ -3796,7 +3796,7 @@ fn test_negative_epoch() {
 // =============================================================================
 // Clotho Bug Report Reproduction Tests
 // These mirror the exact query patterns reported as broken from the Clotho
-// integration (v0.3.7, rusqlite 0.31). All should pass — if any fail, the
+// integration (v0.3.7, rusqlite 0.31). All should pass. If any fail, the
 // issue is in the Rust binding layer, not the C extension.
 // =============================================================================
 

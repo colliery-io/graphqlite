@@ -2,7 +2,7 @@ name: SQLite matrix
 
 # GQLITE-T-0531: the functional tests and the TCK on the oldest supported
 # SQLite (3.45.1), newer releases and the pre-release snapshot, each built
-# from the amalgamation. Weekly and on demand; it does not gate a PR.
+# from the amalgamation. It runs weekly and on demand, and does not gate a PR.
 
 on:
   schedule:

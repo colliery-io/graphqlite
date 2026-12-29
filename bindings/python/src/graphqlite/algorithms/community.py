@@ -41,7 +41,7 @@ class CommunityMixin(BaseMixin):
         Run Louvain community detection algorithm.
 
         Louvain is a fast modularity optimization algorithm that produces
-        high-quality communities. More sophisticated than label propagation.
+        high-quality communities. It is more sophisticated than label propagation.
 
         Args:
             resolution: Resolution parameter (default 1.0). Higher values

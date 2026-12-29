@@ -13,7 +13,7 @@
 #include <stdbool.h>
 #include <stdarg.h>
 
-/* MSVC compatibility - __attribute__ is GCC-specific */
+/* MSVC compatibility: __attribute__ is GCC-specific */
 #ifdef _MSC_VER
 #ifndef __attribute__
 #define __attribute__(x)
@@ -21,7 +21,7 @@
 #endif
 
 /*
- * dynamic_buffer - A growing string buffer
+ * dynamic_buffer: A growing string buffer
  *
  * Manages a dynamically-sized character buffer that grows as needed.
  * All operations handle memory allocation internally.
@@ -114,7 +114,7 @@ bool dbuf_is_empty(const dynamic_buffer *buf);
 
 /*
  * =============================================================================
- * SQL Builder - Clause-based SQL construction
+ * SQL Builder: Clause-based SQL construction
  * =============================================================================
  *
  * Builds SQL queries clause-by-clause, assembling them in correct order
@@ -129,7 +129,7 @@ typedef enum {
 } sql_join_type;
 
 /*
- * sql_builder - Structured SQL query builder
+ * sql_builder: Structured SQL query builder
  *
  * Collects SQL clauses separately, then assembles them in correct order
  * when sql_builder_to_string() is called.
@@ -139,7 +139,7 @@ typedef struct {
      * must appear BEFORE any user-written CTEs. Format: raw CTE
      * fragments ("name AS (query), ...") with no leading WITH keyword.
      * The CTE prefix emitted in front of the final SQL is a single
-     * WITH clause that concatenates pre_cte and cte when either is
+     * WITH clause. It concatenates pre_cte and cte when either is
      * non-empty, with pre_cte appearing first. */
     dynamic_buffer pre_cte;
     dynamic_buffer cte;       /* WITH RECURSIVE ... */
@@ -159,7 +159,7 @@ typedef struct {
     dynamic_buffer where;     /* WHERE conditions */
     dynamic_buffer group_by;  /* GROUP BY */
     dynamic_buffer order_by;  /* ORDER BY */
-    /* Raw-output: compound DML and other content that doesn't fit the
+    /* Raw-output: compound DML and other content that does not fit the
      * typed SELECT model. Emitted by sql_builder_to_string AFTER the
      * typed sections so "SELECT ... ; DELETE ..." flows preserve their
      * relative order. I-0039 Extension A. */
@@ -199,16 +199,16 @@ void sql_builder_reset(sql_builder *b);
 
 /*
  * Clear the finalized flag in place (I-0042 E1). Use when the caller
- * has appended additional state (joins, WHERE conditions, etc.) and
- * needs to re-emit. Does NOT clear any buffers; sql_builder_to_string
+ * has appended additional state (joins, WHERE conditions and so on) and
+ * needs to re-emit. Does NOT clear any buffers. sql_builder_to_string
  * will re-serialize the current state, including the new additions.
  */
 void sql_builder_unfinalize(sql_builder *b);
 
 /*
  * Add a SELECT expression.
- * expr: The expression (e.g., "n.id", "COUNT(*)")
- * alias: Optional alias (e.g., "node_id"), may be NULL
+ * expr: The expression (for example, "n.id", "COUNT(*)")
+ * alias: Optional alias (for example, "node_id"), may be NULL
  */
 void sql_select(sql_builder *b, const char *expr, const char *alias);
 
@@ -242,15 +242,15 @@ void sql_join_raw(sql_builder *b, const char *raw_join_sql);
 /*
  * Deferred JOIN section (T-0268).
  *
- * sql_join_deferred appends raw JOIN SQL (e.g. the three LEFT JOINs an
- * aggregate on a property needs) to a side buffer that is NOT part of
+ * sql_join_deferred appends raw JOIN SQL (for example, the three LEFT JOINs
+ * an aggregate on a property needs) to a side buffer that is NOT part of
  * sql_builder_to_string output. The clause that owns the current
  * projection consumes it:
  *   - sql_builder_flush_deferred_joins moves the text onto the end of
  *     the JOIN section and clears it (RETURN).
- *   - sql_builder_get_deferred_joins returns the raw text (NULL when
- *     empty; valid until the builder is modified) for callers that
- *     assemble a CTE body themselves (WITH); pair with
+ *   - sql_builder_get_deferred_joins returns the raw text for callers
+ *     that assemble a CTE body themselves (WITH). The text is NULL when
+ *     empty, and valid until the builder is modified. Pair it with
  *     sql_builder_clear_deferred_joins.
  * Fragments are kept in call order and are not deduplicated.
  */
@@ -385,7 +385,7 @@ bool sql_builder_has_from(sql_builder *b);
 
 /*
  * =============================================================================
- * Write Builder - INSERT/UPDATE/DELETE statement construction
+ * Write Builder: INSERT/UPDATE/DELETE statement construction
  * =============================================================================
  * Functions to build write statements that can integrate with sql_builder
  * for SELECT subqueries.
@@ -393,13 +393,13 @@ bool sql_builder_has_from(sql_builder *b);
 
 /* Conflict resolution for INSERT statements */
 typedef enum {
-    SQL_INSERT_NORMAL,       /* INSERT INTO - fail on conflict */
-    SQL_INSERT_OR_REPLACE,   /* INSERT OR REPLACE - update on conflict */
-    SQL_INSERT_OR_IGNORE     /* INSERT OR IGNORE - skip on conflict */
+    SQL_INSERT_NORMAL,       /* INSERT INTO: fail on conflict */
+    SQL_INSERT_OR_REPLACE,   /* INSERT OR REPLACE: update on conflict */
+    SQL_INSERT_OR_IGNORE     /* INSERT OR IGNORE: skip on conflict */
 } sql_insert_mode;
 
 /*
- * write_builder - Structured SQL write statement builder
+ * write_builder: Structured SQL write statement builder
  *
  * Builds INSERT, UPDATE, DELETE statements that can include
  * SELECT subqueries from sql_builder.
@@ -429,8 +429,8 @@ void write_builder_reset(write_builder *wb);
 /*
  * Add an INSERT statement with literal VALUES.
  * table: Target table name
- * columns: Comma-separated column names (e.g., "node_id, key_id, value")
- * values: Comma-separated values (e.g., "1, 2, 'hello'")
+ * columns: Comma-separated column names (for example, "node_id, key_id, value")
+ * values: Comma-separated values (for example, "1, 2, 'hello'")
  * mode: Conflict resolution mode
  */
 void write_insert_values(write_builder *wb, sql_insert_mode mode,
@@ -456,7 +456,7 @@ void write_delete(write_builder *wb, const char *table, const char *where_condit
 /*
  * Add a DELETE with subquery.
  * table: Target table name
- * id_column: Column to match (e.g., "node_id")
+ * id_column: Column to match (for example, "node_id")
  * subquery: SELECT statement that returns IDs to delete
  */
 void write_delete_where_in(write_builder *wb, const char *table,

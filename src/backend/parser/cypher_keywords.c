@@ -7,7 +7,7 @@
 /* Define KEYWORD macro to build the keyword table */
 #define KEYWORD(name, token, category) {name, token, category},
 
-/* The keyword table - must be sorted alphabetically for binary search */
+/* The keyword table. It must be sorted alphabetically for binary search */
 const CypherKeyword CypherKeywordTable[] = {
 #include "parser/cypher_kwlist.h"
 };

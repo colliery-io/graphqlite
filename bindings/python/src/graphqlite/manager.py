@@ -17,8 +17,7 @@ class GraphManager:
     """
     Manager for multiple graph databases in a directory.
 
-    Provides ergonomic multi-graph management using separate SQLite files
-    per graph, with cross-graph query support via ATTACH.
+    Each graph is a separate SQLite file. Cross-graph queries use ATTACH.
 
     Example:
         >>> from graphqlite import graphs
@@ -54,10 +53,10 @@ class GraphManager:
         """
         Get the file path for a graph, validating the name first.
 
-        Graph names are plain identifiers (``^[A-Za-z_][A-Za-z0-9_]*$``) --
-        they become both a file name under ``base_path`` and the schema name
-        in ``ATTACH DATABASE ... AS name``. The resolved path is additionally
-        required to stay inside ``base_path`` (GitHub #111).
+        Graph names are plain identifiers (``^[A-Za-z_][A-Za-z0-9_]*$``).
+        They become both a file name under ``base_path`` and the schema name
+        in ``ATTACH DATABASE ... AS name``. The resolved path must also
+        stay inside ``base_path`` (GitHub #111).
 
         Raises:
             ValueError: If the name is not a valid identifier or would
@@ -146,7 +145,7 @@ class GraphManager:
             Graph instance
 
         Raises:
-            FileNotFoundError: If graph doesn't exist
+            FileNotFoundError: If graph does not exist
 
         Example:
             >>> social = gm.open("social")
@@ -169,7 +168,7 @@ class GraphManager:
 
     def open_or_create(self, name: str) -> Graph:
         """
-        Open a graph, creating it if it doesn't exist.
+        Open a graph, creating it if it does not exist.
 
         Args:
             name: Graph name
@@ -192,7 +191,7 @@ class GraphManager:
             name: Graph name
 
         Raises:
-            FileNotFoundError: If graph doesn't exist
+            FileNotFoundError: If graph does not exist
 
         Example:
             >>> gm.drop("old_graph")
@@ -229,12 +228,12 @@ class GraphManager:
         Execute a cross-graph Cypher query.
 
         Uses the FROM clause syntax to query across multiple graphs. Every
-        graph named in a FROM clause must be listed in ``graphs`` so it can be
-        attached to the coordinator connection; the binding does not parse
-        the query to discover them.
+        graph named in a FROM clause must be listed in ``graphs``, so that it
+        can be attached to the coordinator connection. The binding does not
+        parse the query to discover them.
 
-        Note: Open graph connections are committed before the query runs
-        to ensure their changes are visible to the coordinator.
+        Note: Open graph connections are committed before the query runs,
+        so that their changes are visible to the coordinator.
 
         Args:
             cypher: Cypher query with FROM clauses specifying graphs
@@ -329,7 +328,7 @@ class GraphManager:
         """
         Execute a raw SQL query across attached graphs.
 
-        For power users who need direct SQL access to cross-graph data.
+        For users who need direct SQL access to cross-graph data.
 
         Args:
             sql: SQL query with graph-prefixed table names
@@ -385,7 +384,7 @@ class GraphManager:
         return self
 
     def __exit__(self, exc_type, exc_val, exc_tb) -> None:
-        """Context manager exit - close all connections."""
+        """Context manager exit: close all connections."""
         self.close()
 
     def __iter__(self) -> Iterator[str]:

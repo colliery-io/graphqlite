@@ -5,11 +5,11 @@
 # also update one of:
 #   - docs/testing/semantic-coverage-matrix.md
 #   - tests/functional/*.sql
-#   - carry a `skip-coverage-matrix` label (handled by the CI job, not this
-#     script; locally this is bypass-by-env).
+#   - carry a `skip-coverage-matrix` label (the CI job handles this, not this
+#     script. For a local run, bypass by env).
 #
 # Locally:     BASE_REF=main scripts/check-coverage-matrix.sh
-# In CI:       set BASE_REF to the PR base; label check happens in the job.
+# In CI:       set BASE_REF to the PR base. The label check happens in the job.
 
 set -euo pipefail
 

@@ -5,7 +5,7 @@
 #include <stdbool.h>
 #include "graphqlite_sqlite.h"
 
-/* AGType value types - simplified from Apache AGE */
+/* AGType value types, simplified from Apache AGE */
 typedef enum agtype_value_type
 {
     /* Scalar types */
@@ -15,7 +15,7 @@ typedef enum agtype_value_type
     AGTV_INTEGER,
     AGTV_FLOAT,
     AGTV_BOOL,
-    AGTV_JSON,      /* Raw JSON string — serialized without quoting */
+    AGTV_JSON,      /* Raw JSON string, serialized without quoting */
     AGTV_VERTEX,
     AGTV_EDGE,
     AGTV_PATH,

@@ -20,7 +20,7 @@ static int is_null_value(const char *val) {
     return val == NULL || strcmp(val, "null") == 0 || strcmp(val, "NULL") == 0;
 }
 
-/* Setup function - create test database */
+/* Setup function: create test database */
 static int setup_executor_remove_suite(void)
 {
     /* Create in-memory database for testing */
@@ -362,13 +362,13 @@ static void test_remove_nonexistent_property(void)
         const char *create_query = "CREATE (n:RemoveNonexistTest {name: \"Test\"})";
         execute_and_verify(executor, create_query, true, "CREATE for nonexistent REMOVE test");
 
-        /* Try to remove a property that doesn't exist */
+        /* Try to remove a property that does not exist */
         const char *remove_query = "MATCH (n:RemoveNonexistTest) REMOVE n.nonexistent";
         cypher_result *remove_result = cypher_executor_execute(executor, remove_query);
         CU_ASSERT_PTR_NOT_NULL(remove_result);
 
         if (remove_result) {
-            /* Should succeed even though property doesn't exist */
+            /* Should succeed even though property does not exist */
             CU_ASSERT_TRUE(remove_result->success);
             if (!remove_result->success) {
                 printf("REMOVE nonexistent property should not error: %s\n", remove_result->error_message);

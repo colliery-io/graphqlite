@@ -28,7 +28,7 @@ static bool dbuf_ensure_capacity(dynamic_buffer *buf, size_t needed)
         return true;
     }
 
-    /* Calculate new capacity - double until sufficient */
+    /* Calculate the new capacity: double it until it is sufficient */
     size_t new_capacity = buf->capacity;
     if (new_capacity == 0) {
         new_capacity = DBUF_INITIAL_CAPACITY;
@@ -96,7 +96,7 @@ void dbuf_append(dynamic_buffer *buf, const char *str)
     if (str_len == 0) return;
 
     if (!dbuf_ensure_capacity(buf, str_len)) {
-        return; /* Allocation failure - silently fail */
+        return; /* Allocation failure: fail silently */
     }
 
     memcpy(buf->data + buf->len, str, str_len);
@@ -112,7 +112,7 @@ void dbuf_append_char(dynamic_buffer *buf, char c)
     if (!buf) return;
 
     if (!dbuf_ensure_capacity(buf, 1)) {
-        return; /* Allocation failure - silently fail */
+        return; /* Allocation failure: fail silently */
     }
 
     buf->data[buf->len] = c;
@@ -154,10 +154,10 @@ char *escape_sql_string(const char *str)
     return result;
 }
 
-/* escape_sql_string into one of 16 per-thread buffers, for a key used inline
- * in a printf-style SQL build (GQLITE-T-0414: some property keys reached SQL
- * unescaped, so a key with an apostrophe broke the query). The result is
- * valid until 16 later calls on the same thread. */
+/* escape_sql_string into one of 16 per-thread buffers, for a key used inline in
+ * a printf-style SQL build. GQLITE-T-0414: some property keys reached SQL
+ * unescaped, so a key with an apostrophe broke the query. The result is valid
+ * until 16 later calls on the same thread. */
 const char *sql_esc_tmp(const char *s)
 {
     static GQL_THREAD_LOCAL char *ring[16];
@@ -185,7 +185,7 @@ void dbuf_vappendf(dynamic_buffer *buf, const char *fmt, va_list args)
     if (needed == 0) return; /* Nothing to append */
 
     if (!dbuf_ensure_capacity(buf, (size_t)needed)) {
-        return; /* Allocation failure - silently fail */
+        return; /* Allocation failure: fail silently */
     }
 
     /* Now format into the buffer */
@@ -480,7 +480,7 @@ void sql_join_raw(sql_builder *b, const char *raw_join_sql)
 }
 
 /*
- * Deferred JOIN section (T-0268) — see sql_builder.h.
+ * Deferred JOIN section (T-0268). See sql_builder.h.
  */
 void sql_join_deferred(sql_builder *b, const char *raw_join_sql)
 {
@@ -598,11 +598,12 @@ void sql_order_by(sql_builder *b, const char *expr, bool desc)
         dbuf_append(&b->order_by, ", ");
     }
 
-    /* Cypher orderability: sort first by type rank so mixed types order
-     * map<node<rel<list<path<string<bool<number<NaN<null (GQLITE-T-0340),
-     * then by the within-type key. `_gql_order_key` additionally makes
-     * time/datetime strings sort by UTC instant and lists sort by Cypher
-     * list semantics; pass-through for other types. */
+    /* Cypher orderability: sort first by type rank, then by the within-type
+     * key. The type rank makes mixed types order
+     * map<node<rel<list<path<string<bool<number<NaN<null (GQLITE-T-0340).
+     * `_gql_order_key` also makes time/datetime strings sort by UTC instant,
+     * and makes lists sort by Cypher list semantics. It passes other types
+     * through. */
     const char *dir = desc ? " DESC" : "";
     dbuf_append(&b->order_by, "_gql_order_rank(");
     dbuf_append(&b->order_by, expr);
@@ -647,7 +648,7 @@ void sql_cte(sql_builder *b, const char *name, const char *query, bool recursive
     if (!b || !name || !query) return;
 
     if (b->cte_count == 0) {
-        /* First CTE - add WITH keyword */
+        /* First CTE: add the WITH keyword */
         if (recursive) {
             dbuf_append(&b->cte, "WITH RECURSIVE ");
         } else {
@@ -658,24 +659,23 @@ void sql_cte(sql_builder *b, const char *name, const char *query, bool recursive
         dbuf_append(&b->cte, ", ");
     }
 
-    /* A CTE whose body calls a non-deterministic function (rand() ->
-     * RANDOM()) must be MATERIALIZED: SQLite otherwise treats a multiply-
-     * referenced CTE as a view and re-evaluates RANDOM() per reference, so a
-     * WITH-projected random list yields a DIFFERENT value at each use (e.g.
-     * none()/any() over it see different lists — Quantifier9/11/12). Gating on
-     * RANDOM() keeps recursive/UNWIND CTEs untouched. Non-recursive only
-     * (MATERIALIZED is invalid on a recursive CTE). */
+    /* A CTE whose body calls a non-deterministic function (rand() -> RANDOM())
+     * must be MATERIALIZED. Otherwise SQLite treats a CTE with more than one
+     * reference as a view and evaluates RANDOM() again for each reference. A
+     * WITH-projected random list then yields a DIFFERENT value at each use (for
+     * example, none()/any() over it see different lists: Quantifier9/11/12).
+     * The gate on RANDOM() leaves recursive/UNWIND CTEs untouched.
+     * Non-recursive only (MATERIALIZED is invalid on a recursive CTE). */
     bool materialize = !recursive && strstr(query, "RANDOM(") != NULL;
     dbuf_appendf(&b->cte, "%s AS %s(%s)", name, materialize ? "MATERIALIZED " : "", query);
     b->cte_count++;
 }
 
 /*
- * Add a pre-CTE definition (T-0267). Pre-CTEs appear in the final SQL
- * before any sql_cte() entries. Stored as raw "name AS (query)"
- * fragments separated by ", " — sql_builder_to_string is responsible
- * for emitting the WITH/WITH RECURSIVE keyword and merging with user
- * CTEs into a single WITH clause.
+ * Add a pre-CTE definition (T-0267). Pre-CTEs appear in the final SQL before
+ * any sql_cte() entries. They are stored as raw "name AS (query)" fragments
+ * separated by ", ". sql_builder_to_string emits the WITH/WITH RECURSIVE
+ * keyword and merges them with user CTEs into a single WITH clause.
  */
 void sql_pre_cte(sql_builder *b, const char *name, const char *query, bool recursive)
 {
@@ -684,7 +684,7 @@ void sql_pre_cte(sql_builder *b, const char *name, const char *query, bool recur
     if (b->pre_cte_count > 0) {
         dbuf_append(&b->pre_cte, ", ");
     }
-    /* MATERIALIZED when the body is non-deterministic — see sql_cte(). */
+    /* MATERIALIZED when the body is non-deterministic. See sql_cte(). */
     bool materialize = !recursive && strstr(query, "RANDOM(") != NULL;
     dbuf_appendf(&b->pre_cte, "%s AS %s(%s)", name, materialize ? "MATERIALIZED " : "", query);
     b->pre_cte_count++;
@@ -731,20 +731,19 @@ char *sql_builder_to_string(sql_builder *b)
     }
 
     /* T-0312 (E3): need at least SELECT items, FROM clause, OR raw_output
-     * content. Pure-DML queries (write-only: SET / DELETE / REMOVE /
-     * CREATE without RETURN) populate raw_output but never call
-     * sql_from / sql_select; previously their finalize would return
-     * NULL and fall back to the explicit drain shim in
-     * cypher_transform_query. Now sql_builder_to_string emits
-     * raw_output directly, removing the need for the shim. */
+     * content. Pure-DML queries (write-only: SET / DELETE / REMOVE / CREATE
+     * without RETURN) populate raw_output but never call sql_from / sql_select.
+     * Before this change, their finalize returned NULL and fell back to the
+     * explicit drain shim in cypher_transform_query. Now sql_builder_to_string
+     * emits raw_output directly, so the shim is not needed. */
     if (b->select_count == 0 && dbuf_is_empty(&b->from) &&
         dbuf_is_empty(&b->raw_output)) {
         return NULL;
     }
 
-    /* T-0312 (E3): pure-DML path — no SELECT/FROM, only raw_output.
-     * Emit raw_output alone (no SELECT prefix) so prepare_v2 sees a
-     * valid DML statement. */
+    /* T-0312 (E3): pure-DML path, with no SELECT/FROM and only raw_output. Emit
+     * raw_output alone (no SELECT prefix) so that prepare_v2 sees a valid DML
+     * statement. */
     if (b->select_count == 0 && dbuf_is_empty(&b->from)) {
         dynamic_buffer dml_only; dbuf_init(&dml_only);
         const char *raw = dbuf_get(&b->raw_output);
@@ -811,7 +810,7 @@ char *sql_builder_to_string(sql_builder *b)
     } else if (b->limit >= 0) {
         dbuf_appendf(&result, " LIMIT %d", b->limit);
     } else if (b->offset >= 0 || b->offset_expr) {
-        /* SQLite requires LIMIT before OFFSET - use -1 for unlimited */
+        /* SQLite requires LIMIT before OFFSET. Use -1 for unlimited. */
         dbuf_append(&result, " LIMIT -1");
     }
 
@@ -822,11 +821,11 @@ char *sql_builder_to_string(sql_builder *b)
         dbuf_appendf(&result, " OFFSET %d", b->offset);
     }
 
-    /* Raw-output appendage (I-0039 Extension A) — compound DML
-     * statements emitted by transform_set/delete/remove. Prefix with
-     * `; ` when both a SELECT body and raw DML are present so the two
-     * statements parse as separate sqlite3 statements (otherwise
-     * `... FROM tableINSERT INTO ...` is a syntax error). */
+    /* Append the raw output (I-0039 Extension A): compound DML statements
+     * emitted by transform_set/delete/remove. When both a SELECT body and raw
+     * DML are present, prefix with `; ` so that the two parse as separate
+     * sqlite3 statements. Without the prefix, `... FROM tableINSERT INTO ...`
+     * is a syntax error. */
     if (!dbuf_is_empty(&b->raw_output)) {
         const char *raw = dbuf_get(&b->raw_output);
         /* Skip leading whitespace to test the first meaningful char. */
@@ -843,10 +842,9 @@ char *sql_builder_to_string(sql_builder *b)
 }
 
 /*
- * Build a subquery (SELECT/FROM/JOIN/WHERE) WITHOUT CTEs.
- * Use this when the result will become the body of a new CTE.
- * CTEs are NOT included - they should be preserved in the builder
- * and merged with the parent query's CTEs later.
+ * Build a subquery (SELECT/FROM/JOIN/WHERE) WITHOUT CTEs. Use this when the
+ * result will become the body of a new CTE. CTEs are NOT included. Preserve
+ * them in the builder and merge them with the CTEs of the parent query later.
  */
 char *sql_builder_to_subquery(sql_builder *b)
 {

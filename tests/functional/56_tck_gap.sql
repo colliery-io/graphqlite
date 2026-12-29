@@ -63,7 +63,7 @@ INSERT INTO _assert SELECT 'path forwarded through WITH',
 INSERT INTO _assert SELECT 'NULL map key keeps its spelling',
     json(cypher('RETURN keys({null: 1, NULL: 2}) AS k')) = json('[{"k":["null","NULL"]}]');
 
--- Writes: MERGE gives a row per match; MATCH and OPTIONAL MATCH after a write.
+-- Writes: MERGE gives a row per match. MATCH and OPTIONAL MATCH after a write.
 SELECT cypher('CREATE (:M56 {k: 1}), (:M56 {k: 1})') as setup3;
 INSERT INTO _assert SELECT 'MERGE gives a row per match',
     json_array_length(cypher('MERGE (n:M56 {k: 1}) RETURN n.k AS k')) = 2;
@@ -75,7 +75,7 @@ INSERT INTO _assert SELECT 'OPTIONAL MATCH after a write',
 INSERT INTO _assert SELECT 'aggregating WITH after a write',
     json_extract(cypher('UNWIND [1, 2, 2] AS x CREATE (:A56 {v: x}) WITH collect(DISTINCT x) AS xs RETURN size(xs) AS s'), '$[0].s') = 2;
 
--- A bound relationship list in a variable-length pattern; DELETE then CREATE.
+-- A bound relationship list in a variable-length pattern. DELETE then CREATE.
 SELECT cypher('CREATE (:L56 {n: 1})-[:Y56]->(:L56 {n: 2})-[:Y56]->(:L56 {n: 3})') as setup4;
 INSERT INTO _assert SELECT 'bound relationship list',
     json(cypher('MATCH ()-[r1:Y56]->()-[r2:Y56]->() WITH [r1, r2] AS rs LIMIT 1 MATCH (a)-[rs*]->(b) RETURN a.n AS a, b.n AS b'))

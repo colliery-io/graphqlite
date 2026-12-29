@@ -2,8 +2,8 @@
 -- Test 94: max() and min() keep the type of their input (GQLITE-T-0475)
 -- ========================================================================
 -- PURPOSE: with a grouping key the RETURN goes through the sorter, which
---          drops subtypes, and the hidden tag of max()/min() was
---          _gql_typetag() alone: no tag for text, so the string "2" was
+--          drops subtypes. The hidden tag of max()/min() was
+--          _gql_typetag() alone: no tag for text. So the string "2" was
 --          shown as the number 2, and max() of booleans as 1. A string is
 --          now tagged 'text' (unless it is JSON) and a boolean 'bool'.
 --          Found by the metamorphic harness.

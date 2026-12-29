@@ -63,7 +63,7 @@ static void create_degree_test_graph(cypher_executor *executor)
     if (result) cypher_result_free(result);
 }
 
-/* Setup function - create executor with test data */
+/* Setup function: create executor with test data */
 static int setup_degree_suite(void)
 {
     int rc = sqlite3_open(":memory:", &test_db);

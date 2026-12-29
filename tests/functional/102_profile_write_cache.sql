@@ -2,7 +2,7 @@
 -- Test 102: PROFILE of a write marks the cached graph stale (GQLITE-T-0444)
 -- ========================================================================
 -- PURPOSE: PROFILE put the run's write counts in its row but not on the
---          result, where the executor looks for writes, so after
+--          result, where the executor looks for writes. So after
 --          gql_load_graph() a PROFILE CREATE left the cached algorithm graph
 --          as it was: CALL pageRank() did not see the new nodes. The counts
 --          are now on the result too.

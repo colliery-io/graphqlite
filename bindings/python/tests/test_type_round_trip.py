@@ -1,9 +1,9 @@
 """Value types round-trip through every write path and every read path.
 
 A value written by one path must come back with the same type from every
-read path: 1 stays an integer, 1.5 a float, true a boolean, and the text
-'123' a string. #122, #123, #124, #128 and GQLITE-T-0386..0388 each broke
-this on one path (GQLITE-T-0397).
+read path. For example, 1 stays an integer, 1.5 a float, true a boolean, and
+the text '123' a string. #122, #123, #124, #128 and GQLITE-T-0386..0388 each
+broke this on one path (GQLITE-T-0397).
 
 The comparison is strict on type: True is not 1, and 2.0 is not 2.
 """

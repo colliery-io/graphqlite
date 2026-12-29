@@ -3,7 +3,7 @@
  *
  * A* Shortest Path Algorithm Implementation
  *
- * A* is a heuristic-guided pathfinding algorithm that extends Dijkstra's algorithm.
+ * A* is a pathfinding algorithm that extends Dijkstra's algorithm with a heuristic.
  * It uses f(n) = g(n) + h(n) where:
  *   - g(n) = actual cost from start to n
  *   - h(n) = heuristic estimate from n to goal

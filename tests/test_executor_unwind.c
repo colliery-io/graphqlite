@@ -16,7 +16,7 @@
 static sqlite3 *test_db = NULL;
 static cypher_executor *executor = NULL;
 
-/* Setup function - create test database */
+/* Setup function: create test database */
 static int setup_executor_unwind_suite(void)
 {
     /* Create in-memory database for testing */
@@ -342,7 +342,7 @@ static void test_unwind_param_merge(void)
         CU_ASSERT_TRUE(verify->success);
         CU_ASSERT_EQUAL(verify->row_count, 2);
         if (verify->row_count >= 1) {
-            /* The id values must not be NULL — that's the bug */
+            /* The id values must not be NULL. A NULL is the bug */
             CU_ASSERT_PTR_NOT_NULL(verify->data[0][0]);
         }
         if (verify->row_count == 2 && verify->data[0][0] && verify->data[1][0]) {
@@ -381,7 +381,7 @@ static void test_unwind_literal_set_binding(void)
         CU_ASSERT_TRUE(verify->success);
         CU_ASSERT_EQUAL(verify->row_count, 2);
         if (verify->row_count == 2) {
-            /* The values must not be NULL — that's the bug */
+            /* The values must not be NULL. A NULL is the bug */
             CU_ASSERT_PTR_NOT_NULL(verify->data[0][0]);
             CU_ASSERT_PTR_NOT_NULL(verify->data[1][0]);
             if (verify->data[0][0] && verify->data[1][0]) {
@@ -396,11 +396,11 @@ static void test_unwind_literal_set_binding(void)
 /* Initialize the UNWIND executor test suite */
 
 /* ============================================================
- * #124: UNWIND values keep their type; row.key reads a map
+ * #124: UNWIND values keep their type, and row.key reads a map
  * ============================================================ */
 
 /* Run `writes` (each with `params`, may be NULL) on a fresh graph, then
- * `query`; return column 0 of all rows joined with ','. Caller frees. */
+ * `query`. Return column 0 of all rows joined with ','. Caller frees. */
 static char *unwind_fresh(const char **writes, const char *params, const char *query)
 {
     sqlite3 *db = NULL;
@@ -572,7 +572,7 @@ static char *first_cell(cypher_executor *ex, const char *q)
 }
 
 /* #134: a property key made inside a rolled-back transaction must not stay
- * in the key cache; the next key gets the same id. */
+ * in the key cache. The next key gets the same id. */
 static void test_rollback_property_keys(void)
 {
     sqlite3 *db = NULL;
@@ -679,8 +679,8 @@ static void test_unwind_match_rel_set(void)
     }
 }
 
-/* #136: UNWIND ... MERGE ... SET without RETURN runs the SET; values keep
- * their types; null removes the property. */
+/* #136: UNWIND ... MERGE ... SET without RETURN runs the SET. Values keep
+ * their types, and null removes the property. */
 static void test_unwind_merge_set_types(void)
 {
     const char *w[] = {
@@ -910,8 +910,8 @@ static void test_create_with_unwind_create(void)
     ASSERT_UNWIND(w2, NULL, "MATCH (n) RETURN count(n)", "4");
 }
 
-/* GQLITE-T-0426: MERGE that matches several entities gives a row for each;
- * MATCH / OPTIONAL MATCH after a write; MERGE binds a path. */
+/* GQLITE-T-0426: MERGE that matches several entities gives a row for each.
+ * MATCH / OPTIONAL MATCH after a write. MERGE binds a path. */
 static void test_merge_fan_out_and_tail_match(void)
 {
     const char *w[] = {"CREATE (a:A), (b:B) CREATE (a)-[:T1]->(b), (b)-[:T2]->(a)", NULL};
@@ -977,7 +977,7 @@ static void test_unwind_scope(void)
     sqlite3_close(db);
 }
 
-/* GQLITE-T-0389: CALL of an algorithm; errors for an unknown output and an
+/* GQLITE-T-0389: CALL of an algorithm. Errors for an unknown output and an
  * unknown procedure. */
 static void call_expect_error(const char *query, const char *detail)
 {

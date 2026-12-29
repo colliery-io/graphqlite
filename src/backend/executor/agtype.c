@@ -1,5 +1,5 @@
 /*
- * AGType implementation - simplified from Apache AGE for SQLite
+ * AGType implementation, simplified from Apache AGE for SQLite
  */
 
 #include <stdio.h>
@@ -157,7 +157,7 @@ agtype_value* agtype_value_create_bool(bool bool_val)
     return val;
 }
 
-/* Create a raw JSON agtype value — serialized without quoting */
+/* Create a raw JSON agtype value, serialized without quotes */
 agtype_value* agtype_value_create_json(const char* json_str)
 {
     if (!json_str) return agtype_value_create_null();
@@ -289,7 +289,7 @@ agtype_value* agtype_value_from_vertex_json(sqlite3 *db, const char *json)
         sqlite3_finalize(stmt);
     }
 
-    /* Extract labels array as JSON string (e.g., '["A","B","C"]') */
+    /* Extract the labels array as a JSON string (for example '["A","B","C"]') */
     const char *label_sql = "SELECT json_extract(?, '$.labels')";
     if (sqlite3_prepare_v2(db, label_sql, -1, &stmt, NULL) == SQLITE_OK) {
         sqlite3_bind_text(stmt, 1, json, -1, SQLITE_STATIC);
@@ -302,7 +302,8 @@ agtype_value* agtype_value_from_vertex_json(sqlite3 *db, const char *json)
         sqlite3_finalize(stmt);
     }
 
-    /* Extract properties as key/value pairs — use json_each type column to detect arrays/objects */
+    /* Extract properties as key/value pairs. Use the json_each type column to
+     * detect arrays/objects. */
     const char *props_sql = "SELECT key, value, type FROM json_each(json_extract(?, '$.properties'))";
     if (sqlite3_prepare_v2(db, props_sql, -1, &stmt, NULL) == SQLITE_OK) {
         sqlite3_bind_text(stmt, 1, json, -1, SQLITE_STATIC);
@@ -344,7 +345,7 @@ agtype_value* agtype_value_from_vertex_json(sqlite3 *db, const char *json)
         sqlite3_finalize(stmt);
     }
 
-    /* Create the vertex value — label is already a JSON array string */
+    /* Create the vertex value. The label is already a JSON array string. */
     agtype_value *val = malloc(sizeof(agtype_value));
     if (!val) {
         for (int i = 0; i < num_pairs; i++) {
@@ -368,7 +369,7 @@ agtype_value* agtype_value_from_vertex_json(sqlite3 *db, const char *json)
         free(pairs);
     }
 
-    /* label ownership transferred to val, don't free */
+    /* val owns the label from here, so do not free it */
     return val;
 }
 
@@ -401,7 +402,8 @@ agtype_value* agtype_value_from_edge_json(sqlite3 *db, const char *json)
         sqlite3_finalize(stmt);
     }
 
-    /* Extract properties — use json_each type column to detect arrays/objects */
+    /* Extract properties. Use the json_each type column to detect
+     * arrays/objects. */
     const char *props_sql = "SELECT key, value, type FROM json_each(json_extract(?, '$.properties'))";
     if (sqlite3_prepare_v2(db, props_sql, -1, &stmt, NULL) == SQLITE_OK) {
         sqlite3_bind_text(stmt, 1, json, -1, SQLITE_STATIC);
@@ -485,7 +487,7 @@ agtype_value* agtype_value_copy(agtype_value *src)
             dst->val.boolean = src->val.boolean;
             break;
         default:
-            /* For complex types, just copy the value (shallow) */
+            /* For complex types, copy the value (shallow) */
             dst->val = src->val;
             break;
     }
@@ -1014,7 +1016,7 @@ char* agtype_value_to_string(agtype_value *val)
             break;
 
         case AGTV_JSON:
-            /* Raw JSON — output without quoting */
+            /* Raw JSON: output without quotes */
             result = strdup(val->val.string.val);
             break;
 
@@ -1023,7 +1025,8 @@ char* agtype_value_to_string(agtype_value *val)
             strbuf sb;
             strbuf_init(&sb, 256);
 
-            /* Use "labels" as array per OpenCypher spec — entity.label stores JSON array string */
+            /* Use "labels" as an array, per the OpenCypher spec. entity.label
+             * stores a JSON array string. */
             strbuf_appendf(&sb, "{\"id\": %lld, \"labels\": %s, \"properties\": {",
                 (long long)val->val.entity.id,
                 (val->val.entity.label && strlen(val->val.entity.label) > 0) ? val->val.entity.label : "[]");

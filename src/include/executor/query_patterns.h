@@ -53,7 +53,7 @@
 #include "executor/cypher_executor.h"
 
 /*
- * Clause presence flags - bitmask for query analysis
+ * Clause presence flags: bitmask for query analysis
  */
 typedef enum {
     CLAUSE_NONE        = 0,
@@ -135,12 +135,12 @@ const query_pattern *get_pattern_registry(void);
 
 /*
  * Convert clause flags to a human-readable string.
- * Returns a static buffer - not thread-safe, for debugging only.
+ * Returns a static buffer. It is not thread-safe: use it for debugging only.
  */
 const char *clause_flags_to_string(clause_flags flags);
 
 /*
- * Main dispatch function - replaces the if-else chain.
+ * Main dispatch function. Replaces the if-else chain.
  * Analyzes query, finds matching pattern, and executes handler.
  */
 int dispatch_query_pattern(

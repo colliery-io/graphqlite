@@ -13,7 +13,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-/* Hash table size for node ID lookups - should be prime and larger than expected node count */
+/* Hash table size for node ID lookups. It should be prime and larger than the expected node count */
 #define HASH_TABLE_SIZE 1000003
 
 /* Simple hash function for integer keys */
@@ -33,7 +33,7 @@ static inline int find_node_by_user_id(csr_graph *graph, const char *user_id)
 }
 
 /*
- * Min-heap for priority queue algorithms (Dijkstra, A*, etc.)
+ * Min-heap for priority queue algorithms (Dijkstra, A* and so on)
  */
 typedef struct {
     int node;

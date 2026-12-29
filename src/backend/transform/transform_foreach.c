@@ -21,8 +21,8 @@
 /*
  * Transform a FOREACH clause to SQL.
  *
- * The challenge with FOREACH is that SQL doesn't have an imperative loop construct.
- * We transform FOREACH using a CTE approach:
+ * The challenge with FOREACH is that SQL does not have an imperative loop
+ * construct. We transform FOREACH using a CTE approach:
  *
  * FOREACH (x IN [1,2,3] | CREATE (n {val: x}))
  * becomes:
@@ -49,7 +49,7 @@ int transform_foreach_clause(cypher_transform_context *ctx, cypher_foreach *fore
         return -1;
     }
 
-    /* Check for nested FOREACH - not yet supported */
+    /* Check for nested FOREACH, which is not supported yet */
     for (int i = 0; i < foreach->body->count; i++) {
         ast_node *clause = foreach->body->items[i];
         if (clause && clause->type == AST_NODE_FOREACH) {
@@ -119,7 +119,7 @@ int transform_foreach_clause(cypher_transform_context *ctx, cypher_foreach *fore
         }
         dbuf_append(&cte_query, ")");
     } else if (foreach->list_expr->type == AST_NODE_IDENTIFIER) {
-        /* Variable reference - assume it's a JSON array already */
+        /* Variable reference: assume that it is a JSON array already */
         cypher_identifier *id = (cypher_identifier*)foreach->list_expr;
         const char *alias = transform_var_get_alias(ctx->var_ctx, id->name);
         if (alias) {

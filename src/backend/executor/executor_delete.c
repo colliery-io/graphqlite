@@ -12,9 +12,9 @@
 #include "parser/cypher_debug.h"
 #include "runtime/gql_error.h"
 
-/* Perf review F5: entity JSON is passed through as text, so DELETE reads the
- * id and kind straight from the object. json_object() emits the id first and
- * then either "labels" (node) or "type" (edge), with no whitespace. */
+/* Perf review F5: entity JSON is passed through as text, so DELETE reads the id
+ * and kind directly from the object. json_object() emits the id first. Then it
+ * emits either "labels" (node) or "type" (edge), with no whitespace. */
 static bool entity_ref_from_json(const char *txt, int64_t *id_out, bool *is_edge_out)
 {
     if (!txt || txt[0] != '{') return false;
@@ -30,10 +30,10 @@ static bool entity_ref_from_json(const char *txt, int64_t *id_out, bool *is_edge
     return false;
 }
 
-/* Build a synthetic `RETURN v1, v2, ...` over the variables named by the
- * DELETE items, so the MATCH can be executed once and the bound entities read
- * from the result (entity JSON pass-through, perf review F5). Caller frees
- * with free_delete_synthetic_return(). */
+/* Build a synthetic `RETURN v1, v2, ...` over the variables that the DELETE
+ * items name. The MATCH can then be executed once, and the bound entities are
+ * read from the result (entity JSON pass-through, perf review F5). The caller
+ * frees it with free_delete_synthetic_return(). */
 static cypher_return *build_delete_synthetic_return(cypher_delete *delete_clause)
 {
     cypher_return *synthetic_return = calloc(1, sizeof(cypher_return));
@@ -74,11 +74,11 @@ static void free_delete_synthetic_return(cypher_return *synthetic_return)
     free(synthetic_return);
 }
 
-/* GQLITE-T-0253: does the MATCH bind at least one non-null entity for any
- * of the DELETE targets? Used before a RETURN that reads data of a deleted
- * variable: openCypher raises EntityNotFound: DeletedEntityAccess only when
- * an entity was actually deleted (a null from an OPTIONAL MATCH miss is just
- * null). Returns 1 if bound, 0 if nothing is bound, -1 on error. */
+/* GQLITE-T-0253: does the MATCH bind at least one non-null entity for any of
+ * the DELETE targets? Used before a RETURN that reads data of a deleted
+ * variable. openCypher raises EntityNotFound: DeletedEntityAccess only when an
+ * entity was actually deleted. A null from an OPTIONAL MATCH miss is only null.
+ * Returns 1 if bound, 0 if nothing is bound, -1 on error. */
 int delete_targets_bound(cypher_executor *executor, cypher_match *match,
                          cypher_delete *delete_clause)
 {
@@ -113,12 +113,12 @@ int delete_targets_bound(cypher_executor *executor, cypher_match *match,
     return bound;
 }
 
-/* GQLITE-T-0254: a DELETE statement is applied as a whole. The targets of
- * every item/row are collected (deduplicated) first; without DETACH every
- * node target is checked for incident relationships that the same statement
- * does not also delete; only then are relationships deleted, then nodes. A
- * ConstraintVerificationFailed therefore leaves the graph unchanged, and
- * `DELETE a, r` works regardless of the item order. */
+/* GQLITE-T-0254: a DELETE statement is applied as a whole. First, the targets
+ * of every item/row are collected (deduplicated). Without DETACH, every node
+ * target is then checked for incident relationships that the same statement
+ * does not also delete. Only then are relationships deleted, and nodes after
+ * them. A ConstraintVerificationFailed therefore leaves the graph unchanged,
+ * and `DELETE a, r` works regardless of the item order. */
 typedef struct delete_target_set {
     int64_t *node_ids; int node_count; int node_cap;
     int64_t *edge_ids; int edge_count; int edge_cap;
@@ -152,9 +152,9 @@ static void target_set_free(delete_target_set *set)
     memset(set, 0, sizeof(*set));
 }
 
-/* First relationship incident to node_id that is not itself a delete target,
- * or -1 when there is none (or on a SQL error, which the delete step will
- * surface). */
+/* First relationship incident to node_id that is not itself a delete target, or
+ * -1 when there is none. A SQL error also gives -1, and the delete step then
+ * reports the error. */
 static int64_t find_connected_edge_not_deleted(cypher_executor *executor, int64_t node_id,
                                                const delete_target_set *set)
 {
@@ -183,8 +183,8 @@ static void set_delete_connected_node_error(cypher_result *result, int64_t node_
     set_result_error_ex(result, msg, GQL_ERR_EXECUTION, 0, 0);
 }
 
-/* Verify (no DETACH) and apply the collected targets: relationships first,
- * then nodes. Returns 0 on success; -1 with result error set otherwise. */
+/* Verify (no DETACH) and apply the collected targets: relationships first, then
+ * nodes. Returns 0 on success. Returns -1 with the result error set otherwise. */
 static int apply_delete_targets(cypher_executor *executor, const delete_target_set *set,
                                 bool detach, cypher_result *result,
                                 int *deleted_nodes, int *deleted_edges)
@@ -229,10 +229,10 @@ int execute_match_delete_query(cypher_executor *executor, cypher_match *match, c
 
     CYPHER_DEBUG("Executing MATCH+DELETE query");
 
-    /* Following AGE's approach: execute MATCH first to get a result set,
-     * then iterate through each row and delete the specified entities.
-     * Note: We don't transform MATCH here - execute_match_return_query does that.
-     * Transforming twice would mutate the AST (GQLITE-T-0092). */
+    /* Following AGE's approach: execute MATCH first to get a result set, then
+     * iterate through each row and delete the specified entities. Note: MATCH
+     * is not transformed here, because execute_match_return_query does that. A
+     * second transform would mutate the AST (GQLITE-T-0092). */
 
     /* Create a synthetic RETURN clause for the variables to delete */
     cypher_return *synthetic_return = build_delete_synthetic_return(delete_clause);
@@ -262,11 +262,11 @@ int execute_match_delete_query(cypher_executor *executor, cypher_match *match, c
                 if (!match_result->column_names[col] ||
                     strcmp(match_result->column_names[col], item->variable) != 0) continue;
 
-                /* Found the variable's column - get the entity. The agtype cell
-                 * is set only for legacy id-only values; entity JSON is passed
-                 * through as text (perf review F5), so derive the id/kind from
-                 * the JSON in that case. A NULL cell (OPTIONAL MATCH miss) is
-                 * skipped. */
+                /* Found the variable's column, so get the entity. The agtype
+                 * cell is set only for legacy id-only values. Entity JSON is
+                 * passed through as text (perf review F5), so derive the
+                 * id/kind from the JSON in that case. A NULL cell (OPTIONAL
+                 * MATCH miss) is skipped. */
                 int64_t entity_id = -1;
                 bool entity_is_edge = false;
                 bool entity_known = false;
@@ -313,13 +313,12 @@ int execute_match_delete_query(cypher_executor *executor, cypher_match *match, c
     return 0;
 }
 
-/* I-0042 E4: DELETE operations against a pre-captured variable map.
- * The caller is responsible for populating var_map (via
- * bind_match_clause_into_varmap or similar). This function only does
- * the per-id deletion side — no MATCH execution, no AST mutation, no
- * synthetic RETURN. Mirrors the shape of execute_set_operations /
- * execute_remove_operations so handle_match_delete can follow the
- * same two-pass pattern. */
+/* I-0042 E4: DELETE operations against a pre-captured variable map. The caller
+ * must populate var_map (with bind_match_clause_into_varmap or similar). This
+ * function does only the per-id deletion: no MATCH execution, no AST mutation,
+ * no synthetic RETURN. It mirrors the shape of execute_set_operations /
+ * execute_remove_operations, so handle_match_delete can follow the same
+ * two-pass pattern. */
 int execute_delete_operations(cypher_executor *executor,
                               cypher_delete *del,
                               variable_map *var_map,

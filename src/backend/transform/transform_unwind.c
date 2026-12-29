@@ -13,9 +13,9 @@
 #include "transform/sql_builder.h"
 #include "parser/cypher_debug.h"
 
-/* GQLITE-A-0007: the type tag column of an UNWIND CTE. json_each.value
- * gives a JSON boolean as 1/0 and a list as text; the tag keeps the type
- * so a read of the variable restores it (_gql_retag). */
+/* GQLITE-A-0007: the type tag column of an UNWIND CTE. json_each.value gives a
+ * JSON boolean as 1/0 and a list as text. The tag keeps the type, so that a
+ * read of the variable restores it (_gql_retag). */
 #define UNWIND_TAG_COL "value__gqlt"
 
 /* A list or map of literals only (nested lists and maps too). */
@@ -36,9 +36,9 @@ static bool unwind_ast_is_constant(ast_node *n)
     }
     return false;
 }
-/* The source of an UNWIND: a list unwinds to its elements, null to no row,
- * any other value to one row of itself (`UNWIND x` with x = 'e' failed with
- * "malformed JSON"; GQLITE-T-0520). */
+/* The source of an UNWIND. A list unwinds to its elements, null to no row, and
+ * any other value to one row of itself. (`UNWIND x` with x = 'e' failed with
+ * "malformed JSON": GQLITE-T-0520.) */
 static void append_unwind_src(dynamic_buffer *b, const char *v)
 {
     dbuf_appendf(b, "json_each(CASE WHEN (%s) IS NULL THEN NULL "
@@ -52,11 +52,11 @@ static void append_unwind_src(dynamic_buffer *b, const char *v)
     "WHEN 'array' THEN 'json' WHEN 'object' THEN 'json' WHEN 'text' THEN 'text' END) AS " UNWIND_TAG_COL
 
 /* Declared in executor/executor_internal.h. Re-declared here to avoid a
- * cross-layer include from transform → executor internals. */
+ * cross-layer include of executor internals from the transform layer. */
 extern char *serialize_ast_to_json(ast_node *expr);
 
 /**
- * Transform UNWIND clause - expands list into rows
+ * Transform UNWIND clause: expands a list into rows
  *
  * UNWIND [1, 2, 3] AS x RETURN x
  * ->
@@ -105,10 +105,10 @@ int transform_unwind_clause(cypher_transform_context *ctx, cypher_unwind *unwind
      * in scope so we can carry them through the UNWIND CTE. Without this,
      * `WITH 1 AS a UNWIND [1,2] AS x RETURN a, x` errors out because the
      * UNWIND drops `a` from the var context. */
-    /* T-0333 (Unwind1 [12]): if UNWIND source is an identifier referencing
-     * a list-of-nodes/edges (e.g. `collect(n)`), capture the inner kind
-     * before the var-ctx reset so we can rebind the unwound alias with the
-     * proper kind. */
+    /* T-0333 (Unwind1 [12]): if the UNWIND source is an identifier that
+     * references a list of nodes/edges (for example `collect(n)`), capture the
+     * inner kind before the var-ctx reset. We can then rebind the unwound alias
+     * with the proper kind. */
     var_kind unwind_inner_kind = VAR_KIND_PROJECTED;
     if (unwind->expr && unwind->expr->type == AST_NODE_IDENTIFIER) {
         cypher_identifier *id = (cypher_identifier*)unwind->expr;
@@ -161,16 +161,15 @@ int transform_unwind_clause(cypher_transform_context *ctx, cypher_unwind *unwind
             const char *alias = v->source_expr ? v->source_expr : v->table_alias;
             if (!alias) continue;
             /* For post-WITH node/edge vars, table_alias is the id column
-             * reference (alias_is_id is true). For pre-WITH node/edge
-             * vars (just-emitted MATCH), table_alias is the SQL table
-             * alias and we can't carry those through an UNWIND CTE —
-             * skip them. */
+             * reference (alias_is_id is true). For pre-WITH node/edge vars
+             * (just-emitted MATCH), table_alias is the SQL table alias. We
+             * cannot carry those through an UNWIND CTE, so skip them. */
             bool splice_only = false;
             char id_ref[300];
             if ((v->kind == VAR_KIND_NODE || v->kind == VAR_KIND_EDGE) && !v->alias_is_id) {
-                /* GQLITE-T-0416: a named MATCH entity is carried by its id
-                 * when the MATCH tables are spliced into the UNWIND CTE
-                 * (MATCH (n) UNWIND n.l AS x RETURN n.id, x). */
+                /* GQLITE-T-0416: a named MATCH entity is carried by its id when
+                 * the MATCH tables are spliced into the UNWIND CTE. Example:
+                 * MATCH (n) UNWIND n.l AS x RETURN n.id, x. */
                 if (strncmp(v->name, "_gql_default_alias_", 19) == 0 ||
                     strncmp(v->name, "__unnamed", 9) == 0 || v->cte_name) continue;
                 snprintf(id_ref, sizeof(id_ref), "%s.id", alias);
@@ -188,8 +187,8 @@ int transform_unwind_clause(cypher_transform_context *ctx, cypher_unwind *unwind
     }
 
     /*
-     * Build inner SQL from builder state directly.
-     * This avoids the SELECT * pattern - we explicitly build the subquery.
+     * Build inner SQL from builder state directly. We explicitly build the
+     * subquery, which avoids the SELECT * pattern.
      */
     char *inner_sql = NULL;
     char *saved_cte = NULL;
@@ -246,18 +245,18 @@ int transform_unwind_clause(cypher_transform_context *ctx, cypher_unwind *unwind
      * this stays empty and behavior is unchanged. */
     dynamic_buffer carry_cols;
     dbuf_init(&carry_cols);
-    /* Alternate carry-cols form for the function-call / subscript /
-     * binary-op branch, which splices the inner FROM tables directly
-     * (so var refs in the unwound expression stay in scope) and thus
-     * cannot reference `_prev` — uses the original `<table>.<col>`
-     * alias instead. T-0305. */
+    /* Alternate carry-cols form for the function-call / subscript / binary-op
+     * branch. That branch splices the inner FROM tables directly, so that var
+     * refs in the unwound expression stay in scope. It thus cannot reference
+     * `_prev`, and uses the original `<table>.<col>` alias instead. T-0305. */
     dynamic_buffer carry_cols_orig;
     dbuf_init(&carry_cols_orig);
     bool has_carry = (carry_count > 0 && inner_sql && strlen(inner_sql) > 0);
     if (has_carry) {
         for (int i = 0; i < carry_count; i++) {
-            /* Projected variables' table_alias is typically `<cte>.<col>`;
-             * we just need the column name when sourcing from _prev. */
+            /* The table_alias of a projected variable is typically
+             * `<cte>.<col>`. We need only the column name when sourcing from
+             * _prev. */
             const char *col = sql_ref_column(carry_aliases[i]);
             if (!carry_splice_only[i]) {
               char _ib2[128];
@@ -277,11 +276,11 @@ int transform_unwind_clause(cypher_transform_context *ctx, cypher_unwind *unwind
         }
     }
 
-    /* UNWIND null / UNWIND [] → zero rows (openCypher spec). The CTE still
-     * carries the prior variables, as a non-empty list does, so later
-     * clauses can name them (GQLITE-T-0457): splice the prior FROM tables
-     * when it is a plain SELECT, else source the carried columns from
-     * _prev. A false condition keeps it empty. */
+    /* UNWIND null / UNWIND [] gives zero rows (openCypher spec). The CTE still
+     * carries the prior variables, as a non-empty list does, so later clauses
+     * can name them (GQLITE-T-0457). Splice the prior FROM tables when it is a
+     * plain SELECT, else source the carried columns from _prev. A false
+     * condition keeps it empty. */
     bool no_rows =
         (unwind->expr->type == AST_NODE_LITERAL &&
          ((cypher_literal *)unwind->expr)->literal_type == LITERAL_NULL) ||
@@ -313,11 +312,12 @@ int transform_unwind_clause(cypher_transform_context *ctx, cypher_unwind *unwind
         /* List literal: use UNION ALL approach */
         cypher_list *list = (cypher_list*)unwind->expr;
 
-        /* When the list elements reference bound MATCH variables (e.g.
-         * `UNWIND [n, r, p, ...]` — ReturnOrderBy1 [11], Comparison2 [3]),
-         * each UNION arm must splice the prior MATCH's FROM tables so those
-         * aliases stay in scope (and so cardinality matches the surrounding
-         * scope). Mirrors the function-call branch's splice handling. */
+        /* The list elements can reference bound MATCH variables (for example
+         * `UNWIND [n, r, p, ...]`: ReturnOrderBy1 [11], Comparison2 [3]). Each
+         * UNION arm must then splice the prior MATCH's FROM tables, so that
+         * those aliases stay in scope (and so that cardinality matches the
+         * surrounding scope). This mirrors the splice handling of the
+         * function-call branch. */
         bool list_splicable = (inner_sql && strlen(inner_sql) > 0 &&
                                strncmp(inner_sql, "SELECT * FROM ", 14) == 0);
         const char *list_where = list_splicable ? top_level_where(inner_sql) : NULL;
@@ -359,11 +359,11 @@ int transform_unwind_clause(cypher_transform_context *ctx, cypher_unwind *unwind
                     }
                 } else if ((item->type == AST_NODE_MAP || item->type == AST_NODE_LIST) &&
                            unwind_ast_is_constant(item)) {
-                    /* Nested map/list item of literals — serialize to JSON and
-                     * emit as a JSON literal so downstream property access can
-                     * use json_extract(_unwind_N.value, '$.key')
+                    /* Nested map/list item of literals: serialize to JSON and
+                     * emit as a JSON literal, so that downstream property
+                     * access can use json_extract(_unwind_N.value, '$.key')
                      * (GQLITE-T-0185). One that reads a variable is an
-                     * expression below: serialized, `{a: n.v}` was
+                     * expression below. When it was serialized, `{a: n.v}` was
                      * {a: null} (GQLITE-T-0483). */
                     char *json_str = serialize_ast_to_json(item);
                     if (json_str) {
@@ -378,8 +378,8 @@ int transform_unwind_clause(cypher_transform_context *ctx, cypher_unwind *unwind
                         dbuf_append(&cte_query, "NULL");
                     }
                 } else {
-                    /* General expression (function call, identifier, etc.) —
-                     * transform to SQL and emit inline. */
+                    /* General expression (function call, identifier, and so
+                     * on): transform to SQL and emit inline. */
                     char *saved_buffer = ctx->sql_buffer;
                     size_t saved_size = ctx->sql_size;
                     size_t saved_capacity = ctx->sql_capacity;
@@ -392,9 +392,10 @@ int transform_unwind_clause(cypher_transform_context *ctx, cypher_unwind *unwind
                         ctx->sql_size = 0;
                         ctx->sql_capacity = temp_capacity;
                         /* A path variable as a list element must materialize as
-                         * a self-contained {nodes,rels} object — the executor's
+                         * a self-contained {nodes,rels} object. The executor's
                          * elem_ids post-hydration only reaches top-level RETURN
-                         * columns, not values buried in an UNWIND row. (T-0340 sub-C) */
+                         * columns, not values inside an UNWIND row. (T-0340
+                         * sub-C) */
                         bool saved_ehp = ctx->emit_hydrated_path;
                         ctx->emit_hydrated_path = true;
                         if (transform_expression(ctx, item) == 0 && ctx->sql_buffer[0]) {
@@ -403,8 +404,8 @@ int transform_unwind_clause(cypher_transform_context *ctx, cypher_unwind *unwind
                             ok = true;
                         }
                         ctx->emit_hydrated_path = saved_ehp;
-                        /* append_sql may realloc; free what ctx->sql_buffer
-                         * now points to, not the original temp_buffer. */
+                        /* append_sql may realloc. Free what ctx->sql_buffer now
+                         * points to, not the original temp_buffer. */
                         free(ctx->sql_buffer);
                         ctx->sql_buffer = saved_buffer;
                         ctx->sql_size = saved_size;
@@ -474,7 +475,8 @@ int transform_unwind_clause(cypher_transform_context *ctx, cypher_unwind *unwind
             }
         }
     } else if (unwind->expr->type == AST_NODE_IDENTIFIER) {
-        /* Variable reference - assume it's a list variable from previous clause */
+        /* Variable reference: assume that it is a list variable from the
+         * previous clause */
         cypher_identifier *id = (cypher_identifier*)unwind->expr;
         const char *alias = transform_var_get_alias(ctx->var_ctx, id->name);
 
@@ -482,9 +484,9 @@ int transform_unwind_clause(cypher_transform_context *ctx, cypher_unwind *unwind
         if (has_carry) dbuf_append(&cte_query, dbuf_get(&carry_cols));
         dbuf_append(&cte_query, " FROM ");
 
-        /* When the unwound variable IS a carried-through projection, source
-         * it from `_prev` (the subquery alias) rather than its original CTE
-         * alias — the original CTE isn't in the new FROM clause directly. */
+        /* When the unwound variable IS a carried-through projection, source it
+         * from `_prev` (the subquery alias) rather than its original CTE alias.
+         * The original CTE is not in the new FROM clause directly. */
         const char *json_each_arg = alias ? alias : id->name;
         char prev_arg[128];
         if (has_carry && alias) {
@@ -509,10 +511,11 @@ int transform_unwind_clause(cypher_transform_context *ctx, cypher_unwind *unwind
          * MATCH prefix as _prev without the spliced variables, so
          * `MATCH (n) UNWIND $rows AS row ... n` failed with
          * "no such column: n". */
-        /* Function call that returns a list (e.g., range(), keys(), etc.),
-         * subscript expression (qrows[p]), binary op (list concat), or a
-         * property (GQLITE-T-0416: its own branch read only the text table
-         * through an alias out of scope, so `MATCH (n) UNWIND n.l` failed). */
+        /* A function call that returns a list (for example range() or keys()),
+         * a subscript expression (qrows[p]), a binary op (list concat), or a
+         * property. (GQLITE-T-0416: the property had its own branch, which read
+         * only the text table through an alias out of scope, so
+         * `MATCH (n) UNWIND n.l` failed.) */
         /* Transform the function expression to SQL, then use json_each on the result */
 
         /* Save current SQL buffer state */
@@ -551,7 +554,7 @@ int transform_unwind_clause(cypher_transform_context *ctx, cypher_unwind *unwind
         /* Capture the transformed function SQL */
         char *func_sql = strdup(ctx->sql_buffer);
 
-        /* Restore original buffer. append_sql may realloc; free what
+        /* Restore original buffer. append_sql may realloc. Free what
          * ctx->sql_buffer now points to, not the original temp_buffer. */
         free(ctx->sql_buffer);
         ctx->sql_buffer = saved_buffer;
@@ -641,7 +644,7 @@ int transform_unwind_clause(cypher_transform_context *ctx, cypher_unwind *unwind
     dbuf_free(&cte_query);
     ctx->cte_count++;
 
-    /* Clear old variables - UNWIND creates a new scope */
+    /* Clear old variables. UNWIND creates a new scope. */
     transform_var_ctx_reset(ctx->var_ctx);
 
     /* Restore the carried variables we captured pre-reset, now pointing
@@ -687,9 +690,9 @@ int transform_unwind_clause(cypher_transform_context *ctx, cypher_unwind *unwind
     if (unwind_inner_kind == VAR_KIND_NODE || unwind_inner_kind == VAR_KIND_EDGE) {
         /* collect() hydrates each element to a full JSON object
          * ({id,labels,properties}), so the unwound value is an object, not a
-         * raw id. Bind the entity's alias to json_extract(value,'$.id') so it
-         * behaves like any other post-WITH alias_is_id entity: edge joins
-         * constrain on the id, RETURN re-hydrates from the DB by id, and
+         * raw id. Bind the entity's alias to json_extract(value,'$.id'), so
+         * that it behaves like any other post-WITH alias_is_id entity. Edge
+         * joins constrain on the id, RETURN re-hydrates from the DB by id, and
          * property access resolves through the id. */
         char id_source[300];
         snprintf(id_source, sizeof(id_source),
@@ -707,7 +710,8 @@ int transform_unwind_clause(cypher_transform_context *ctx, cypher_unwind *unwind
         transform_var_set_tag(ctx->var_ctx, unwind->alias, tag_ref);
     }
 
-    /* Set up FROM for the outer query — SELECT columns are added by RETURN clause */
+    /* Set up FROM for the outer query. The RETURN clause adds the SELECT
+     * columns. */
     sql_from(ctx->unified_builder, cte_name, NULL);
 
     free(inner_sql);

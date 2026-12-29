@@ -1,6 +1,6 @@
 //! Batch operations for Graph.
 //!
-//! These methods provide convenient batch upsert operations using Cypher MERGE semantics.
+//! These methods provide batch upsert operations that use Cypher MERGE semantics.
 //! For high-performance atomic batch inserts, use the bulk insert methods instead.
 
 use super::Graph;
@@ -15,8 +15,8 @@ impl Graph {
     ///
     /// # Note
     ///
-    /// This method does NOT provide atomicity - if an operation fails partway
-    /// through, earlier operations will have already completed. For atomic
+    /// This method does NOT provide atomicity. If an operation fails partway
+    /// through, earlier operations have already completed. For atomic
     /// batch inserts, use [`insert_nodes_bulk`](Self::insert_nodes_bulk) instead.
     ///
     /// # Example
@@ -52,8 +52,8 @@ impl Graph {
     ///
     /// # Note
     ///
-    /// This method does NOT provide atomicity - if an operation fails partway
-    /// through, earlier operations will have already completed. For atomic
+    /// This method does NOT provide atomicity. If an operation fails partway
+    /// through, earlier operations have already completed. For atomic
     /// batch inserts, use [`insert_edges_bulk`](Self::insert_edges_bulk) instead.
     ///
     /// # Example

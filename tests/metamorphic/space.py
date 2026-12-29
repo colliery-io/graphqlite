@@ -1,7 +1,7 @@
 """Dimensions of the generated cases, the chooser, and covering arrays.
 
 The generator asks a Chooser for each choice by dimension name. In random
-mode the chooser picks at random; in cover mode it takes the value from a
+mode the chooser picks at random. In cover mode it takes the value from a
 row of a covering array, so every pair of values (and every triple of the
 CORE dimensions) is run at least once per relation.
 """

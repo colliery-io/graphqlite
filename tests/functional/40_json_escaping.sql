@@ -2,7 +2,7 @@
 -- Test 40: JSON escaping of control characters in the text result path
 -- ========================================================================
 -- PURPOSE: cypher() output must be valid JSON even when a string value
---          contains newlines, tabs, or other control characters, and the
+--          contains newlines, tabs, or other control characters. The
 --          EXPLAIN output (multi-line) must be parseable (perf review C1).
 --          Also asserts the SQL shapes introduced by perf findings F1/F2.
 -- ASSERT:  json_extract('FAIL', '$') raises "malformed JSON" on mismatch so

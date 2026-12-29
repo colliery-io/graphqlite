@@ -60,10 +60,10 @@ class PathsMixin(BaseMixin):
         lon_prop: str | None = None
     ) -> dict:
         """
-        Find shortest path using A* algorithm with heuristic guidance.
+        Find the shortest path using the A* algorithm with heuristic guidance.
 
         A* extends Dijkstra's algorithm with a heuristic function that
-        estimates distance to the target, making it faster when node
+        estimates the distance to the target. This makes it faster when node
         coordinates are available.
 
         Args:

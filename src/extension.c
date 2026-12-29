@@ -11,7 +11,7 @@
 #include <time.h>
 #include <stdbool.h>
 
-/* MSYS2/MinGW's <time.h> doesn't expose `timegm`; the Microsoft CRT
+/* The <time.h> of MSYS2/MinGW does not expose `timegm`. The Microsoft CRT
  * equivalent is `_mkgmtime`. Provide a portable alias so the temporal
  * UDFs compile on Windows. */
 #if defined(_WIN32) || defined(__MINGW32__) || defined(__MINGW64__)
@@ -59,8 +59,8 @@ typedef struct {
  * its CSR-cache pointer in sync. Shared by cypher() and cypher_rows. */
 /* Append `s` to buf at off as the inside of a JSON string: quote, backslash
  * and control characters escaped. Column names are Cypher aliases and can hold
- * any character (GQLITE-T-0396). Returns the new offset; never writes past
- * size - 1. */
+ * any character (GQLITE-T-0396). Returns the new offset. Never writes past
+ * `size - 1`. */
 static size_t json_put_escaped(char *buf, size_t size, size_t off, const char *s)
 {
     for (; s && *s; s++) {
@@ -93,9 +93,9 @@ static size_t json_put_escaped(char *buf, size_t size, size_t off, const char *s
 }
 
 /* Bytes a column name can take in the JSON output, escaped, per row. */
-/* A JSON result text that grows as it is written (GQLITE-T-0496). The
- * result writer sized one buffer up front and wrote with
- * offset += snprintf(...): a null cell was not in the size, so a result with
+/* A JSON result text that grows as it is written (GQLITE-T-0496).
+ * Previously the result writer sized one buffer up front and wrote with
+ * offset += snprintf(...). A null cell was not in the size, so a result with
  * many null cells wrote past the buffer (heap overflow, found by the fuzzer). */
 typedef struct {
     char *p;
@@ -137,7 +137,7 @@ static void jw_escaped(json_writer *w, const char *s)
     w->p[w->off] = '\0';
 }
 
-/* Hand the text to SQLite and free it; an allocation failure is an error. */
+/* Hand the text to SQLite and free it. An allocation failure is an error. */
 static void jw_result(sqlite3_context *context, json_writer *w)
 {
     if (w->oom || !w->p)
@@ -184,7 +184,7 @@ static void simple_test_func(sqlite3_context *context, int argc, sqlite3_value *
     sqlite3_result_text(context, "GraphQLite extension loaded successfully!", -1, SQLITE_STATIC);
 }
 
-/* Cypher function - full implementation with cached executor */
+/* Cypher function: full implementation with cached executor */
 static void graphqlite_cypher_func(sqlite3_context *context, int argc, sqlite3_value **argv) {
     if (argc < 1 || argc > 2) {
         graphqlite_result_error(context, "cypher() requires 1 or 2 arguments: (query) or (query, params_json)", GQL_ERR_VALIDATION);
@@ -206,7 +206,7 @@ static void graphqlite_cypher_func(sqlite3_context *context, int argc, sqlite3_v
     const char *params_json = NULL;
     if (argc == 2) {
         if (sqlite3_value_type(argv[1]) == SQLITE_NULL) {
-            /* NULL is allowed - treat as no params */
+            /* NULL is allowed: treat it as no params */
         } else if (sqlite3_value_type(argv[1]) != SQLITE_TEXT) {
             graphqlite_result_error(context, "cypher() second argument (params) must be JSON text or NULL", GQL_ERR_VALIDATION);
             return;
@@ -215,7 +215,7 @@ static void graphqlite_cypher_func(sqlite3_context *context, int argc, sqlite3_v
         }
     }
 
-    /* Get per-connection cache from user data; the executor is created on
+    /* Get the per-connection cache from user data. The executor is created on
      * first use and shared with the cypher_rows virtual table. */
     connection_cache *cache = (connection_cache *)sqlite3_user_data(context);
     cypher_executor *executor = cache_get_executor(cache);
@@ -232,7 +232,7 @@ static void graphqlite_cypher_func(sqlite3_context *context, int argc, sqlite3_v
         result = cypher_executor_execute(executor, query);
     }
     if (!result) {
-        /* Don't free cached executor on error */
+        /* Do not free the cached executor on error */
         graphqlite_result_error(context, "Failed to execute cypher query", GQL_ERR_EXECUTION);
         return;
     }
@@ -242,10 +242,10 @@ static void graphqlite_cypher_func(sqlite3_context *context, int argc, sqlite3_v
         if (result->row_count > 0 && result->use_agtype && result->agtype_data) {
             /* Use AGE-compatible format */
             if (result->row_count == 1 && result->column_count == 1) {
-                /* Single result - wrap with column name for consistent format.
-                 * T-0309: when agtype cell is unset (varlen edge JSON array
+                /* Single result: wrap with column name for consistent format.
+                 * T-0309: when the agtype cell is unset (varlen edge JSON array
                  * lives in result->data verbatim), agtype_value_to_string(NULL)
-                 * returns 'null' — we want the text data instead. */
+                 * returns 'null'. We want the text data instead. */
                 int use_text_fallback = (result->agtype_data[0][0] == NULL &&
                                           result->data && result->data[0] && result->data[0][0]);
                 char *agtype_str = use_text_fallback ? NULL : agtype_value_to_string(result->agtype_data[0][0]);
@@ -270,7 +270,7 @@ static void graphqlite_cypher_func(sqlite3_context *context, int argc, sqlite3_v
                     sqlite3_result_text(context, "[{\"result\": null}]", -1, SQLITE_STATIC);
                 }
             } else {
-                /* Multiple results - return as JSON array */
+                /* Multiple results: return as JSON array */
                 json_writer w = {0};
 
                 jw_puts(&w, "[");
@@ -279,7 +279,7 @@ static void graphqlite_cypher_func(sqlite3_context *context, int argc, sqlite3_v
                     if (row > 0) jw_puts(&w, ",");
 
                     if (result->column_count == 1) {
-                        /* Single column - wrap with column name for consistent format */
+                        /* Single column: wrap with column name for consistent format */
                         jw_puts(&w, "{\"");
                         if (result->column_names && result->column_names[0]) {
                             jw_escaped(&w, result->column_names[0]);
@@ -287,10 +287,10 @@ static void graphqlite_cypher_func(sqlite3_context *context, int argc, sqlite3_v
                             jw_puts(&w, "result");
                         }
                         jw_puts(&w, "\":");
-                        /* T-0309: when agtype cell unset (varlen edge JSON
+                        /* T-0309: when the agtype cell is unset (varlen edge JSON
                          * array in result->data), fall back to text data
                          * verbatim. agtype_value_to_string(NULL) returns
-                         * 'null' — so the fallback must check the agtype
+                         * 'null', so the fallback must check the agtype
                          * pointer itself, not the rendered string. */
                         if (result->agtype_data[row][0] == NULL &&
                             result->data && result->data[row] && result->data[row][0]) {
@@ -309,7 +309,7 @@ static void graphqlite_cypher_func(sqlite3_context *context, int argc, sqlite3_v
                         }
                         jw_puts(&w, "}");
                     } else {
-                        /* Multiple columns - create object */
+                        /* Multiple columns: create an object */
                         jw_puts(&w, "{");
                         for (int col = 0; col < result->column_count; col++) {
                             if (col > 0) jw_puts(&w, ",");
@@ -326,9 +326,9 @@ static void graphqlite_cypher_func(sqlite3_context *context, int argc, sqlite3_v
                             jw_puts(&w, "\":");
 
                             /* T-0309: agtype_value_to_string(NULL) returns
-                             * 'null' — so the text-fallback path must be
-                             * gated on agtype_data being NULL, not the
-                             * return value. */
+                             * 'null'. The text-fallback path must therefore
+                             * be gated on agtype_data being NULL, not on
+                             * the return value. */
                             if (result->agtype_data[row][col] == NULL &&
                                 result->data && result->data[row] && result->data[row][col]) {
                                 const char *txt = result->data[row][col];
@@ -385,7 +385,7 @@ static void graphqlite_cypher_func(sqlite3_context *context, int argc, sqlite3_v
                         }
 
                         /* GQLITE-A-0007: a cell known to be a string is
-                         * quoted even when it looks like JSON; a JSON cell
+                         * quoted even when it looks like JSON. A JSON cell
                          * is raw. Untagged text keeps the old rule. */
                         if (col_type == GQL_COL_TYPE_STRING) {
                             col_type = SQLITE_TEXT;
@@ -407,7 +407,7 @@ static void graphqlite_cypher_func(sqlite3_context *context, int argc, sqlite3_v
                         } else if (col_type == SQLITE_FLOAT) {
                             /* Cypher distinguishes Float from Integer in result
                              * type. Whole-number floats must render with a
-                             * trailing ".0" so 20.0 doesn't look like the
+                             * trailing ".0" so 20.0 does not look like the
                              * integer 20. Append ".0" if val has no decimal
                              * point or exponent marker. */
                             size_t slen = strlen(val);
@@ -418,19 +418,19 @@ static void graphqlite_cypher_func(sqlite3_context *context, int argc, sqlite3_v
                             }
                             if (!has_frac) jw_puts(&w, ".0");
                         } else if (col_type == GQL_COL_TYPE_BOOLEAN) {
-                            /* UDF-tagged boolean — emit unquoted JSON
+                            /* UDF-tagged boolean: emit unquoted JSON
                              * true/false. Replaces the historical
-                             * strcmp(val, "true") heuristic which mis-tagged
-                             * legitimate string values "true"/"false"
-                             * (e.g. toString(true) result). I-0040 M13. */
+                             * strcmp(val, "true") heuristic, which mis-tagged
+                             * legitimate string values "true"/"false" (for
+                             * example, a toString(true) result). I-0040 M13. */
                             size_t slen = strlen(val);
                             jw_put(&w, val, slen);
                         } else if (strcmp(val, GQL_NAN_SENTINEL) == 0) {
-                            /* NaN sentinel (GQLITE-T-0340) — emit unquoted NaN. */
+                            /* NaN sentinel (GQLITE-T-0340): emit unquoted NaN. */
                             jw_puts(&w, "NaN");
                         } else {
                             render_string:
-                            /* String value - quote and escape. Control
+                            /* String value: quote and escape. Control
                              * characters must be escaped too or the output is
                              * not valid JSON (perf review C1: RETURN 'a\\nb' and
                              * EXPLAIN output were unparseable). */
@@ -474,10 +474,10 @@ static void graphqlite_cypher_func(sqlite3_context *context, int argc, sqlite3_v
 
             jw_result(context, &w);
         } else if (result->column_count > 0) {
-            /* Query with RETURN clause but zero rows - return empty array */
+            /* Query with RETURN clause but zero rows: return an empty array */
             sqlite3_result_text(context, "[]", -1, SQLITE_STATIC);
         } else {
-            /* Modification query without RETURN - return a structured
+            /* Modification query without RETURN: return a structured
              * statistics object. A leading '{' distinguishes it from a
              * result set ('[') so callers can branch on the first byte
              * (GitHub #116). */
@@ -492,8 +492,8 @@ static void graphqlite_cypher_func(sqlite3_context *context, int argc, sqlite3_v
             sqlite3_result_text(context, response, -1, SQLITE_TRANSIENT);
         }
     } else {
-        /* Prefer the code the executor attached (parse / validation stage);
-         * fall back to message sniffing for errors raised deeper in the
+        /* Prefer the code the executor attached (parse / validation stage).
+         * Fall back to message matching for errors raised deeper in the
          * transform and execution layers, which are not yet classified. */
         const char *err_code = result->error_code;
         if (!err_code) {
@@ -514,7 +514,7 @@ static void graphqlite_cypher_func(sqlite3_context *context, int argc, sqlite3_v
             sqlite3_result_error_code(context, SQLITE_BUSY);
     }
     
-    /* Cleanup - only free result, executor is cached */
+    /* Cleanup: only free the result. The executor is cached */
     cypher_result_free(result);
 }
 
@@ -536,7 +536,7 @@ static int create_schema(sqlite3 *db) {
  * Provide per-connection CSR graph caching for algorithm acceleration.
  */
 
-/* gql_load_graph() - Build CSR from SQLite and cache in connection memory */
+/* gql_load_graph(): Build CSR from SQLite and cache in connection memory */
 char *schema_check_constraints_db(sqlite3 *db);
 
 /* gql_check_constraints(): NULL when the data meets the constraints, else
@@ -599,7 +599,7 @@ static void gql_load_graph_func(sqlite3_context *context, int argc, sqlite3_valu
     sqlite3_result_text(context, response, -1, SQLITE_TRANSIENT);
 }
 
-/* gql_unload_graph() - Free cached graph memory */
+/* gql_unload_graph(): Free cached graph memory */
 static void gql_unload_graph_func(sqlite3_context *context, int argc, sqlite3_value **argv) {
     (void)argc;
     (void)argv;
@@ -625,7 +625,7 @@ static void gql_unload_graph_func(sqlite3_context *context, int argc, sqlite3_va
     }
 }
 
-/* gql_reload_graph() - Invalidate cache and rebuild from current database state */
+/* gql_reload_graph(): Invalidate cache and rebuild from current database state */
 static void gql_reload_graph_func(sqlite3_context *context, int argc, sqlite3_value **argv) {
     (void)argc;
     (void)argv;
@@ -668,7 +668,7 @@ static void gql_reload_graph_func(sqlite3_context *context, int argc, sqlite3_va
     sqlite3_result_text(context, response, -1, SQLITE_TRANSIENT);
 }
 
-/* gql_graph_loaded() - Return cache status */
+/* gql_graph_loaded(): Return cache status */
 static void gql_graph_loaded_func(sqlite3_context *context, int argc, sqlite3_value **argv) {
     (void)argc;
     (void)argv;
@@ -717,7 +717,7 @@ int sqlite3_graphqlite_init(
   cache->db = db;
   cache->executor = NULL;
 
-  /* Register all functions — check each return value.
+  /* Register all functions and check each return value.
    * On any failure, free the cache and return the error. */
 
   rc = sqlite3_create_function(db, "graphqlite_test", 0, SQLITE_UTF8, 0,

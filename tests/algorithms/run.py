@@ -8,7 +8,7 @@ edges a `cost`. The checks:
   another order (other internal ids)
 - wcc / scc: a partition of the nodes equal to a reference union-find /
   Tarjan in plain Python
-- bfs / dfs: reach the same set, the nodes reachable along outgoing edges;
+- bfs / dfs: reach the same set, the nodes reachable along outgoing edges.
   bfs depth is the hop distance
 - dijkstra / astar / apsp: the distances of a reference shortest path
   (hops, and by cost for dijkstra with a weight property)
@@ -73,7 +73,7 @@ def q(v) -> str:
 
 
 def load(ext: str, g: Graph, order: list[int]) -> sqlite3.Connection:
-    """The graph in a fresh database; nodes are created in `order`."""
+    """The graph in a fresh database. Nodes are created in `order`."""
     conn = sqlite3.connect(":memory:")
     conn.enable_load_extension(True)
     conn.load_extension(ext)
@@ -169,8 +169,8 @@ def scc_ref(g: Graph) -> list[set[int]]:
 
 
 def betweenness_ref(g: Graph) -> list[float]:
-    """Brandes, directed, unweighted; each parallel edge is its own path
-    (as the engine counts them), self-loops are no path."""
+    """Brandes, directed, unweighted. Each parallel edge is its own path
+    (as the engine counts them), and self-loops are no path."""
     adj = {u: [v for v, _ in vs if v != u] for u, vs in g.out().items()}
     cb = [0.0] * g.n
     for s in range(g.n):

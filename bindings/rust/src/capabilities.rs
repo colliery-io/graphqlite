@@ -14,22 +14,22 @@ pub struct Capabilities {
     /// Changes only when a key of the capabilities document is added,
     /// renamed or removed. New feature flags do not change it.
     pub schema_version: u32,
-    /// The extension version, e.g. `"0.9.1"`.
+    /// The extension version, for example `"0.9.1"`.
     pub graphqlite_version: String,
-    /// The Cypher dialect the grammar follows, e.g. `"openCypher 9"`.
+    /// The Cypher dialect that the grammar follows, for example `"openCypher 9"`.
     pub cypher_dialect: String,
     /// The SQLite library version the extension runs in.
     pub sqlite_version: String,
     /// Whether SQLite's JSON functions are available.
     pub json1: bool,
-    /// Reserved for a Neo4j compatibility mode; `false` today.
+    /// Reserved for a Neo4j compatibility mode. It is `false` today.
     pub neo4j_compat: bool,
     /// One boolean per feature flag, by name.
     pub features: BTreeMap<String, bool>,
 }
 
 impl Capabilities {
-    /// `true` when `flag` is present and enabled; a missing flag reads as `false`.
+    /// `true` when `flag` is present and enabled. A missing flag reads as `false`.
     pub fn supports(&self, flag: &str) -> bool {
         self.features.get(flag).copied().unwrap_or(false)
     }

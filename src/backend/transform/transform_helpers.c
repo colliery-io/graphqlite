@@ -16,10 +16,10 @@
 #include "transform/transform_helpers.h"
 #include "parser/cypher_ast.h"
 
-/* Render a Cypher name as a SQL identifier. A plain name ([A-Za-z_][A-Za-z0-9_]*)
- * that is not a reserved keyword stays raw; any other name is double-quoted,
- * with `"` doubled, so backtick names like `node id` or `a.b` work as column
- * names (GQLITE-T-0396). Returns the buffer passed in. */
+/* Render a Cypher name as a SQL identifier. A plain name
+ * ([A-Za-z_][A-Za-z0-9_]*) that is not a reserved keyword stays raw. Any other
+ * name is double-quoted, with `"` doubled, so backtick names like `node id` or
+ * `a.b` work as column names (GQLITE-T-0396). Returns the buffer passed in. */
 const char *sql_ident(char *buf, size_t buflen, const char *name)
 {
     static const char *kw[] = {
@@ -60,7 +60,7 @@ const char *sql_ident(char *buf, size_t buflen, const char *name)
         snprintf(buf, buflen, "%s", name);
         return buf;
     }
-    /* Quoted; leave room for the closing quote and the terminator. */
+    /* Quoted: leave room for the closing quote and the terminator. */
     size_t o = 0;
     if (buflen < 3) { buf[0] = '\0'; return buf; }
     buf[o++] = '"';
@@ -75,15 +75,15 @@ const char *sql_ident(char *buf, size_t buflen, const char *name)
     return buf;
 }
 
-/* The column part of an SQL reference `<table>.<column>`, as SQL: a quoted
- * column ("a.b", "q""q") is found by its quotes, not by the last dot. Returns
- * a pointer into `ref`, or `ref` itself when it has no table part. */
+/* The column part of an SQL reference `<table>.<column>`, as SQL. A quoted
+ * column ("a.b", "q""q") is found by its quotes, not by the last dot. Returns a
+ * pointer into `ref`, or `ref` itself when it has no table part. */
 const char *sql_ref_column(const char *ref)
 {
     if (!ref) return ref;
     size_t len = strlen(ref);
     if (len >= 2 && ref[len - 1] == '"') {
-        /* Walk back to the opening quote; "" inside is an escaped quote. */
+        /* Walk back to the opening quote. "" inside is an escaped quote. */
         size_t i = len - 1;
         while (i > 0) {
             i--;
@@ -238,11 +238,11 @@ bool ast_expr_equal(const ast_node *a, const ast_node *b)
 }
 
 /* A double as SQL that every SQLite reads back as exactly that double
- * (GQLITE-T-0531). Decimal text is safe when its significand has at most
- * 15 digits and its power of ten is at most 22: then even a parser that
- * computes in double (SQLite before 3.53 on arm64) rounds once. Any other
- * value is written as its exact bits, _gql_f64(M, E) = M * 2^E: `1e-305`
- * read back as 9.999999999999999e-306 (TCK Literals5 [6] on SQLite 3.50). */
+ * (GQLITE-T-0531). Decimal text is safe when its significand has at most 15
+ * digits and its power of ten is at most 22. Then even a parser that computes
+ * in double (SQLite before 3.53 on arm64) rounds once. Any other value is
+ * written as its exact bits, _gql_f64(M, E) = M * 2^E. `1e-305` read back as
+ * 9.999999999999999e-306 (TCK Literals5 [6] on SQLite 3.50). */
 const char *gql_sql_real(char *buf, size_t buflen, double v)
 {
     if (!buf || buflen == 0) return buf;
@@ -283,8 +283,8 @@ const char *gql_sql_real(char *buf, size_t buflen, double v)
     return buf;
 }
 
-/* Render a double as the shortest text that reads back as the same value,
- * keeping ".0" on a whole number so a float never reads back as an integer
+/* Render a double as the shortest text that reads back as the same value. Keep
+ * ".0" on a whole number, so that a float never reads back as an integer
  * (GQLITE-T-0403). "%g" kept 6 digits and dropped the ".0". */
 const char *gql_format_double(char *buf, size_t buflen, double v)
 {

@@ -3,7 +3,7 @@
 use crate::{Error, Result};
 use std::collections::HashSet;
 
-/// Cypher reserved keywords that can't be used as relationship types.
+/// Cypher reserved keywords that cannot be used as relationship types.
 pub static CYPHER_RESERVED: &[&str] = &[
     // Clauses
     "CREATE",
@@ -128,8 +128,8 @@ pub fn sanitize_rel_type(rel_type: &str) -> String {
 /// Returns `true` if `name` matches `^[A-Za-z_][A-Za-z0-9_]*$`.
 ///
 /// Labels, property keys, coordinate property names, and graph names are
-/// interpolated directly into Cypher/SQL (they cannot be bound as `$params`),
-/// so they must be plain identifiers.
+/// interpolated directly into Cypher/SQL, because they cannot be bound as
+/// `$params`. So they must be plain identifiers.
 pub fn is_identifier(name: &str) -> bool {
     let mut chars = name.chars();
     match chars.next() {
@@ -162,7 +162,7 @@ pub fn rel_type_pattern(rel_type: Option<&str>) -> String {
 /// Format a string as a Cypher string literal: quoted and escaped.
 ///
 /// A string is always a string literal: `"123"` gives `'123'` and `"true"`
-/// gives `'true'` (GQLITE-T-0415; before 0.10.0 they gave `123` and `true`).
+/// gives `'true'` (GQLITE-T-0415). Before 0.10.0 they gave `123` and `true`.
 /// For a typed value use [`PropertyValue::to_cypher`].
 ///
 /// ```

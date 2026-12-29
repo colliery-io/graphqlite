@@ -80,7 +80,7 @@ if regressions:
     print("                  --out tests/tck/baseline.md --baseline-out tests/tck/baseline.json")
     sys.exit(1)
 
-# Improvements are surfaced but non-fatal.
+# Improvements are reported but do not fail the check.
 if cur_pass > base_pass:
     print(f"IMPROVEMENT: +{cur_pass - base_pass} scenarios passing vs baseline.")
     print("Consider refreshing tests/tck/baseline.json to lock in the new floor.")

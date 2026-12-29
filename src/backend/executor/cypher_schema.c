@@ -13,7 +13,7 @@
 #include "executor/cypher_schema.h"
 #include "parser/cypher_debug.h"
 
-/* Hash function - djb2 algorithm */
+/* Hash function: djb2 algorithm */
 static unsigned long hash_string(const char *str) {
     unsigned long hash = 5381;
     int c;
@@ -23,7 +23,7 @@ static unsigned long hash_string(const char *str) {
     return hash;
 }
 
-/* DDL Constants - Table Creation SQL */
+/* DDL Constants: Table Creation SQL */
 
 const char* CYPHER_SCHEMA_DDL_NODES = 
     "CREATE TABLE IF NOT EXISTS nodes ("
@@ -196,7 +196,8 @@ property_key_cache* create_property_key_cache(sqlite3 *db, int slot_count)
         return NULL;
     }
     
-    /* Initialize statements to NULL - will be prepared when schema is initialized */
+    /* Initialize statements to NULL. They are prepared when the schema is
+     * initialized. */
     cache->lookup_stmt = NULL;
     cache->insert_stmt = NULL;
     
@@ -223,7 +224,7 @@ void free_property_key_cache(property_key_cache *cache)
         return;
     }
     
-    /* Free all cached entries - for now just free individual entries */
+    /* Free all cached entries. For now, free only the individual entries. */
     /* TODO: Implement proper linked list structure */
     for (int i = 0; i < cache->slot_count; i++) {
         property_key_entry *entry = cache->slots[i];
@@ -520,7 +521,7 @@ int cypher_schema_initialize(cypher_schema_manager *manager)
         rc = sqlite3_exec(manager->db, "ANALYZE", NULL, NULL, NULL);
         if (rc != SQLITE_OK) {
             CYPHER_DEBUG("ANALYZE failed: %s", sqlite3_errmsg(manager->db));
-            /* Non-fatal - continue without statistics */
+            /* Non-fatal: continue without statistics */
         } else {
             CYPHER_DEBUG("ANALYZE completed successfully");
         }
@@ -590,9 +591,9 @@ const char* cypher_schema_property_type_name(property_type type)
     }
 }
 
-/* Insert a key at the head of its slot chain (perf review: the cache used
- * to hold one entry per slot and replaced it on every collision, so two
- * hot keys sharing a slot missed alternately). */
+/* Insert a key at the head of its slot chain. Perf review: the cache used to
+ * hold one entry per slot and replaced it on every collision. So two hot keys
+ * that shared a slot missed alternately. */
 static void key_cache_insert(property_key_cache *cache, const char *key, int key_id)
 {
     if (cache->bypass) return;
@@ -632,7 +633,7 @@ int cypher_schema_get_property_key_id(cypher_schema_manager *manager, const char
         }
     }
     
-    /* Cache miss - query database */
+    /* Cache miss: query the database */
     cache->cache_misses++;
 
     /* Perf review F9: prepared once per manager */
@@ -669,7 +670,7 @@ int cypher_schema_ensure_property_key(cypher_schema_manager *manager, const char
         return key_id;
     }
     
-    /* Key doesn't exist - create it */
+    /* The key does not exist, so create it */
     property_key_cache *cache = manager->key_cache;
 
     /* Perf review F9: prepared once per manager */
@@ -720,11 +721,12 @@ const char* cypher_schema_get_property_key_name(cypher_schema_manager *manager, 
         }
     }
     
-    /* Not in cache - this function doesn't populate cache for reverse lookups */
-    /* since they're typically less common than forward lookups */
+    /* Not in the cache. This function does not fill the cache for reverse
+     * lookups, */
+    /* because they are typically less common than forward lookups. */
     cache->cache_misses++;
     
-    /* For now, return NULL - could implement DB lookup if needed */
+    /* For now, return NULL. A DB lookup is possible here if needed. */
     CYPHER_DEBUG("Property key name lookup for id %d not in cache", key_id);
     return NULL;
 }
@@ -988,12 +990,12 @@ int cypher_schema_delete_node_property(cypher_schema_manager *manager,
     /* Get the property key ID */
     int key_id = cypher_schema_get_property_key_id(manager, property_name);
     if (key_id < 0) {
-        /* Property key doesn't exist, so nothing to delete */
+        /* The property key does not exist, so there is nothing to delete */
         CYPHER_DEBUG("Property key '%s' not found, nothing to delete", property_name);
         return 0;
     }
 
-    /* Delete from all property tables - we don't know which type it is */
+    /* Delete from all property tables, because the type is not known */
     const char *tables[] = {"node_props_text", "node_props_int", "node_props_real", "node_props_bool", "node_props_json"};
     int deleted = 0;
 
@@ -1032,12 +1034,12 @@ int cypher_schema_delete_edge_property(cypher_schema_manager *manager,
     /* Get the property key ID */
     int key_id = cypher_schema_get_property_key_id(manager, property_name);
     if (key_id < 0) {
-        /* Property key doesn't exist, so nothing to delete */
+        /* The property key does not exist, so there is nothing to delete */
         CYPHER_DEBUG("Property key '%s' not found, nothing to delete", property_name);
         return 0;
     }
 
-    /* Delete from all property tables - we don't know which type it is */
+    /* Delete from all property tables, because the type is not known */
     const char *tables[] = {"edge_props_text", "edge_props_int", "edge_props_real", "edge_props_bool", "edge_props_json"};
     int deleted = 0;
 
@@ -1182,7 +1184,7 @@ bool cypher_schema_node_has_label(cypher_schema_manager *manager, int node_id, c
     return has_label;
 }
 
-/* Delete a node (basic implementation - does not check for connected edges) */
+/* Delete a node (basic implementation: does not check for connected edges) */
 int cypher_schema_delete_node(cypher_schema_manager *manager, int node_id)
 {
     if (!manager || !manager->db || node_id < 0) {

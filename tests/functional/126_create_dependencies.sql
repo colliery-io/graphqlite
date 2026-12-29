@@ -10,7 +10,7 @@
 --            the first pattern's anonymous node aliases (no such column).
 --          * EXISTS { }, COUNT { } and pattern comprehensions in CREATE
 --            properties are evaluated for every row before the CREATE
---            creates anything; a CREATE before it has run for every row.
+--            creates anything. A CREATE before it has run for every row.
 --          * MERGE with a pattern comprehension in a property wrote null.
 --          * toStringOrNull of a node, list or map is null.
 --          Assertions are hard: _assert has CHECK (ok = 1).

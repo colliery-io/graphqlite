@@ -110,7 +110,7 @@ static void test_triangle_pair(void)
     sqlite3_open(":memory:", &test_db);
     executor = cypher_executor_create(test_db);
 
-    /* Two connected nodes - no triangle */
+    /* Two connected nodes: no triangle */
     exec_cypher("CREATE (a:Node {id: 'a'}), (b:Node {id: 'b'})");
     exec_cypher("MATCH (a {id: 'a'}), (b {id: 'b'}) CREATE (a)-[:LINK]->(b)");
 

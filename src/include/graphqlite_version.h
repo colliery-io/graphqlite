@@ -1,5 +1,5 @@
 /*
- * graphqlite_version.h — single source of truth for the extension's own
+ * graphqlite_version.h: single source of truth for the extension's own
  * version and the capabilities() schema (GQLITE-T-0100).
  *
  * Release procedure: bump GRAPHQLITE_VERSION here together with
@@ -13,7 +13,7 @@
 
 /* Bumped whenever a key is added to, renamed in or removed from the JSON
  * document returned by cypher_capabilities(). Adding a feature flag does
- * NOT bump it; clients must treat unknown flags as absent/false. */
+ * NOT bump it. Clients must treat unknown flags as absent/false. */
 #define GRAPHQLITE_CAPABILITIES_SCHEMA 1
 
 #define GRAPHQLITE_CYPHER_DIALECT "openCypher 9"

@@ -25,7 +25,7 @@ static void create_pagerank_test_graph(cypher_executor *executor)
      *   A -> B, A -> C
      *   B -> C
      *   C -> A
-     *   D -> C (D is dangling - only outgoing)
+     *   D -> C (D is dangling: only outgoing)
      *
      * Expected PageRank order: C > A > B > D
      */
@@ -63,7 +63,7 @@ static void create_pagerank_test_graph(cypher_executor *executor)
     if (result) cypher_result_free(result);
 }
 
-/* Setup function - create executor with test data */
+/* Setup function: create executor with test data */
 static int setup_pagerank_suite(void)
 {
     int rc = sqlite3_open(":memory:", &test_db);
@@ -323,7 +323,7 @@ static double extract_score_for_node(const char *json, int target_node_id)
     return -1.0;  /* Not found */
 }
 
-/* Test pageRank correctness - verify scores and ranking */
+/* Test pageRank correctness: verify scores and ranking */
 static void test_pagerank_correctness(void)
 {
     CU_ASSERT_PTR_NOT_NULL(shared_executor);
@@ -413,7 +413,7 @@ static void test_pagerank_ranking_order(void)
  * #125: rank on nodes without out-edges is not lost
  * ============================================================ */
 
-/* Run `setup` then `query` on a fresh graph; first cell, caller frees. */
+/* Run `setup` then `query` on a fresh graph. Returns the first cell, caller frees. */
 static char *pagerank_fresh(const char **setup, const char *query)
 {
     sqlite3 *db = NULL;

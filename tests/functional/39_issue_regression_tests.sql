@@ -18,7 +18,7 @@ SELECT '=== Test 39: Issue Regression Tests ===' as test_section;
 CREATE TEMP TABLE _assert(name TEXT, ok INTEGER CHECK (ok = 1));
 
 -- =======================================================================
--- SECTION 1: GitHub #96 — inline relationship property filter with $param
+-- SECTION 1: GitHub #96: inline relationship property filter with $param
 -- =======================================================================
 SELECT '=== Section 1: GH-96 rel inline property filter with $param ===' as section;
 
@@ -57,7 +57,7 @@ INSERT INTO _assert SELECT 'GH-96 1.6 scoped set',
     json_array_length(cypher('MATCH ()-[r:G96_KNOWS]->() WHERE r.marked = 1 RETURN r.w AS w')) = 1;
 
 -- =======================================================================
--- SECTION 2: GitHub #95 — RETURN of rel created between MATCH-bound nodes
+-- SECTION 2: GitHub #95: RETURN of rel created between MATCH-bound nodes
 -- =======================================================================
 SELECT '=== Section 2: GH-95 MATCH+CREATE ... RETURN created rel var ===' as section;
 
@@ -91,7 +91,7 @@ INSERT INTO _assert SELECT 'GH-95 2.5 edges',
     json_extract(cypher('MATCH ()-[e:G95_HAS]->() RETURN count(e) AS c'), '$[0].c') = 3;
 
 -- =======================================================================
--- SECTION 3: GitHub #97 — MERGE with $param inline props / parallel edges
+-- SECTION 3: GitHub #97: MERGE with $param inline props / parallel edges
 -- =======================================================================
 SELECT '=== Section 3: GH-97 MERGE with $param inline properties ===' as section;
 

@@ -124,7 +124,7 @@ graph_algo_result* execute_bfs(sqlite3 *db, csr_graph *cached, const char *start
     result->error_message = NULL;
     result->json_result = NULL;
 
-    /* Guard against NULL start_id (e.g. unresolved parameter) */
+    /* Guard against a NULL start_id (for example, an unresolved parameter) */
     if (!start_id) {
         result->success = true;
         result->json_result = strdup("[]");
@@ -282,7 +282,7 @@ graph_algo_result* execute_dfs(sqlite3 *db, csr_graph *cached, const char *start
     result->error_message = NULL;
     result->json_result = NULL;
 
-    /* Guard against NULL start_id (e.g. unresolved parameter) */
+    /* Guard against a NULL start_id (for example, an unresolved parameter) */
     if (!start_id) {
         result->success = true;
         result->json_result = strdup("[]");
@@ -333,9 +333,9 @@ graph_algo_result* execute_dfs(sqlite3 *db, csr_graph *cached, const char *start
         return result;
     }
 
-    /* A node is pushed once for each edge scanned from a visited node, and
-     * each node is visited once, so at most edge_count + 1 entries. n * 2
-     * overflowed the heap on dense graphs. */
+    /* A node is pushed once for each edge scanned from a visited node, and each
+     * node is visited once. So there are at most edge_count + 1 entries. A size
+     * of n * 2 overflowed the heap on dense graphs. */
     dfs_stack *stack = dfs_stack_create(graph->edge_count + 1);
     if (!stack) {
         free(visited);

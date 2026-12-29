@@ -2,7 +2,7 @@
 -- Test 60: inline property filters on anonymous nodes (GQLITE-T-0430)
 -- ========================================================================
 -- PURPOSE: the alias of an anonymous node was read after its buffer went
---          out of scope; an -O2 (release) build gave the filter a garbage
+--          out of scope. An -O2 (release) build gave the filter a garbage
 --          table alias. CI runs this file on the release build too.
 -- NOTE:    Assertions are hard: _assert has CHECK (ok = 1), so under
 --          `sqlite3 -bail` any failed expectation aborts the run.

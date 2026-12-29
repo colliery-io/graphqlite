@@ -1,12 +1,12 @@
 -- ========================================================================
--- Test 136: DELETE and REMOVE see the graph as it was before the clause;
+-- Test 136: DELETE and REMOVE see the graph as it was before the clause.
 --           REMOVE (expr).prop (GQLITE-T-0524)
 -- ========================================================================
 -- PURPOSE: A DELETE evaluated each row after the deletes of the rows
 --          before it. REMOVE (expr).prop did not parse. WITH x AS i
 --          ORDER BY i RETURN collect(i) lost the order. Neo4j acceptance
---          scenarios (DeleteAcceptance, RemoveAcceptance); the DELETE
---          item-by-item one in openCypher, without COLLECT { }.
+--          scenarios (DeleteAcceptance, RemoveAcceptance). The DELETE
+--          item-by-item one is in openCypher, without COLLECT { }.
 --          Assertions are hard: _assert has CHECK (ok = 1).
 -- ========================================================================
 

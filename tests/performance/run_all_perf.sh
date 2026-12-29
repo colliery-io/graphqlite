@@ -3,7 +3,7 @@
 #
 # Usage: ./run_all_perf.sh [quick|standard|full]
 #   quick:    10K nodes only (~30s)
-#   standard: 100K, 500K nodes (~3min) - default
+#   standard: 100K, 500K nodes (~3min), the default
 #   full:     10K, 100K, 500K, 1M nodes (~10min)
 
 set -e

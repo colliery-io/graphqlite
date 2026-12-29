@@ -2,7 +2,7 @@
 title: Getting Started with SQL
 ---
 
-This tutorial shows how to use GraphQLite directly from the SQLite command-line interface. No Python or Rust required — just `sqlite3` and the compiled extension.
+This tutorial shows how to use GraphQLite directly from the SQLite command-line interface. You do not need Python or Rust. You need only `sqlite3` and the compiled extension.
 
 ## What You Will Learn
 
@@ -16,7 +16,7 @@ This tutorial shows how to use GraphQLite directly from the SQLite command-line 
 ## Prerequisites
 
 - SQLite 3.x CLI (`sqlite3 --version`)
-- A C compiler, Bison, and Flex (for building from source), **or** a pre-built binary from the Python wheel
+- A C compiler, Bison, and Flex (to build from source), **or** a pre-built binary from the Python wheel
 
 ## Step 1: Get the Extension
 
@@ -37,7 +37,7 @@ sudo apt-get install build-essential bison flex libsqlite3-dev
 make extension RELEASE=1
 ```
 
-The compiled extension lands in:
+The build writes the compiled extension to one of these files:
 - `build/graphqlite.dylib` (macOS)
 - `build/graphqlite.so` (Linux)
 - `build/graphqlite.dll` (Windows)
@@ -50,7 +50,7 @@ python -c "import graphqlite; print(graphqlite.loadable_path())"
 # /path/to/site-packages/graphqlite/graphqlite.dylib
 ```
 
-Use that path anywhere this tutorial says `build/graphqlite`.
+Use that path in each place where this tutorial says `build/graphqlite`.
 
 ## Step 2: Open SQLite and Load the Extension
 
@@ -69,7 +69,7 @@ SELECT cypher('RETURN 1 + 1 AS result');
 -- [{"result":2}]
 ```
 
-Enable column headers for readable output:
+To make the output readable, enable column headers:
 
 ```sql
 .mode column
@@ -78,7 +78,7 @@ Enable column headers for readable output:
 
 ## Step 3: Create Nodes
 
-Create a small social network. Each `CREATE` call returns an empty JSON array `[]` — that is normal for write operations.
+Create a small social network. Each `CREATE` call returns an empty JSON array `[]`. This is normal for write operations.
 
 ```sql
 SELECT cypher('CREATE (a:Person {name: "Alice", age: 30, city: "London"})');
@@ -87,7 +87,7 @@ SELECT cypher('CREATE (c:Person {name: "Carol", age: 35, city: "London"})');
 SELECT cypher('CREATE (d:Person {name: "Dave",  age: 28, city: "Berlin"})');
 ```
 
-Verify the nodes exist:
+Make sure that the nodes exist:
 
 ```sql
 SELECT cypher('MATCH (p:Person) RETURN p.name, p.age, p.city ORDER BY p.name');
@@ -101,7 +101,7 @@ Output:
  {"p.name":"Dave","p.age":28,"p.city":"Berlin"}]
 ```
 
-Use `json_each()` to get one row per result:
+To get one row per result, use `json_each()`:
 
 ```sql
 SELECT
@@ -213,7 +213,7 @@ Dave
 
 ### Filter with WHERE and aggregation
 
-People who know more than one person:
+This query finds people who know more than one person:
 
 ```sql
 SELECT
@@ -237,7 +237,7 @@ Alice   2
 
 ## Step 6: Use Parameterized Queries
 
-For any value that comes from outside the query — user input, a variable, application data — use the `$param` syntax with a JSON parameters string as the second argument to `cypher()`:
+Some values come from outside the query: user input, a variable, or application data. For these values, use the `$param` syntax, and pass a JSON parameters string as the second argument to `cypher()`:
 
 ```sql
 -- Find a person by name using a parameter
@@ -248,7 +248,7 @@ SELECT cypher(
 -- [{"p.name":"Carol","p.age":35,"p.city":"London"}]
 ```
 
-Multiple parameters:
+You can use multiple parameters:
 
 ```sql
 SELECT cypher(
@@ -293,7 +293,7 @@ Dave and Carol score highest because they have multiple incoming paths from well
 
 ## Complete Script
 
-Save the following as `social.sql` and run it with `sqlite3 < social.sql`:
+Save this script as `social.sql` and run it with `sqlite3 < social.sql`:
 
 ```sql
 .load build/graphqlite

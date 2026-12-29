@@ -4,7 +4,7 @@
 -- ========================================================================
 -- PURPOSE: MATCH + SET stepped the MATCH while it wrote. A SET item that
 --          wrote a key of the inline properties again put the row back
---          under a new rowid; the MATCH found it again, without end.
+--          under a new rowid. The MATCH found it again, without end.
 --          The MATCH rows are now read before the first write.
 -- NOTE:    Assertions are hard: _assert has CHECK (ok = 1), so under
 --          `sqlite3 -bail` any failed expectation aborts the run.

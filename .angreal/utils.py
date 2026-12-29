@@ -17,7 +17,7 @@ def run_make(target: str, release: bool = False, verbose: bool = False, **env_va
         target: The make target to run
         release: If True, adds RELEASE=1 to build optimized
         verbose: If True, prints the command being run
-        **env_vars: Additional environment variables to pass to make (e.g., PYTHON=python3.12)
+        **env_vars: Additional environment variables to pass to make (for example, PYTHON=python3.12)
 
     Returns:
         The return code from make

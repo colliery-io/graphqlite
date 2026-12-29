@@ -9,26 +9,26 @@
  *
  * The properties object is built from the five typed property tables by
  * entity id (a range scan on each (id, key_id) primary key) joined to
- * property_keys, instead of scanning all of property_keys and probing ten
- * indexes per key (O(nodes x global keys)). Each row gives its value as JSON
- * text: scalar rows go through json_quote() so ints, reals and text keep
- * their type. SQLite drops JSON subtypes across the UNION ALL, so json() is
+ * property_keys. It does not scan all of property_keys and probe ten indexes
+ * per key (O(nodes x global keys)). Each row gives its value as JSON text.
+ * Scalar rows go through json_quote(), so ints, reals and text keep their
+ * type. SQLite drops JSON subtypes across the UNION ALL, so json() is
  * re-applied at the aggregate. ORDER BY key_id preserves the previous key
  * order (property_keys rowid order).
  *
- * Keep this SQL shallow: it is the innermost part of most statements, and
+ * Keep this SQL shallow, because it is the innermost part of most statements.
  * SQLite before 3.46 has a parser stack of 100 entries that does not grow
  * ("parser stack overflow", GQLITE-T-0564).
  *
  * The labels and properties aggregates sit in scalar subqueries, which drop
  * the JSON subtype from SQLite 3.54.1 (GQLITE-A-0007, GQLITE-T-0453). So the
- * entity is built as JSON text from its parts, all of them valid JSON, and
+ * entity is built as JSON text from its parts, all of them valid JSON. It is
  * tagged once with _gql_retag(..., 'json'), outside any subquery and without
  * a parse. A NULL id gives NULL.
  *
  * All functions return a malloc'd string (caller frees) or NULL on OOM.
- * `gprefix` is the multi-graph schema prefix ("" or "graph."), `id_expr` any
- * SQL expression yielding the entity id (an alias column or an integer).
+ * `gprefix` is the multi-graph schema prefix ("" or "graph."). `id_expr` is
+ * any SQL expression yielding the entity id (an alias column or an integer).
  */
 #ifndef GQL_ENTITY_JSON_SQL_H
 #define GQL_ENTITY_JSON_SQL_H
@@ -55,7 +55,7 @@ static inline char *gql_sql_vasprintf(const char *fmt, ...)
 
 /* (SELECT json_group_object(...) ...) for one entity: the properties object
  * as JSON text ('{}' with no property), spliced into the entity text below.
- * kind is "node" or "edge"; id_col is "node_id" or "edge_id". */
+ * kind is "node" or "edge". id_col is "node_id" or "edge_id". */
 static inline char *gql_sql_props_expr(const char *kind, const char *id_col,
                                        const char *gprefix, const char *id_expr)
 {
@@ -76,7 +76,7 @@ static inline char *gql_sql_props_expr(const char *kind, const char *id_col,
 }
 
 /* The _text forms give the entity as JSON text with no subtype, for a caller
- * that puts json() around it; the _expr forms tag it. */
+ * that puts json() around it. The _expr forms tag it. */
 static inline char *gql_sql_tag_json(char *text)
 {
     if (!text) return NULL;

@@ -169,7 +169,7 @@ def test_louvain_two_cliques(db):
     comm = {r["user_id"]: r["community"] for r in _algo(g.cypher("RETURN louvain()"))}
     assert len(comm) == 10
     # The single-level local-move pass may split a clique, but it must never
-    # merge the two cliques across their single bridge, and it must be
+    # merge the two cliques across their single bridge. It must also be
     # deterministic (output verified byte-identical to v0.7.0 on this graph).
     a_comms = {comm[f"a{i}"] for i in range(5)}
     b_comms = {comm[f"b{i}"] for i in range(5)}
@@ -393,7 +393,7 @@ def test_large_pattern_comprehension_projection(db):
 
 
 def test_property_keys_sharing_a_hash_slot_stay_cached(db):
-    # 2,000 distinct keys over a 1,024-slot cache guarantee collisions; every
+    # 2,000 distinct keys over a 1,024-slot cache guarantee collisions. Every
     # key must still resolve (the cache used to evict on collision).
     props = ", ".join(f"k{i}: {i}" for i in range(400))
     for batch in range(5):
@@ -485,8 +485,8 @@ class TestControlCharacterOutput:
 
 class TestOrderByAliasShadowing:
     """ORDER BY wraps its term in _gql_order_rank(), and SQLite only substitutes
-    an output alias for a bare ORDER BY term, so an alias named like one of our
-    own columns bound to the base table instead: `AS id ORDER BY id` sorted by
+    an output alias for a bare ORDER BY term. So an alias named like one of our
+    own columns bound to the base table instead. `AS id ORDER BY id` sorted by
     the internal node id, and two patterns in scope failed as ambiguous."""
 
     @pytest.fixture

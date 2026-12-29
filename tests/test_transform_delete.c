@@ -15,7 +15,7 @@
 /* Test database handle */
 static sqlite3 *test_db = NULL;
 
-/* Setup function - create test database */
+/* Setup function: create test database */
 static int setup_delete_suite(void)
 {
     /* Create in-memory database */
@@ -118,13 +118,13 @@ static void test_delete_variable_binding(void)
             CU_ASSERT_PTR_NOT_NULL(a_alias);
 
             bool a_is_edge = transform_var_is_edge(ctx->var_ctx, "a");
-            CU_ASSERT_FALSE(a_is_edge); /* Should be false - it's a node */
+            CU_ASSERT_FALSE(a_is_edge); /* Should be false: it is a node */
 
             const char *b_alias = transform_var_get_alias(ctx->var_ctx, "b");
             CU_ASSERT_PTR_NOT_NULL(b_alias);
 
             bool b_is_edge = transform_var_is_edge(ctx->var_ctx, "b");
-            CU_ASSERT_FALSE(b_is_edge); /* Should be false - it's a node */
+            CU_ASSERT_FALSE(b_is_edge); /* Should be false: it is a node */
             
             if (r_alias) {
                 /* Should be in the format "e_r" for edge variable r */
@@ -188,7 +188,7 @@ static void test_delete_anonymous_entities(void)
     CU_ASSERT_PTR_NOT_NULL(result1);
     
     if (result1) {
-        /* DELETE may not be fully implemented yet, so just check it doesn't crash */
+        /* DELETE may not be fully implemented yet, so just check it does not crash */
         if (result1->has_error) {
             printf("DELETE anonymous entity error: %s\n", result1->error_message);
             /* This is expected - DELETE may not be fully implemented */
@@ -202,7 +202,7 @@ static void test_delete_anonymous_entities(void)
     CU_ASSERT_PTR_NOT_NULL(result2);
     
     if (result2) {
-        /* DELETE may not be fully implemented yet, so just check it doesn't crash */
+        /* DELETE may not be fully implemented yet, so just check it does not crash */
         if (result2->has_error) {
             printf("DELETE anonymous relationship error: %s\n", result2->error_message);
             /* This is expected - DELETE may not be fully implemented */
@@ -271,13 +271,13 @@ static void test_delete_with_where(void)
 /* Test DELETE error conditions */
 static void test_delete_error_conditions(void)
 {
-    /* Test DELETE without MATCH - should fail */
+    /* Test DELETE without MATCH: should fail */
     const char *query1 = "DELETE n";
     cypher_query_result *result1 = parse_and_transform(query1);
     CU_ASSERT_PTR_NOT_NULL(result1);
     
     if (result1) {
-        /* This should fail because there's no MATCH clause */
+        /* This should fail because there is no MATCH clause */
         CU_ASSERT_TRUE(result1->has_error);
         printf("DELETE without MATCH correctly failed: %s\n", 
                result1->error_message ? result1->error_message : "Parse error");
@@ -304,7 +304,7 @@ static void test_optional_match_sql_structure(void)
 {
     printf("\n--- Testing OPTIONAL MATCH SQL structure ---\n");
     
-    /* Test simple OPTIONAL MATCH - just build the SQL without executing it */
+    /* Test simple OPTIONAL MATCH: just build the SQL without executing it */
     const char *query = "MATCH (p:Person) OPTIONAL MATCH (p)-[:MANAGES]->(subordinate) RETURN p.name, subordinate.name";
     
     /* Parse the query */

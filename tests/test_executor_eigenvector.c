@@ -152,7 +152,7 @@ static void test_eigenvector_star_topology(void)
         CU_ASSERT_PTR_NOT_NULL(strstr(json, "\"user_id\":\"a\""));
         CU_ASSERT_PTR_NOT_NULL(strstr(json, "\"user_id\":\"b\""));
         CU_ASSERT_PTR_NOT_NULL(strstr(json, "\"user_id\":\"c\""));
-        /* Scores should be normalized - just verify one exists */
+        /* Scores should be normalized. Just verify one exists */
         CU_ASSERT_PTR_NOT_NULL(strstr(json, "\"score\":"));
         free(json);
     }

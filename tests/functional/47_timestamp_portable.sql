@@ -15,7 +15,7 @@ SELECT '=== Test 47: timestamp() portability ===' as test_section;
 
 CREATE TEMP TABLE _assert(name TEXT, ok INTEGER CHECK (ok = 1));
 
--- 2026-01-01T00:00:00Z in ms, as a lower bound; integer typed.
+-- 2026-01-01T00:00:00Z in ms, as a lower bound (integer typed).
 INSERT INTO _assert SELECT 'T-0205 1.1 RETURN timestamp() > 2026-01-01',
     json_extract(cypher('RETURN timestamp() AS ts'), '$[0].ts') > 1767225600000;
 INSERT INTO _assert SELECT 'T-0205 1.2 RETURN timestamp() is integer',

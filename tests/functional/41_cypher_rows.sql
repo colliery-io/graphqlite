@@ -2,8 +2,8 @@
 -- Test 41: cypher_rows table-valued interface (perf review F10, ADR A-0006)
 -- ========================================================================
 -- PURPOSE: SELECT ... FROM cypher_rows(query [, params]) exposes a Cypher
---          result as SQL rows: `row` is the JSON object cypher() would emit
---          for that row, c0..c31 carry native SQLite types, and the table
+--          result as SQL rows. `row` is the JSON object cypher() would emit
+--          for that row, and c0..c31 carry native SQLite types. The table
 --          composes with LIMIT, WHERE, joins and json_each.
 -- ASSERT:  json_extract('FAIL', '$') raises "malformed JSON" on mismatch so
 --          the -bail runner exits non-zero.

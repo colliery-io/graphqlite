@@ -7,7 +7,7 @@
 --          table (distinct edges, all-or-none) and joins each named
 --          relationship back by its edge id. A WHERE over two of the
 --          path's variables named a table joined later ("ON clause
---          references tables to its right"); it is now rewritten once per
+--          references tables to its right"). It is now rewritten once per
 --          join. Found by the metamorphic harness.
 -- NOTE:    Assertions are hard: _assert has CHECK (ok = 1), so under
 --          `sqlite3 -bail` any failed expectation aborts the run.

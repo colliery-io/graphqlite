@@ -28,9 +28,9 @@
 /* --- NaN constant handling (Comparison1 [8], Comparison2 [5]) -------------
  * SQLite collapses float division-by-zero to NULL at the operator level, so
  * a NaN value cannot survive as a native double or be told apart from null
- * at runtime. Every TCK scenario that exercises NaN does so via the literal
- * constant `0.0 / 0.0`, so we detect that shape at compile time and emit the
- * correct Cypher comparison result directly.
+ * at runtime. Every TCK scenario that exercises NaN does so with the literal
+ * constant `0.0 / 0.0`. For this reason, we detect that shape at compile time
+ * and emit the correct Cypher comparison result directly.
  *
  * Cypher NaN semantics:
  *   NaN = x     -> false   (x non-null; null -> null)
@@ -78,7 +78,7 @@ static nan_other_class classify_nan_other(ast_node *e)
     return NAN_OTHER_UNKNOWN;
 }
 
-/* Transform label expression (e.g., n:Person) */
+/* Transform label expression (for example n:Person) */
 int transform_label_expression(cypher_transform_context *ctx, cypher_label_expr *label_expr)
 {
     CYPHER_DEBUG("Transforming label expression");
@@ -100,8 +100,8 @@ int transform_label_expression(cypher_transform_context *ctx, cypher_label_expr 
         return -1;
     }
 
-    /* Determine the entity's id reference. For post-WITH / projected vars the
-     * alias IS the id; for a fresh MATCH node/edge it is alias.id. */
+    /* Determine the id reference of the entity. For post-WITH / projected vars,
+     * the alias IS the id. For a fresh MATCH node/edge, it is alias.id. */
     transform_var *var = transform_var_lookup(ctx->var_ctx, id->name);
     bool is_edge = var && var->kind == VAR_KIND_EDGE;
     bool alias_is_id = transform_var_alias_is_id(ctx->var_ctx, id->name) ||
@@ -110,10 +110,11 @@ int transform_label_expression(cypher_transform_context *ctx, cypher_label_expr 
     snprintf(idref, sizeof(idref), "%s%s", alias, alias_is_id ? "" : ".id");
 
     /* A projected value can hold the entity itself, as JSON: a list
-     * comprehension variable over [n], a WITH or UNWIND of a collected list.
-     * Its labels are those of the node with that JSON's id, and on a
-     * relationship it tests the type; it compared the JSON text with a node
-     * id, so [x IN [n] WHERE x:A] was always [] (GQLITE-T-0494). */
+     * comprehension variable over [n], or a WITH or UNWIND of a collected list.
+     * Its labels are those of the node with the id in that JSON. On a
+     * relationship, the predicate tests the type. Before, it compared the JSON
+     * text with a node id, so [x IN [n] WHERE x:A] was always []
+     * (GQLITE-T-0494). */
     if (var && var->kind == VAR_KIND_PROJECTED && !is_edge) {
         append_sql(ctx, "(CASE WHEN %s IS NULL THEN NULL "
                         "WHEN json_valid(%s) AND json_type(%s) = 'object' THEN "
@@ -130,8 +131,8 @@ int transform_label_expression(cypher_transform_context *ctx, cypher_label_expr 
         return 0;
     }
 
-    /* Label/type predicate with Cypher 3VL: a null entity yields null, not
-     * false (Graph5 [5]); on a relationship `r:T` checks the edge TYPE, not
+    /* Label/type predicate with Cypher 3VL. A null entity yields null, not
+     * false (Graph5 [5]). On a relationship, `r:T` checks the edge TYPE, not
      * node labels (Graph5 [2]). */
     append_sql(ctx, "(CASE WHEN %s IS NULL THEN NULL WHEN ", idref);
     if (is_edge) {
@@ -147,15 +148,15 @@ int transform_label_expression(cypher_transform_context *ctx, cypher_label_expr 
     return 0;
 }
 
-/* Transform NOT expression (e.g., NOT n:Person) */
+/* Transform NOT expression (for example NOT n:Person) */
 int transform_not_expression(cypher_transform_context *ctx, cypher_not_expr *not_expr)
 {
     CYPHER_DEBUG("Transforming NOT expression");
 
-    /* Wrap outer parens too — SQLite gives `>=` higher precedence than NOT,
-     * so 'NOT (0) >= 0' parses as 'NOT ((0) >= 0)'. Outer parens force the
-     * NOT to bind to its single operand. Coerce string-encoded booleans
-     * ('true'/'false') to int via _gql_bool(). */
+    /* Wrap outer parens too. SQLite gives `>=` higher precedence than NOT, so
+     * 'NOT (0) >= 0' parses as 'NOT ((0) >= 0)'. Outer parens force the NOT to
+     * bind to its single operand. Coerce string-encoded booleans
+     * ('true'/'false') to int with _gql_bool(). */
     append_sql(ctx, "(NOT _gql_bool(");
 
     if (transform_expression(ctx, not_expr->expr) < 0) {
@@ -167,11 +168,11 @@ int transform_not_expression(cypher_transform_context *ctx, cypher_not_expr *not
     return 0;
 }
 
-/* Transform null check expression (e.g., n.name IS NULL, n.age IS NOT NULL).
- * Wrap in outer parens — in Cypher IS NULL has higher precedence than `=`
- * and other comparison operators, but in SQLite the opposite is true, so
- * `false = true IS NULL` parses as `(false = true) IS NULL`. Forcing
- * parens recovers Cypher semantics. */
+/* Transform null check expression (for example n.name IS NULL, n.age IS NOT
+ * NULL). Wrap it in outer parens. In Cypher, IS NULL has higher precedence than
+ * `=` and other comparison operators, but in SQLite the opposite is true. As a
+ * result, `false = true IS NULL` parses as `(false = true) IS NULL`. The forced
+ * parens recover Cypher semantics. */
 int transform_null_check(cypher_transform_context *ctx, cypher_null_check *null_check)
 {
     CYPHER_DEBUG("Transforming NULL check expression: is_not_null=%d", null_check->is_not_null);
@@ -193,23 +194,22 @@ int transform_null_check(cypher_transform_context *ctx, cypher_null_check *null_
     return 0;
 }
 
-/* Transform binary operation (e.g., expr AND expr, expr OR expr) */
+/* Transform binary operation (for example expr AND expr, expr OR expr) */
 /* Perf review F7: index-driven comparison for a top-level WHERE conjunct.
  *
  * `n.age > 85` used to compile to `_gql_order_cmp(<5-way COALESCE>, 85, '>')`,
- * a UDF over five correlated subqueries per row that no index can serve.
+ * a UDF over five correlated subqueries per row. No index can serve that form.
  * When the key id is known and the other side is a typed literal, the same
  * predicate is emitted as
  *   <id> IN (SELECT node_id FROM node_props_int WHERE key_id = K AND value > 85
  *            UNION ALL SELECT node_id FROM node_props_real WHERE ...)
- * which the (key_id, value, id) covering indexes drive. Only the typed
- * tables that can hold a value comparable with the literal's type are
- * queried, so cross-type comparisons stay excluded exactly as the
- * three-valued UDF excluded them; a missing property is excluded too,
- * which is why this is restricted to WHERE conjuncts (NULL == FALSE there).
- * Edges use the `+` post-filter form for the reason described in the F1
- * transform_match.c comment. Returns 1 if emitted, 0 to fall through, -1
- * on error. */
+ * The (key_id, value, id) covering indexes drive this form. It queries only the
+ * typed tables that can hold a value comparable with the literal's type.
+ * Cross-type comparisons thus stay excluded, exactly as the three-valued UDF
+ * excluded them. A missing property is excluded too. For this reason the form
+ * is restricted to WHERE conjuncts (NULL == FALSE there). Edges use the `+`
+ * post-filter form for the reason described in the F1 transform_match.c
+ * comment. Returns 1 if emitted, 0 to fall through, -1 on error. */
 typedef struct {
     const char *id_ref;
     char id_buf[300];
@@ -370,15 +370,15 @@ static int emit_in_operand(cypher_transform_context *ctx, ast_node *expr, bool l
         return rc;
     }
     if (!ast_is_boolean_expr(expr)) return transform_expression(ctx, expr);
-    /* In a comparison a boolean is 1 / 0 / NULL; a NULL matches no WHEN. */
+    /* In a comparison a boolean is 1 / 0 / NULL. A NULL matches no WHEN. */
     append_sql(ctx, "(CASE (");
     if (transform_expression(ctx, expr) < 0) return -1;
     append_sql(ctx, ") WHEN 1 THEN json('true') WHEN 0 THEN json('false') END)");
     return 0;
 }
 
-/* Two integer literals whose +, -, * or / is outside the 64-bit range: SQLite
- * turns that into a float (9223372036854775807 + 1 gave 9.22e+18); it is an
+/* Two integer literals whose +, -, * or / is outside the 64-bit range. SQLite
+ * turns that into a float (9223372036854775807 + 1 gave 9.22e+18). It is an
  * error (GQLITE-T-0500). */
 static bool int_literals_overflow(cypher_binary_op *b)
 {
@@ -405,9 +405,9 @@ int transform_binary_operation(cypher_transform_context *ctx, cypher_binary_op *
     }
     CYPHER_DEBUG("Transforming binary operation: op_type=%d", binary_op->op_type);
 
-    /* Standalone NaN constant `0.0 / 0.0` (not a comparison operand — those are
-     * folded by the is_cmp block below). SQLite would yield NULL; emit the NaN
-     * sentinel string instead (GQL_NAN_SENTINEL = 0x01 'N' 'a' 'N') so it
+    /* Standalone NaN constant `0.0 / 0.0`. (When it is a comparison operand,
+     * the is_cmp block below folds it.) SQLite would yield NULL. Emit the NaN
+     * sentinel string instead (GQL_NAN_SENTINEL = 0x01 'N' 'a' 'N'), so that it
      * renders as `NaN` and orders at rank 8 (GQLITE-T-0340). CHAR(1) is the
      * 0x01 prefix byte. */
     if (is_nan_const((ast_node *)binary_op)) {
@@ -494,10 +494,11 @@ int transform_binary_operation(cypher_transform_context *ctx, cypher_binary_op *
         }
     }
 
-    /* NaN constant comparisons (Comparison1 [8], Comparison2 [5]). Fires only
-     * when one operand is the literal `0.0 / 0.0` and the other is a
-     * compile-time-classifiable literal (or another NaN const); otherwise we
-     * fall through to the normal paths untouched. */
+    /* NaN constant comparisons (Comparison1 [8], Comparison2 [5]). This applies
+     * only when one operand is the literal `0.0 / 0.0`. The other must be a
+     * literal that can be classified at compile time (or another NaN const).
+     * Otherwise control falls through to the normal paths, which are
+     * unchanged. */
     if (is_cmp) {
         ast_node *nan_side = NULL, *other = NULL;
         if (is_nan_const(binary_op->left))  { nan_side = binary_op->left;  other = binary_op->right; }
@@ -505,11 +506,11 @@ int transform_binary_operation(cypher_transform_context *ctx, cypher_binary_op *
         if (nan_side) {
             nan_other_class oc = classify_nan_other(other);
             if (oc != NAN_OTHER_UNKNOWN) {
-                /* Emit a raw SQL truth value (1 / 0 / NULL) — the same shape a
-                 * native comparison yields — so any enclosing boolean wrapper
-                 * (`_gql_bool_str(CASE WHEN ... )`, a WHERE filter, etc.)
-                 * evaluates it correctly. Emitting a tagged 'true'/'false'
-                 * text here would be re-read as a falsy condition. */
+                /* Emit a raw SQL truth value (1 / 0 / NULL), the same shape
+                 * that a native comparison yields. Then any enclosing boolean
+                 * wrapper (`_gql_bool_str(CASE WHEN ... )`, a WHERE filter, and
+                 * so on) evaluates it correctly. A tagged 'true'/'false' text
+                 * here would be re-read as a falsy condition. */
                 const char *result_sql; /* "1" | "0" | "NULL" */
                 switch (binary_op->op_type) {
                     case BINARY_OP_EQ:
@@ -529,10 +530,10 @@ int transform_binary_operation(cypher_transform_context *ctx, cypher_binary_op *
         }
     }
 
-    /* #135: a boolean is never equal to a number. In SQL a boolean is 1/0,
-     * so `true = 1` was true. When one side is a boolean expression and the
-     * other is a number by its shape, = is false and <> is true (null when
-     * a side is null), as for other values of different types. */
+    /* #135: a boolean is never equal to a number. In SQL a boolean is 1/0, so
+     * `true = 1` was true. This applies when one side is a boolean expression
+     * and the other is a number by its shape. Then = is false and <> is true
+     * (null when a side is null), as for other values of different types. */
     if ((binary_op->op_type == BINARY_OP_EQ || binary_op->op_type == BINARY_OP_NEQ) &&
         ((ast_is_boolean_expr(binary_op->left) && ast_is_numeric_expr(binary_op->right)) ||
          (ast_is_numeric_expr(binary_op->left) && ast_is_boolean_expr(binary_op->right)))) {
@@ -546,9 +547,9 @@ int transform_binary_operation(cypher_transform_context *ctx, cypher_binary_op *
         return 0;
     }
 
-    /* Two parameters: lists or maps compare with three-valued element
-     * equality ([1, 2] = [1, null] is null; it was false as JSON text), and
-     * a boolean against a number is not equal (GQLITE-T-0518). */
+    /* Two parameters: lists or maps compare with three-valued element equality.
+     * [1, 2] = [1, null] is null (it was false as JSON text). A boolean against
+     * a number is not equal (GQLITE-T-0518). */
     if ((binary_op->op_type == BINARY_OP_EQ || binary_op->op_type == BINARY_OP_NEQ) &&
         binary_op->left->type == AST_NODE_PARAMETER && binary_op->right->type == AST_NODE_PARAMETER) {
         const char *a = ((cypher_parameter *)binary_op->left)->name;
@@ -564,12 +565,12 @@ int transform_binary_operation(cypher_transform_context *ctx, cypher_binary_op *
         return 0;
     }
 
-    /* A parameter against a value known only at run time (`n.k = $x`):
-     * both are 1 / 0 for a boolean, so a boolean against a number was
-     * equal. Compare the boolean tags first (GQLITE-T-0431). A list or map
-     * parameter was compared as text, in the spelling of the caller: a
-     * stored [1,2] was not equal to the "[1, 2]" of Python's json.dumps.
-     * Compare the elements, as for two parameters (GQLITE-T-0562). */
+    /* A parameter against a value known only at run time (`n.k = $x`). Both are
+     * 1 / 0 for a boolean, so a boolean against a number was equal. Compare the
+     * boolean tags first (GQLITE-T-0431). A list or map parameter was compared
+     * as text, in the spelling of the caller. A stored [1,2] was not equal to
+     * the "[1, 2]" of Python's json.dumps. Compare the elements, as for two
+     * parameters (GQLITE-T-0562). */
     if ((binary_op->op_type == BINARY_OP_EQ || binary_op->op_type == BINARY_OP_NEQ) &&
         ((binary_op->left->type == AST_NODE_PARAMETER) != (binary_op->right->type == AST_NODE_PARAMETER))) {
         ast_node *pn = binary_op->left->type == AST_NODE_PARAMETER ? binary_op->left : binary_op->right;
@@ -702,15 +703,15 @@ int transform_binary_operation(cypher_transform_context *ctx, cypher_binary_op *
         return 0;
     }
 
-    /* Handle boolean logical operators: wrap operands in _gql_bool() to coerce
-     * string 'true'/'false' (from boolean property access) to int 1/0 so SQL
-     * AND / OR / XOR behave correctly. */
+    /* Handle boolean logical operators. Wrap operands in _gql_bool() to coerce
+     * string 'true'/'false' (from boolean property access) to int 1/0, so that
+     * SQL AND / OR / XOR behave correctly. */
     if (binary_op->op_type == BINARY_OP_AND ||
         binary_op->op_type == BINARY_OP_OR ||
         binary_op->op_type == BINARY_OP_XOR) {
-        /* Perf review F7: an operand that will take the index-driven form
-         * is already a native SQL boolean; wrapping it in _gql_bool() would
-         * hide the IN term from the planner. */
+        /* Perf review F7: an operand that will take the index-driven form is
+         * already a native SQL boolean. Wrapping it in _gql_bool() would hide
+         * the IN term from the planner. */
         bool l_native = wc && binary_op->op_type == BINARY_OP_AND && index_comparison_applicable(ctx, binary_op->left);
         bool r_native = wc && binary_op->op_type == BINARY_OP_AND && index_comparison_applicable(ctx, binary_op->right);
         append_sql(ctx, l_native ? "((" : "(_gql_bool(");
@@ -724,10 +725,10 @@ int transform_binary_operation(cypher_transform_context *ctx, cypher_binary_op *
         return 0;
     }
 
-    /* For =/<> where one operand is a logical operator result (NOT, AND,
-     * OR, XOR) and the other might be a 'true'/'false' string, coerce
-     * both sides via _gql_bool so comparison works regardless of whether
-     * a side flows as int 1/0 or text. */
+    /* In =/<>, one operand can be a logical operator result (NOT, AND, OR, XOR)
+     * while the other might be a 'true'/'false' string. Coerce both sides with
+     * _gql_bool, so that the comparison works whether a side flows as int 1/0
+     * or as text. */
     if ((binary_op->op_type == BINARY_OP_EQ || binary_op->op_type == BINARY_OP_NEQ)) {
         bool l_is_logic = binary_op->left && (
             binary_op->left->type == AST_NODE_NOT_EXPR ||
@@ -751,7 +752,8 @@ int transform_binary_operation(cypher_transform_context *ctx, cypher_binary_op *
         }
     }
 
-    /* Handle REGEX_MATCH specially - convert to regexp(pattern, string) function call */
+    /* Handle REGEX_MATCH specially: convert it to a regexp(pattern, string)
+     * function call */
     if (binary_op->op_type == BINARY_OP_REGEX_MATCH) {
         append_sql(ctx, "regexp(");
         /* Pattern is the right operand */
@@ -768,7 +770,7 @@ int transform_binary_operation(cypher_transform_context *ctx, cypher_binary_op *
         return 0;
     }
 
-    /* Handle IN operator specially - check membership in list */
+    /* Handle the IN operator specially: check membership in the list */
     if (binary_op->op_type == BINARY_OP_IN) {
         /* Right side must be a list. Reject non-list literals at compile
          * time (TCK list/[42]). Parameters and identifiers pass through. */
@@ -817,11 +819,11 @@ int transform_binary_operation(cypher_transform_context *ctx, cypher_binary_op *
         return 0;
     }
 
-    /* Handle STARTS WITH operator — case-sensitive prefix match.
-     * Spec returns NULL when either operand is not a string. List/map
-     * operands look like 'text' via typeof() because they're stored as
-     * JSON — exclude values starting with '[' or '{' so
-     * `[] STARTS WITH []` is null, not a textual match. (String8 [8]) */
+    /* Handle STARTS WITH operator: case-sensitive prefix match. The spec
+     * returns NULL when either operand is not a string. List/map operands look
+     * like 'text' to typeof(), because they are stored as JSON. Exclude values
+     * that start with '[' or '{', so that `[] STARTS WITH []` is null, not a
+     * textual match. (String8 [8]) */
     if (binary_op->op_type == BINARY_OP_STARTS_WITH) {
         append_sql(ctx, "(CASE WHEN typeof(");
         if (transform_expression(ctx, binary_op->left) < 0) return -1;
@@ -842,8 +844,8 @@ int transform_binary_operation(cypher_transform_context *ctx, cypher_binary_op *
         return 0;
     }
 
-    /* Handle ENDS WITH operator — case-sensitive suffix match.
-     * Same NULL-on-non-string semantics as STARTS WITH (String9 [8]). */
+    /* Handle ENDS WITH operator: case-sensitive suffix match. Same
+     * NULL-on-non-string semantics as STARTS WITH (String9 [8]). */
     if (binary_op->op_type == BINARY_OP_ENDS_WITH) {
         append_sql(ctx, "(CASE WHEN typeof(");
         if (transform_expression(ctx, binary_op->left) < 0) return -1;
@@ -866,12 +868,12 @@ int transform_binary_operation(cypher_transform_context *ctx, cypher_binary_op *
         return 0;
     }
 
-    /* Handle CONTAINS operator - case-sensitive substring match.
-     * openCypher: non-string operands (numbers, booleans, lists, maps,
-     * nulls) yield NULL. Lists/maps are represented as JSON text here,
-     * so the typeof='text' check alone wasn't enough — exclude values
-     * whose first character is '[' or '{' (json container shape) so
-     * `[] CONTAINS []` returns null, not true. (String10 [8] et al.) */
+    /* Handle CONTAINS operator: case-sensitive substring match. In openCypher,
+     * non-string operands (numbers, booleans, lists, maps, nulls) yield NULL.
+     * Lists/maps are represented as JSON text here, so the typeof='text' check
+     * alone was not enough. Exclude values whose first character is '[' or '{'
+     * (JSON container shape), so that `[] CONTAINS []` returns null, not true.
+     * (String10 [8] and others) */
     if (binary_op->op_type == BINARY_OP_CONTAINS) {
         append_sql(ctx, "(CASE WHEN typeof(");
         if (transform_expression(ctx, binary_op->left) < 0) return -1;
@@ -890,13 +892,13 @@ int transform_binary_operation(cypher_transform_context *ctx, cypher_binary_op *
         return 0;
     }
 
-    /* T-0308: cross-type ordering comparison returns null per the
-     * openCypher spec. Route LT/GT/LTE/GTE through the runtime UDF
-     * `_gql_order_cmp(left, right, op_str)` — that function checks
-     * the SQLite type classes (numeric / text-not-JSON / boolean)
-     * and returns null on mismatch. Each operand is transformed
-     * exactly once, so we don't trip over transform_expression's
-     * side effects (deferred joins / alias counter / etc.). */
+    /* T-0308: cross-type ordering comparison returns null per the openCypher
+     * spec. Route LT/GT/LTE/GTE through the runtime UDF
+     * `_gql_order_cmp(left, right, op_str)`. That function checks the SQLite
+     * type classes (numeric / text-not-JSON / boolean) and returns null on
+     * mismatch. Each operand is transformed exactly once, so the side effects
+     * of transform_expression (deferred joins, the alias counter, and so on)
+     * cause no problem. */
     if (is_order_cmp) {
         const char *op_sql = NULL;
         switch (binary_op->op_type) {
@@ -926,11 +928,10 @@ int transform_binary_operation(cypher_transform_context *ctx, cypher_binary_op *
     append_sql(ctx, "(");
     
     /* ADD/SUB: Cypher's `+` and `-` are polymorphic over numbers, strings,
-     * lists, durations, and temporal+duration. We can't distinguish these
-     * statically, so emit a runtime helper `_gql_dyn_add` / `_gql_dyn_sub`
-     * that dispatches on operand types. Fall through to native SQL for
-     * the obvious integer-literal-on-both-sides case (avoids overhead for
-     * `1 + 2`). */
+     * lists, durations, and temporal+duration. We cannot distinguish these
+     * statically, so emit a runtime helper `_gql_dyn_add` / `_gql_dyn_sub` that
+     * dispatches on operand types. Fall through to native SQL when both sides
+     * are integer literals (this avoids overhead for `1 + 2`). */
     /* POW: emit as function call since SQLite lacks the ** operator. */
     if (binary_op->op_type == BINARY_OP_POW) {
         append_sql(ctx, "power(");
@@ -967,10 +968,11 @@ int transform_binary_operation(cypher_transform_context *ctx, cypher_binary_op *
         }
     }
 
-    /* MUL/DIV: route through `_gql_dyn_mul` / `_gql_dyn_div` so a Duration
-     * operand is scaled component-wise (Temporal8 [7]); plain numerics keep
+    /* MUL/DIV: route through `_gql_dyn_mul` / `_gql_dyn_div` so that a Duration
+     * operand is scaled component-wise (Temporal8 [7]). Plain numerics keep
      * native int/float semantics inside the helper. Skip the helper when both
-     * operands are numeric literals (no duration possible) to avoid overhead. */
+     * operands are numeric literals (no duration is possible) to avoid
+     * overhead. */
     if (binary_op->op_type == BINARY_OP_MUL || binary_op->op_type == BINARY_OP_DIV) {
         bool both_num_lit = false;
         if (binary_op->left->type == AST_NODE_LITERAL && binary_op->right->type == AST_NODE_LITERAL) {
@@ -979,7 +981,7 @@ int transform_binary_operation(cypher_transform_context *ctx, cypher_binary_op *
             bool l_num = ll->literal_type == LITERAL_INTEGER || ll->literal_type == LITERAL_DECIMAL;
             bool r_num = rl->literal_type == LITERAL_INTEGER || rl->literal_type == LITERAL_DECIMAL;
             both_num_lit = l_num && r_num;
-            /* SQLite's / gives NULL for a zero divisor; the helper gives
+            /* SQLite's / gives NULL for a zero divisor. The helper gives
              * Infinity or NaN for a float division (GQLITE-T-0484). */
             if (binary_op->op_type == BINARY_OP_DIV && is_zero_numeric_literal(binary_op->right))
                 both_num_lit = false;
@@ -1081,7 +1083,8 @@ int transform_binary_operation(cypher_transform_context *ctx, cypher_binary_op *
             append_sql(ctx, " %% ");
             break;
         case BINARY_OP_POW:
-            /* Handled above via early return — should never reach here. */
+            /* Handled above by an early return. Control should never reach this
+             * point. */
             break;
         default:
             CYPHER_DEBUG("Unknown binary operator: %d", binary_op->op_type);
@@ -1113,10 +1116,10 @@ int transform_binary_operation(cypher_transform_context *ctx, cypher_binary_op *
 }
 
 
-/* Transform property access (e.g., n.name) */
-/* Perf review F6: one typed-table lookup branch of a property access.
- * With a resolved key id the branch is a single (id, key_id) primary-key
- * probe; otherwise it keeps the property_keys name join. */
+/* Transform property access (for example n.name) */
+/* Perf review F6: one typed-table lookup branch of a property access. With a
+ * resolved key id, the branch is a single (id, key_id) primary-key probe.
+ * Otherwise it keeps the property_keys name join. */
 /* One branch of a property read: `(SELECT value_expr FROM table ...)`.
  * `wrap` (json, _gql_bool_str) is applied around the subquery, not inside:
  * from SQLite 3.54.1 a subtype does not cross a scalar subquery
@@ -1165,8 +1168,8 @@ int transform_property_access(cypher_transform_context *ctx, cypher_property *pr
 {
     CYPHER_DEBUG("Transforming property access");
 
-    /* GQLITE-A-0007: tag mode handles a node/relationship property, an
-     * UNWIND map member, and a key of any other value (_gql_dyn_prop_tag);
+    /* GQLITE-A-0007: tag mode handles a node/relationship property, an UNWIND
+     * map member, and a key of any other value (_gql_dyn_prop_tag).
      * startNode()/endNode() bases have no cheap tag. */
     if (ctx->prop_tag_mode && prop->expr->type != AST_NODE_IDENTIFIER) {
         if (prop->expr->type == AST_NODE_FUNCTION_CALL || prop->expr->type == AST_NODE_PROPERTY) {
@@ -1188,10 +1191,10 @@ int transform_property_access(cypher_transform_context *ctx, cypher_property *pr
 
     /* Handle nested property access: n.metadata.name → json_extract(n.metadata_sql, '$.name') */
     if (prop->expr->type == AST_NODE_PROPERTY) {
-        /* A value position keeps a boolean or a list typed
-         * (_gql_dyn_prop); a comparison reads the raw value (true is 1).
-         * Both look the key up with json_each, so any key text works,
-         * also on SQLite before 3.47 (GQLITE-T-0414). */
+        /* A value position keeps a boolean or a list typed (_gql_dyn_prop). A
+         * comparison reads the raw value (true is 1). Both look the key up with
+         * json_each, so any key text works, also on SQLite before 3.47
+         * (GQLITE-T-0414). */
         if (ctx->in_comparison) {
             append_sql(ctx, "_gql_map_get(");
             if (transform_property_access(ctx, (cypher_property*)prop->expr) < 0) return -1;
@@ -1205,10 +1208,10 @@ int transform_property_access(cypher_transform_context *ctx, cypher_property *pr
     }
 
     /* Handle subscript base: (list[0]).name. The subscript may yield a plain
-     * map OR a node/relationship JSON object (e.g. `WITH [123, n] AS list
-     * RETURN (list[1]).existing`), so route through _gql_dyn_prop which picks
-     * $.properties.<key> for entity-shaped objects and $.<key> for maps.
-     * (Graph6 [4]/[6]/[8].) */
+     * map OR a node/relationship JSON object, for example
+     * `WITH [123, n] AS list RETURN (list[1]).existing`. Route it through
+     * _gql_dyn_prop, which picks $.properties.<key> for entity-shaped objects
+     * and $.<key> for maps. (Graph6 [4]/[6]/[8].) */
     if (prop->expr->type == AST_NODE_SUBSCRIPT) {
         append_sql(ctx, "_gql_dyn_prop(");
         if (transform_expression(ctx, prop->expr) < 0) return -1;
@@ -1226,12 +1229,13 @@ int transform_property_access(cypher_transform_context *ctx, cypher_property *pr
         if (func->function_name &&
             (strcasecmp(func->function_name, "startNode") == 0 ||
              strcasecmp(func->function_name, "endNode") == 0)) {
-            /* Generate property lookup using the node ID from startNode/endNode.
-             * GQLITE-T-0181: the bare function now yields the node object, so
-             * ask for just the endpoint id here (transform_endpoint_node_id emits
-             * (SELECT source_id/target_id FROM edges WHERE id = alias.id)) and use
-             * that as the node_id in the property lookup. Perf review F6: filter
-             * on the resolved key_id when the key is known. */
+            /* Generate property lookup using the node ID from
+             * startNode/endNode. GQLITE-T-0181: the bare function now yields
+             * the node object, so ask for only the endpoint id here.
+             * transform_endpoint_node_id emits (SELECT source_id/target_id FROM
+             * edges WHERE id = alias.id). Use that as the node_id in the
+             * property lookup. Perf review F6: filter on the resolved key_id
+             * when the key is known. */
             int fkey_id = cypher_transform_property_key_id(ctx, "", prop->property_name);
             static const char *ftbls[5] = {"node_props_text", "node_props_int", "node_props_real", "node_props_bool", "node_props_json"};
             static const char *fabs[5]  = {"npt", "npi", "npr", "npb", "npj"};
@@ -1300,32 +1304,32 @@ int transform_property_access(cypher_transform_context *ctx, cypher_property *pr
           } else if (ctx->in_comparison) {
               append_sql(ctx, "_gql_map_get(%s, '%s', 0)", alias, sql_esc_tmp(prop->property_name));
           } else {
-              /* GQLITE-T-0395: json_extract gives a JSON boolean as 1/0;
-               * in a value position keep it a boolean. */
+              /* GQLITE-T-0395: json_extract gives a JSON boolean as 1/0. In a
+               * value position, keep it a boolean. */
               append_sql(ctx, "_gql_map_get(%s, '%s', 2)", alias, sql_esc_tmp(prop->property_name));
           }
         }
         return 0;
     }
 
-    /* Projected variables that are NOT nodes/edges (i.e., scalar/JSON values
-     * from a WITH-expression like `duration.between(...) AS dur`, or a
-     * temporal string like `date(...)`) — try json_extract first (works for
-     * JSON objects like durations); fall back to _gql_temporal_field which
-     * parses temporal strings for `.year`/`.hour`/etc. */
+    /* Projected variables that are NOT nodes/edges. These are scalar/JSON
+     * values from a WITH-expression like `duration.between(...) AS dur`, or a
+     * temporal string like `date(...)`. Try json_extract first (it works for
+     * JSON objects like durations). Fall back to _gql_temporal_field, which
+     * parses temporal strings for `.year`, `.hour` and so on. */
     if (is_projected && !is_edge && !alias_is_id) {
         if (ctx->prop_tag_mode) {
             ctx->prop_tag_unknown = true;
             append_sql(ctx, "NULL");
             return 0;
         }
-        /* json_extract raises 'malformed JSON' on non-JSON inputs (e.g. a
-         * temporal string like '1984-10-11'), so guard with json_valid. */
+        /* json_extract raises 'malformed JSON' on non-JSON inputs (for example
+         * a temporal string like '1984-10-11'), so guard with json_valid. */
         { char *esc_prop = escape_sql_string(prop->property_name);
           const char *pn = esc_prop ? esc_prop : prop->property_name;
-          /* Duration JSON (carries an "_iso8601" key) → derived-component
-           * accessor; other JSON → json_extract; temporal string → field
-           * parser. (Temporal5 [7].) */
+          /* Duration JSON (carries an "_iso8601" key) uses the
+           * derived-component accessor. Other JSON uses json_extract. A
+           * temporal string uses the field parser. (Temporal5 [7].) */
           append_sql(ctx,
               "CASE WHEN json_valid(%s) AND instr(%s, '\"_iso8601\"') > 0 THEN _gql_duration_field(%s, '%s')"
               " WHEN json_valid(%s) THEN _gql_dyn_prop(%s, '%s')"
@@ -1350,7 +1354,7 @@ int transform_property_access(cypher_transform_context *ctx, cypher_property *pr
     /* We need to check multiple property tables based on type */
 
     /* Perf review F6: each typed-table branch becomes a single (id, key_id)
-     * primary-key probe when the key id is known at transform time; the
+     * primary-key probe when the key id is known at transform time. The
      * property_keys name join is kept only for keys that do not exist yet. */
     char id_expr[300];
     snprintf(id_expr, sizeof(id_expr), "%s%s", alias, skip_id_suffix ? "" : ".id");
@@ -1374,7 +1378,7 @@ int transform_property_access(cypher_transform_context *ctx, cypher_property *pr
         return 0;
     }
 
-    /* COALESCE keeps subtypes; a scalar subquery around it would not. */
+    /* COALESCE keeps subtypes. A scalar subquery around it would not. */
     append_sql(ctx, "(COALESCE(");
     if (is_edge) {
         const char *bool_expr = ctx->in_comparison ? "CAST(epb.value AS INTEGER)" : "epb.value";
@@ -1414,7 +1418,7 @@ int transform_property_access(cypher_transform_context *ctx, cypher_property *pr
     return 0;
 }
 
-/* Transform function call (e.g., count(n), count(*)) */
+/* Transform function call (for example count(n), count(*)) */
 int transform_function_call(cypher_transform_context *ctx, cypher_function_call *func_call)
 {
     CYPHER_DEBUG("Transforming function call");

@@ -10,7 +10,9 @@ title: Cypher Clauses
 MATCH pattern [WHERE condition]
 ```
 
-Reads nodes and relationships matching the given pattern. Binds variables to matched entities. Multiple comma-separated patterns in one `MATCH` form a cross-product constrained by shared variables. A `WHERE` clause immediately following `MATCH` filters before joining subsequent clauses. A node or relationship pattern can hold its own `WHERE`; it has the same effect as that predicate in the `WHERE` of the clause. This form is also valid in `EXISTS { }`, `COUNT { }` and pattern comprehensions, and not in `CREATE` or `MERGE`.
+`MATCH` reads the nodes and relationships that match the given pattern, and binds variables to the matched entities. Multiple comma-separated patterns in one `MATCH` form a cross-product constrained by shared variables. A `WHERE` clause immediately after `MATCH` filters before subsequent clauses are joined.
+
+A node or relationship pattern can hold its own `WHERE`. It has the same effect as that predicate in the `WHERE` of the clause. This form is also valid in `EXISTS { }`, `COUNT { }` and pattern comprehensions. It is not valid in `CREATE` or `MERGE`.
 
 **Pattern forms**
 
@@ -52,7 +54,7 @@ RETURN nodes(p)
 OPTIONAL MATCH pattern [WHERE condition]
 ```
 
-Left outer join. Rows from preceding clauses are preserved even when no match exists. Unmatched variables are bound to `null`.
+`OPTIONAL MATCH` is a left outer join. It keeps the rows from preceding clauses even when no match exists. Unmatched variables are bound to `null`.
 
 **Example**
 
@@ -72,7 +74,7 @@ RETURN n.name, p.name
 CREATE pattern
 ```
 
-Creates nodes and/or relationships. Variables introduced in `CREATE` are available in subsequent clauses.
+`CREATE` creates nodes, relationships, or both. Variables introduced in `CREATE` are available in subsequent clauses.
 
 **Examples**
 
@@ -97,7 +99,7 @@ MERGE pattern
 [ON MATCH SET assignment [, assignment ...]]
 ```
 
-Matches the pattern or creates it if no match exists. `ON CREATE SET` executes only on creation; `ON MATCH SET` executes only when the pattern already exists. Both subclauses are optional and independent.
+`MERGE` matches the pattern, or creates it if no match exists. `ON CREATE SET` executes only on creation. `ON MATCH SET` executes only when the pattern already exists. Both subclauses are optional and independent.
 
 **Examples**
 
@@ -126,8 +128,8 @@ SET item [, item ...]
 | Form | Behavior |
 |------|----------|
 | `n.prop = expr` | Set or overwrite one property |
-| `n = {map}` | Replace all properties with the map; unlisted properties are removed |
-| `n += {map}` | Merge map into existing properties; unlisted properties are kept |
+| `n = {map}` | Replace all properties with the map (unlisted properties are removed) |
+| `n += {map}` | Merge the map into existing properties (unlisted properties are kept) |
 | `n:Label` | Add a label to a node |
 
 **Examples**
@@ -185,7 +187,7 @@ MATCH (n:Employee) REMOVE n:Employee
 DELETE expr [, expr ...]
 ```
 
-Deletes nodes or relationships. Attempting to delete a node that still has relationships raises an error. Use `DETACH DELETE` to cascade.
+`DELETE` deletes nodes or relationships. If you try to delete a node that still has relationships, the query raises an error. To delete the relationships too, use `DETACH DELETE`.
 
 **Examples**
 
@@ -207,7 +209,7 @@ MATCH (a)-[r:OLD]->(b) DELETE r
 DETACH DELETE expr [, expr ...]
 ```
 
-Deletes a node and all its incident relationships in one operation.
+`DETACH DELETE` deletes a node and all its incident relationships in one operation.
 
 **Example**
 
@@ -228,7 +230,7 @@ RETURN [DISTINCT] expr [AS alias] [, ...]
 [LIMIT expr]
 ```
 
-Projects query results into the result set. `*` expands to all in-scope variables.
+`RETURN` projects query results into the result set. `*` expands to all in-scope variables.
 
 **Modifiers**
 
@@ -236,7 +238,7 @@ Projects query results into the result set. `*` expands to all in-scope variable
 |----------|-------------|
 | `DISTINCT` | Remove duplicate rows from output |
 | `AS alias` | Assign a column name |
-| `ORDER BY expr [ASC\|DESC]` | Sort; default direction is `ASC` |
+| `ORDER BY expr [ASC\|DESC]` | Sort (the default direction is `ASC`) |
 | `SKIP n` | Skip the first `n` rows |
 | `LIMIT n` | Return at most `n` rows |
 | `*` | Return all variables in scope |
@@ -273,9 +275,9 @@ WITH * [, expr AS alias, ...]
 [WHERE condition]
 ```
 
-Pipelines intermediate results between query parts. Variables not listed in `WITH` go out of scope. Aggregation in `WITH` collapses rows; `WHERE` after `WITH` filters the aggregated result.
+`WITH` passes intermediate results from one query part to the next. Variables not listed in `WITH` go out of scope. Aggregation in `WITH` collapses rows. `WHERE` after `WITH` filters the aggregated result.
 
-`WITH *` keeps every variable in scope; `WITH *, a.v AS x` keeps them and adds `x`. After `CALL { }`, `WITH *, ...` is not supported: name the variables.
+`WITH *` keeps every variable in scope. `WITH *, a.v AS x` keeps them and adds `x`. After `CALL { }`, `WITH *, ...` is not supported. Name the variables instead.
 
 **Examples**
 
@@ -303,7 +305,7 @@ RETURN n.name, m.name
 WHERE condition
 ```
 
-Filters rows. Appears after `MATCH`, `OPTIONAL MATCH`, or `WITH`. Supports all comparison operators, boolean operators, string predicates, `IS NULL`, `IS NOT NULL`, `IN`, and pattern predicates.
+`WHERE` filters rows. It appears after `MATCH`, `OPTIONAL MATCH`, or `WITH`. It supports all comparison operators, boolean operators, string predicates, `IS NULL`, `IS NOT NULL`, `IN`, and pattern predicates.
 
 **Predicate forms**
 
@@ -342,7 +344,7 @@ RETURN n.name
 UNWIND expr AS variable
 ```
 
-Expands a list into one row per element. A `null` list produces zero rows. An empty list produces zero rows.
+`UNWIND` expands a list into one row per element. A `null` list produces zero rows. An empty list produces zero rows.
 
 **Examples**
 
@@ -366,7 +368,7 @@ RETURN n.name, lbl
 FOREACH (variable IN list | update_clause [update_clause ...])
 ```
 
-Executes mutation clauses (`CREATE`, `MERGE`, `SET`, `REMOVE`, `DELETE`) for each element of a list. Variables introduced inside `FOREACH` are scoped to the body and not available outside. Nested `FOREACH` is not supported.
+`FOREACH` executes mutation clauses (`CREATE`, `MERGE`, `SET`, `REMOVE`, `DELETE`) for each element of a list. Variables introduced inside `FOREACH` are available only in the body. Nested `FOREACH` is not supported.
 
 **Examples**
 
@@ -393,7 +395,7 @@ UNION [ALL]
 query
 ```
 
-Combines results from two queries. Column names and count must match. `UNION` deduplicates rows; `UNION ALL` preserves all rows including duplicates.
+`UNION` combines the results of two queries. Column names and count must match. `UNION` removes duplicate rows. `UNION ALL` keeps all rows, including duplicates.
 
 **Example**
 
@@ -414,9 +416,9 @@ LOAD CSV [WITH HEADERS] FROM 'file:///path/to/file.csv' AS row
 [FIELDTERMINATOR char]
 ```
 
-Reads a CSV file (RFC 4180 quoting). With `WITH HEADERS`, each row is a map keyed by the header names. Without it, each row is a list. All values are strings; use `toInteger()`, `toFloat()`, or `toBoolean()` as needed. `linenumber()` gives the line of the current row, and `file()` gives the path.
+`LOAD CSV` reads a CSV file (RFC 4180 quoting). With `WITH HEADERS`, each row is a map keyed by the header names. Without it, each row is a list. All values are strings. To convert them, use `toInteger()`, `toFloat()`, or `toBoolean()`. `linenumber()` gives the line of the current row, and `file()` gives the path.
 
-**File access.** `LOAD CSV` reads any file the process can read: there is no import directory and no switch to turn it off. If query text can come from someone else (an app that passes Cypher through), that person can read files such as `file:///etc/passwd`. Do not pass untrusted Cypher to `cypher()`, or check it for `LOAD CSV` first.
+**File access.** `LOAD CSV` reads any file that the process can read. There is no import directory and no setting to disable it. If query text can come from someone else (for example, in an app that passes Cypher through), that person can read files such as `file:///etc/passwd`. Do not pass untrusted Cypher to `cypher()`, or check it for `LOAD CSV` first.
 
 **Example**
 
@@ -435,7 +437,7 @@ CREATE (:Person {name: row.name, age: toInteger(row.age)})
 CALL algorithm([args]) [YIELD * | YIELD column [AS alias], ... [WHERE expr]]
 ```
 
-Runs a graph algorithm and gives one row for each result. See [Graph algorithms](../algorithms/) for the algorithms and their columns.
+`CALL` runs a graph algorithm and gives one row for each result. For the algorithms and their columns, see [Graph algorithms](../algorithms/).
 
 **Example**
 
@@ -456,7 +458,9 @@ EXPLAIN query
 PROFILE query
 ```
 
-`EXPLAIN` gives the route (`Pattern`), the clauses and the generated SQL, and does not run the query. For a query with `MERGE`, the SQL is the lookup that finds the pattern for each row, and a `MERGE` line says what a row with no match and a row with a match do. `PROFILE` runs the query and gives one row with the columns `pattern`, `clauses`, `sql`, `plan` (the SQLite query plan), `rows`, `time_ms` and the write counters.
+`EXPLAIN` gives the route (`Pattern`), the clauses and the generated SQL, and does not run the query. For a query with `MERGE`, the SQL is the lookup that finds the pattern for each row. A `MERGE` line says what happens for a row with no match and for a row with a match.
+
+`PROFILE` runs the query and gives one row with the columns `pattern`, `clauses`, `sql`, `plan` (the SQLite query plan), `rows`, `time_ms` and the write counters.
 
 **Example**
 
@@ -477,7 +481,7 @@ DROP INDEX name [IF EXISTS]
 SHOW [ALL | RANGE] INDEXES
 ```
 
-GraphQLite indexes each property already, so an index is a record only. The statements are accepted so that scripts from other databases run. Relationship indexes are not supported.
+GraphQLite already indexes each property, so an index is a record only. GraphQLite accepts the statements so that scripts from other databases run. Relationship indexes are not supported.
 
 ---
 
@@ -493,7 +497,7 @@ DROP CONSTRAINT name [IF EXISTS]
 SHOW CONSTRAINTS
 ```
 
-The old forms `ON (n:Label) ASSERT n.prop IS UNIQUE` and `ASSERT EXISTS (n.prop)` are also accepted. GraphQLite checks the constraints after each write query. A query that breaks a constraint fails with `ConstraintValidationFailed`, and none of its writes stay. A new constraint fails if the data in the graph breaks it. The integer `1` and the float `1.0` are the same value; the string `"1"` is a different value. Relationship constraints are not supported.
+The old forms `ON (n:Label) ASSERT n.prop IS UNIQUE` and `ASSERT EXISTS (n.prop)` are also accepted. GraphQLite checks the constraints after each write query. A query that breaks a constraint fails with `ConstraintValidationFailed`, and none of its writes stay. A new constraint fails if the data in the graph breaks it. The integer `1` and the float `1.0` are the same value. The string `"1"` is a different value. Relationship constraints are not supported.
 
 **Example**
 
@@ -512,7 +516,7 @@ FROM 'db_path'
 MATCH ...
 ```
 
-GraphQLite extension clause. Queries a different SQLite database file. The target database must have the GraphQLite schema initialized.
+`FROM` is a GraphQLite extension clause. It queries a different SQLite database file. The target database must have the GraphQLite schema.
 
 **Example**
 
@@ -526,7 +530,7 @@ RETURN n.name
 
 ## Pattern Predicates in WHERE
 
-A pattern used as a boolean expression inside `WHERE` evaluates to `true` if at least one match exists. Supports full pattern syntax including property filters, relationship type filters, and variable-length paths.
+A pattern used as a boolean expression inside `WHERE` evaluates to `true` if at least one match exists. It supports full pattern syntax, including property filters, relationship type filters, and variable-length paths.
 
 ```cypher
 WHERE (a)-[:KNOWS]->(b)

@@ -6,11 +6,11 @@ Common issues and solutions when using GraphQLite Python bindings.
 
 ### Q: My nodes exist in the database but `MATCH (n) RETURN n` returns nothing
 
-**Symptom**: You insert nodes and can verify they exist with raw SQL (`SELECT * FROM nodes`), but Cypher queries like `MATCH (n) RETURN n` return empty results.
+**Symptom**: You insert nodes and can verify with raw SQL that they exist (`SELECT * FROM nodes`). But Cypher queries like `MATCH (n) RETURN n` return empty results.
 
-**Cause**: Property values containing newlines (`\n`), carriage returns (`\r`), or tabs (`\t`) can break Cypher query parsing.
+**Cause**: Property values that contain newlines (`\n`), carriage returns (`\r`), or tabs (`\t`) can break Cypher query parsing.
 
-**Solution**: Escape or replace these characters before storing:
+**Solution**: Escape or replace these characters before you store the value:
 
 ```python
 def escape_for_cypher(value: str) -> str:
@@ -74,7 +74,7 @@ sqlite_vec.load(conn)
 
 ### Q: Data disappears when using `:memory:`
 
-In-memory databases are connection-specific. If you're loading multiple extensions, ensure they all use the same connection object. Don't create new connections expecting to see data from another.
+Each in-memory database belongs to one connection. If you load multiple extensions, make sure that they all use the same connection object. A new connection does not see the data of another one.
 
 ```python
 # Correct: single connection, multiple extensions

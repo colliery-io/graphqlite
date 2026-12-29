@@ -2,7 +2,7 @@
 title: Using GraphQLite with Other SQLite Extensions
 ---
 
-GraphQLite is a standard SQLite extension and can share a connection with other SQLite extensions, including `sqlite-vec` (vector search), `sqlite-fts5` (full-text search), and others.
+GraphQLite is a standard SQLite extension. It can share a connection with other SQLite extensions, for example `sqlite-vec` (vector search) and `sqlite-fts5` (full-text search).
 
 ## Loading GraphQLite into an Existing Connection
 
@@ -58,11 +58,11 @@ conn.load_extension("/path/to/other_extension")
 conn.enable_load_extension(False)
 ```
 
-This order matters: GraphQLite creates `nodes`, `edges`, and related tables on first load. If another extension has conflicting table names, loading GraphQLite first lets you detect the conflict early.
+This order is important. GraphQLite creates `nodes`, `edges`, and related tables on first load. If another extension has conflicting table names, you find the conflict early when you load GraphQLite first.
 
 ## Example: GraphQLite + sqlite-vec
 
-Combine graph traversal with vector similarity search. This pattern is the foundation of GraphRAG systems: find semantically similar documents with vectors, then expand to related content via graph edges.
+This example combines graph traversal with vector similarity search. This pattern is the foundation of GraphRAG systems. First find semantically similar documents with vectors. Then expand to related content along graph edges.
 
 ```python
 import sqlite3
@@ -147,7 +147,7 @@ for (doc_id,) in similar:
 
 ## Sharing Connections: In-Memory Databases
 
-In-memory SQLite databases are private to a single connection. All extensions that need to share data must use the same `conn` object:
+In-memory SQLite databases are private to a single connection. If extensions must share data, use the same `conn` object for all of them:
 
 ```python
 # Correct: one connection, multiple extensions
@@ -162,15 +162,15 @@ conn2 = sqlite3.connect(":memory:")
 # conn1 and conn2 cannot see each other's data
 ```
 
-For file-based databases, this restriction does not apply — separate connections can open the same file, subject to SQLite locking rules.
+This restriction does not apply to file-based databases. Separate connections can open the same file, subject to SQLite locking rules.
 
 ## Extension Loading Order
 
 In general:
 
-1. **GraphQLite first.** It creates the graph schema (`nodes`, `edges`, property tables) on first load. Other extensions that reference these tables will find them already present.
+1. **GraphQLite first.** It creates the graph schema (`nodes`, `edges`, property tables) on first load. These tables then exist when other extensions refer to them.
 2. **Other extensions next.** Load them with `enable_load_extension(True)` / `load_extension()` / `enable_load_extension(False)`.
-3. **Commit between loads** if any extension creates tables, to ensure schema visibility:
+3. **Commit between loads.** If any extension creates tables, commit after each load to make the schema visible:
 
    ```python
    graphqlite.load(conn)
@@ -184,7 +184,7 @@ In general:
 
 ## Using GraphQLite with the Python Graph API Alongside Other Extensions
 
-When you use `graphqlite.Graph` or `graphqlite.connect()`, access the underlying `sqlite3.Connection` to load additional extensions:
+If you use `graphqlite.Graph` or `graphqlite.connect()`, load additional extensions on the underlying `sqlite3.Connection`:
 
 ```python
 import graphqlite
@@ -205,15 +205,15 @@ raw_conn.execute("CREATE VIRTUAL TABLE IF NOT EXISTS vecs USING vec0(embedding F
 
 ### Extension conflicts
 
-If two extensions register functions with the same name, the later-loaded extension wins. Check for collisions between GraphQLite's functions (`cypher`, `regexp`, `gql_load_graph`, etc.) and the functions registered by your other extension.
+If two extensions register functions with the same name, SQLite uses the function of the extension that you loaded last. Compare GraphQLite's functions (`cypher`, `regexp`, `gql_load_graph`, and so on) with the functions that your other extension registers.
 
 ### Missing tables after loading
 
-Ensure GraphQLite was loaded before any query that references graph tables. The schema is created lazily on first load; if the connection is closed and reopened, `graphqlite.load()` must be called again.
+Load GraphQLite before you run any query that refers to graph tables. The schema is created lazily on first load. If you close the connection and open it again, call `graphqlite.load()` again.
 
 ### Transaction isolation
 
-Some extensions use their own transaction management. If you encounter "table is locked" errors, commit between extension operations:
+Some extensions use their own transaction management. If you see "table is locked" errors, commit between extension operations:
 
 ```python
 graphqlite.load(conn)

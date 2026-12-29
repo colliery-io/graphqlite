@@ -8,9 +8,9 @@
  * where λ is the largest eigenvalue (computed implicitly via normalization)
  *
  * The iteration runs on (Aᵀ + I), which has the same eigenvectors. Plain
- * Aᵀ oscillates on periodic graphs (e.g. 2-cycles), so the result depended
+ * Aᵀ oscillates on periodic graphs (such as 2-cycles), so the result depended
  * on the parity of `iterations` (GQLITE-T-0384). NetworkX does the same.
- * On a graph without cycles there is no dominant eigenvector; the result
+ * On a graph without cycles there is no dominant eigenvector. The result
  * is the iterate after `iterations` steps.
  */
 

@@ -4,8 +4,8 @@
  *
  * The extension is built with -fsanitize=fuzzer-no-link,address,undefined
  * and loaded with sqlite3_load_extension (path: GQLITE_FUZZ_EXT, default
- * build/fuzz/graphqlite). Each run is wrapped in BEGIN ... ROLLBACK so runs
- * do not change each other's graph; a progress handler stops a query after
+ * build/fuzz/graphqlite). Each run is wrapped in BEGIN ... ROLLBACK, so runs
+ * do not change each other's graph. A progress handler stops a query after
  * a fixed number of VM steps, so an expensive but finite query is not a
  * timeout (a real hang in C code still is).
  *
@@ -64,10 +64,11 @@ int LLVMFuzzerInitialize(int *argc, char ***argv)
 
 /* Deeper nesting than a real query has: brackets more than MAX_NESTING
  * deep, or more than MAX_NESTING signs in a row (`RETURN ------1`). The
- * transform recurses once per level and ASan's larger frames overflow the
- * stack at about a hundred levels; a normal build handles ~10,000 and the
- * parser stops there with an error (GQLITE-T-0504). Skipped, so fuzz runs
- * report real bugs. Quoted strings and backtick names are not counted. */
+ * transform recurses once per level, and ASan's larger frames overflow the
+ * stack at about a hundred levels. A normal build handles ~10,000, and the
+ * parser stops there with an error (GQLITE-T-0504). Such input is skipped,
+ * so fuzz runs report real bugs. Quoted strings and backtick names are not
+ * counted. */
 #define MAX_NESTING 64
 
 static int too_deep(const uint8_t *data, size_t size)

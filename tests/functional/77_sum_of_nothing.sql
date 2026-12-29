@@ -1,8 +1,8 @@
 -- ========================================================================
 -- Test 77: sum() of no rows or only nulls is 0 (GQLITE-T-0455)
 -- ========================================================================
--- PURPOSE: SQLite's SUM gives NULL for no values; openCypher's sum() gives
---          0. Found by the metamorphic harness (ternary partitioning of
+-- PURPOSE: SQLite's SUM gives NULL for no values, but openCypher's sum()
+--          gives 0. Found by the metamorphic harness (ternary partitioning of
 --          count(*) / sum()).
 -- NOTE:    Assertions are hard: _assert has CHECK (ok = 1), so under
 --          `sqlite3 -bail` any failed expectation aborts the run.

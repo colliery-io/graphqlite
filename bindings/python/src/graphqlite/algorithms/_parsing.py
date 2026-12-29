@@ -5,8 +5,8 @@ from typing import Any, List, Optional
 
 # The core returns every graph-algorithm result as a single row whose only
 # column is ``column_0`` (verified for all 18 algorithm functions). These two
-# helpers are the *only* place that wrapper is unwrapped; every algorithm
-# method must go through one of them (GitHub #104/#105/#106).
+# helpers are the *only* place that unwraps it. Every algorithm method must
+# go through one of them (GitHub #104/#105/#106).
 ALGO_COLUMN = "column_0"
 
 
@@ -15,7 +15,7 @@ def extract_algo_array(result: Any) -> List[dict]:
 
     Accepts a ``CypherResult`` or a plain list of dicts. If the result is a
     single row whose ``column_0`` is a list, the list's dict elements are
-    returned; otherwise the rows are returned unchanged.
+    returned. Otherwise the rows are returned unchanged.
     """
     rows = list(result)
     if len(rows) != 1:
@@ -32,8 +32,8 @@ def extract_algo_object(result: Any) -> Optional[dict]:
     """Unwrap an object-valued algorithm result (dijkstra, astar) into a dict.
 
     Returns ``None`` when the result has no rows. If the single row's
-    ``column_0`` is a dict, that dict is returned; otherwise the row itself
-    is returned so callers can read fields directly.
+    ``column_0`` is a dict, that dict is returned. Otherwise the row itself
+    is returned, so callers can read fields directly.
     """
     rows = list(result)
     if not rows:

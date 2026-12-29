@@ -1,7 +1,7 @@
 """Build commands for GraphQLite.
 
 Orchestrates compilation by delegating to Make for the actual build work.
-Make handles dependency tracking and compilation; angreal provides the dev UX.
+Make handles dependency tracking and compilation. angreal provides the developer interface.
 """
 
 import angreal

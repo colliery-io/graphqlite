@@ -139,7 +139,7 @@ static void test_bfs_max_depth(void)
     exec_cypher("MATCH (b {id: 'b'}), (c {id: 'c'}) CREATE (b)-[:L]->(c)");
     exec_cypher("MATCH (c {id: 'c'}), (d {id: 'd'}) CREATE (c)-[:L]->(d)");
 
-    /* Limit to depth 1 - should only get a and b */
+    /* Limit to depth 1: should only get a and b */
     char *json = exec_get_json("RETURN bfs('a', 1)");
     CU_ASSERT_PTR_NOT_NULL(json);
     if (json) {
@@ -214,7 +214,7 @@ static void test_dfs_linear_path(void)
 
 /* DFS pushes once per scanned edge, so a dense graph needs a stack of
  * edge_count + 1, not 2 * node_count. A complete graph on 8 nodes has
- * 56 edges; the old stack of 16 overflowed the heap. */
+ * 56 edges. The old stack of 16 overflowed the heap. */
 static void test_dfs_dense_graph(void)
 {
     cypher_executor_free(executor);

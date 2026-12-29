@@ -1,7 +1,7 @@
 """
 Backend adapter for the Rust binding.
 
-Drives `bindings/rust/examples/tck_runner` — a long-lived REPL that speaks
+Drives `bindings/rust/examples/tck_runner`, a long-lived REPL that speaks
 one JSON object per line:
 
     request:  {"cmd": "reset"}

@@ -2,14 +2,14 @@
 -- Test 129: wrong results found by the Neo4j acceptance features
 --           (GQLITE-T-0519)
 -- ========================================================================
--- PURPOSE: * =~ matches the whole string ('1_.*' matched '21_val');
+-- PURPOSE: * =~ matches the whole string ('1_.*' matched '21_val').
 --          * a CASE holding an aggregate aggregates (it was a grouping
---            key, so all rows fell in one group);
---          * a node held in a map, used in a MATCH pattern;
---          * a boolean expression as an inline property value in MATCH;
---          * EXISTS { () } (an empty WHERE was invalid SQL);
---          * a pattern comprehension inside another one;
---          * SKIP / LIMIT with an expression;
+--            key, so all rows fell in one group).
+--          * a node held in a map, used in a MATCH pattern.
+--          * a boolean expression as an inline property value in MATCH.
+--          * EXISTS { () } (an empty WHERE was invalid SQL).
+--          * a pattern comprehension inside another one.
+--          * SKIP / LIMIT with an expression.
 --          * trim() removes Unicode whitespace too.
 --          Assertions are hard: _assert has CHECK (ok = 1).
 -- ========================================================================

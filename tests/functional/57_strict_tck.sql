@@ -1,10 +1,11 @@
 -- ========================================================================
 -- Test 57: fixes found by the strict TCK harness (GQLITE-T-0429)
 -- ========================================================================
--- PURPOSE: errors name their openCypher class and detail; unaliased
---          columns are named as written; writes the per-pattern handlers
---          lost (SET on null, MATCH () CREATE (), DELETE of expressions and
---          paths, MERGE after WITH / MATCH, writes before WITH); collect(p).
+-- PURPOSE: errors name their openCypher class and detail. Unaliased
+--          columns are named as written. Also writes that the per-pattern
+--          handlers lost (SET on null, MATCH () CREATE (), DELETE of
+--          expressions and paths, MERGE after WITH / MATCH, writes before
+--          WITH), and collect(p).
 -- NOTE:    Assertions are hard: _assert has CHECK (ok = 1), so under
 --          `sqlite3 -bail` any failed expectation aborts the run.
 -- ========================================================================

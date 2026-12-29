@@ -3,7 +3,7 @@
 -- ========================================================================
 -- PURPOSE: LOAD CSV carries its line number and file in the internal
 --          variables __gql_linenumber and __gql_file, and RETURN * showed
---          them. It now shows only user variables; WITH * still carries
+--          them. It now shows only user variables. WITH * still carries
 --          them for linenumber() and file(). (An unclosed quote, a NUL byte,
 --          a FIELDTERMINATOR of more than one character and a file too
 --          large to load are now errors: see the Python tests.)

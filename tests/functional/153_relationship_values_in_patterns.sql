@@ -7,7 +7,7 @@
 --            ("VariableTypeConflict … bound to a value"). It now binds the
 --            pattern to that relationship.
 --          - OPTIONAL MATCH with a relationship bound by an earlier MATCH
---            joined its new nodes ON 1=1: `MATCH (a)-[e]->(b) OPTIONAL
+--            joined its new nodes ON 1=1. `MATCH (a)-[e]->(b) OPTIONAL
 --            MATCH (x)-[e]->(y)` gave every node as x. An optional pattern
 --            whose variables are all bound dropped the row when it did
 --            not match.

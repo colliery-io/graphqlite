@@ -7,7 +7,7 @@ Protocol (matches `_extension_worker.py` / `tck_runner.rs`):
     {"cmd": "reset"}                  -> {"ok": true}
     {"cmd": "execute", "query": "…"}  -> {"ok": true, "columns": [...], "rows": [{...}]}
                                          {"ok": false, "error_class": "...", "error_message": "..."}
-    {"cmd": "shutdown"}               -> {"ok": true}; exits
+    {"cmd": "shutdown"}               -> {"ok": true}, then exits
 """
 
 from __future__ import annotations
