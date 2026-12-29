@@ -326,6 +326,22 @@ static bool index_comparison_applicable(cypher_transform_context *ctx, ast_node 
     return plan_index_comparison(ctx, (cypher_binary_op *)expr, &pl);
 }
 
+bool index_comparison_node_ids(cypher_transform_context *ctx, const ast_node *expr,
+                               const char *var, dynamic_buffer *out)
+{
+    if (!expr || !var || expr->type != AST_NODE_BINARY_OP) return false;
+    cypher_binary_op *op = (cypher_binary_op *)expr;
+    index_cmp_plan pl;
+    if (!plan_index_comparison(ctx, op, &pl) || strcmp(pl.kind, "node") != 0) return false;
+    ast_node *p = op->left->type == AST_NODE_PROPERTY ? op->left : op->right;
+    if (strcmp(((cypher_identifier *)((cypher_property *)p)->expr)->name, var) != 0) return false;
+    for (int i = 0; i < pl.ntables; i++)
+        dbuf_appendf(out, "%sSELECT node_id FROM %s%s%s WHERE key_id = %d AND value %s %s",
+                     i > 0 ? " UNION ALL " : "", pl.gprefix, pl.kind, pl.tables[i],
+                     pl.key_id, pl.op_sql, pl.val_buf);
+    return true;
+}
+
 static int emit_index_comparison(cypher_transform_context *ctx, cypher_binary_op *op)
 {
     index_cmp_plan pl;
@@ -550,7 +566,10 @@ int transform_binary_operation(cypher_transform_context *ctx, cypher_binary_op *
 
     /* A parameter against a value known only at run time (`n.k = $x`):
      * both are 1 / 0 for a boolean, so a boolean against a number was
-     * equal. Compare the boolean tags first (GQLITE-T-0431). */
+     * equal. Compare the boolean tags first (GQLITE-T-0431). A list or map
+     * parameter was compared as text, in the spelling of the caller: a
+     * stored [1,2] was not equal to the "[1, 2]" of Python's json.dumps.
+     * Compare the elements, as for two parameters (GQLITE-T-0562). */
     if ((binary_op->op_type == BINARY_OP_EQ || binary_op->op_type == BINARY_OP_NEQ) &&
         ((binary_op->left->type == AST_NODE_PARAMETER) != (binary_op->right->type == AST_NODE_PARAMETER))) {
         ast_node *pn = binary_op->left->type == AST_NODE_PARAMETER ? binary_op->left : binary_op->right;
@@ -564,13 +583,45 @@ int transform_binary_operation(cypher_transform_context *ctx, cypher_binary_op *
             char *ov = cypher_transform_capture_expression(ctx, other);
             ctx->in_comparison = saved;
             if (!ov) return -1;
-            append_sql(ctx, "(CASE WHEN (%s) IS NULL OR :%s IS NULL THEN NULL "
-                            "WHEN (_gql_typetag(%s) = 'bool') <> (:%s__gqlt = 'bool') THEN %d ELSE (",
-                       ov, pname, ov, pname, mismatch);
+            /* An AND-ed condition of a WHERE on a node: look the value up
+             * first, as for a literal. The comparison read each node's five
+             * property tables (GQLITE-T-0559). */
+            bool looked_up = false;
+            if (wc && !mismatch && other->type == AST_NODE_PROPERTY && !ctx->current_graph) {
+                cypher_property *prop = (cypher_property *)other;
+                const char *var = prop->expr && prop->expr->type == AST_NODE_IDENTIFIER
+                                ? ((cypher_identifier *)prop->expr)->name : NULL;
+                const char *graph = var ? transform_var_get_graph(ctx->var_ctx, var) : NULL;
+                if (var && prop->property_name && !(graph && graph[0]) &&
+                    transform_var_lookup_node(ctx->var_ctx, var) &&
+                    !transform_var_is_projected(ctx->var_ctx, var)) {
+                    const char *alias = transform_var_get_alias(ctx->var_ctx, var);
+                    char *esc = escape_sql_string(prop->property_name);
+                    if (alias && esc) {
+                        dynamic_buffer ids;
+                        dbuf_init(&ids);
+                        param_equality_node_ids(esc, pname, &ids);
+                        append_sql(ctx, "(%s%s IN (%s) AND ", alias,
+                                   transform_var_alias_is_id(ctx->var_ctx, var) ? "" : ".id", dbuf_get(&ids));
+                        dbuf_free(&ids);
+                        looked_up = true;
+                    }
+                    free(esc);
+                }
+            }
+            char *otag = cypher_expr_tag_sql(ctx, other, ov);
+            append_sql(ctx, "(CASE WHEN (%s) IS NULL OR :%s IS NULL THEN NULL ", ov, pname);
+            append_sql(ctx, "WHEN :%s__gqlt = 'json' AND COALESCE(%s, _gql_typetag(%s)) IS NOT NULL THEN "
+                            "(CASE WHEN COALESCE(%s, _gql_typetag(%s)) = 'json' THEN %s_gql_eq(%s, :%s)%s ELSE %d END) ",
+                       pname, otag ? otag : "NULL", ov, otag ? otag : "NULL", ov,
+                       mismatch ? "(NOT " : "", ov, pname, mismatch ? ")" : "", mismatch);
+            free(otag);
+            append_sql(ctx, "WHEN (_gql_typetag(%s) = 'bool') <> (:%s__gqlt = 'bool') THEN %d ELSE (",
+                       ov, pname, mismatch);
             if (transform_expression(ctx, binary_op->left) < 0) { free(ov); return -1; }
             append_sql(ctx, " %s ", op_sql);
             if (transform_expression(ctx, binary_op->right) < 0) { free(ov); return -1; }
-            append_sql(ctx, ") END)");
+            append_sql(ctx, looked_up ? ") END))" : ") END)");
             free(ov);
             ctx->in_comparison = was_in_comparison;
             return 0;

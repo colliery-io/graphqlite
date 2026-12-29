@@ -444,12 +444,16 @@ int transform_with_clause(cypher_transform_context *ctx, cypher_with *with)
      * still used as a fallback for predicates that reference projected
      * aliases only. */
     char *with_where_pre = NULL;
+    /* A translation that fails inside a comparison leaves the flag set, and
+     * the next one gave a boolean as 1 / 0 and a list as plain text. */
+    bool where_in_comparison = ctx->in_comparison;
     if (with->where) {
         int pre_var_count = transform_var_count(ctx->var_ctx);
         if (!with->pass_all) register_entity_renames(ctx, with);
         ctx->where_conjunct = true;   /* perf review F7 */
         with_where_pre = transform_expression_to_string(ctx, with->where);
         ctx->where_conjunct = false;
+        ctx->in_comparison = where_in_comparison;
         transform_var_truncate_to(ctx->var_ctx, pre_var_count);
         if (!with_where_pre && ctx->has_error) {
             /* Couldn't translate in pre-WITH scope (e.g. only projected
@@ -492,6 +496,11 @@ int transform_with_clause(cypher_transform_context *ctx, cypher_with *with)
             }
             if (transform_var_register_projected(ctx->var_ctx, item->alias, src) == 0) {
                 registered_any = true;
+                /* the type of the value goes with it, so a list compares as
+                 * a list (GQLITE-T-0562) */
+                char *tag = cypher_expr_tag_sql(ctx, item->expr, src);
+                if (tag) transform_var_set_tag(ctx->var_ctx, item->alias, tag);
+                free(tag);
             }
             free(src);
         }
@@ -499,6 +508,7 @@ int transform_with_clause(cypher_transform_context *ctx, cypher_with *with)
             ctx->where_conjunct = true;
             with_where_pre = transform_expression_to_string(ctx, with->where);
             ctx->where_conjunct = false;
+            ctx->in_comparison = where_in_comparison;
             if (!with_where_pre && ctx->has_error) {
                 ctx->has_error = false;
                 if (ctx->error_message) { free(ctx->error_message); ctx->error_message = NULL; }

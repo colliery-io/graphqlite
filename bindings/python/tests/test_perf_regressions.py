@@ -115,12 +115,23 @@ def test_param_inline_match_no_false_positives(db):
 
 def test_varlen_cte_is_anchored_at_start_node(db):
     sql = generated_sql(db, "MATCH (a {id: 'p0'})-[:R*1..3]->(b) RETURN count(b)")
-    assert "FROM edges e WHERE e.type = 'R' AND e.source_id IN (SELECT node_id FROM (SELECT t.node_id FROM node_props_text t" in sql
+    assert "FROM edges e WHERE e.type = 'R' AND e.source_id IN (SELECT _a.node_id FROM (SELECT t.node_id FROM node_props_text t" in sql
 
 
 def test_varlen_cte_is_anchored_for_params(db):
     sql = generated_sql(db, "MATCH (a {id: $id})-[:R*1..3]->(b) RETURN count(b)", {"id": "p0"})
-    assert "e.source_id IN (SELECT node_id FROM (SELECT npt.node_id FROM node_props_text npt" in sql
+    assert "e.source_id IN (SELECT _a.node_id FROM (SELECT t.node_id FROM node_props_text t" in sql
+
+
+def test_varlen_cte_is_anchored_by_the_where(db):
+    for value in ("$id", "'p0'"):
+        sql = generated_sql(db, f"MATCH (a)-[:R*1..3]->(b) WHERE a.id = {value} RETURN count(b)", {"id": "p0"})
+        assert "e.source_id IN (SELECT _a.node_id FROM (SELECT" in sql
+
+
+def test_where_equals_param_uses_the_property_index(db):
+    sql = generated_sql(db, "MATCH (a) WHERE a.id = $id RETURN count(a)", {"id": "p0"})
+    assert ".id IN (SELECT t.node_id FROM node_props_text t" in sql
 
 
 def test_varlen_results_unchanged_by_anchoring(db):

@@ -126,6 +126,9 @@ struct cypher_transform_context {
     char **anchor_sqls;
     int anchor_count;
     int anchor_cap;
+    /* The WHERE of the MATCH whose patterns are being joined (borrowed, NULL
+     * outside that pass): its lookups anchor a walk too (GQLITE-T-0559). */
+    const ast_node *match_where;
     const void **consumed_pairs;
     int consumed_count;
     int consumed_cap;
@@ -364,6 +367,16 @@ int register_parameter(cypher_transform_context *ctx, const char *name);
 int finalize_sql_generation(cypher_transform_context *ctx);
 
 /* Variable-length relationship SQL generation */
+/* `SELECT node_id ...` of the nodes for which `var.k <op> <literal>` can hold,
+ * when an index answers it; false (nothing appended) otherwise. */
+bool index_comparison_node_ids(cypher_transform_context *ctx, const ast_node *expr,
+                               const char *var, dynamic_buffer *out);
+
+/* `SELECT node_id ...` of the nodes whose property can equal parameter
+ * `param`: every match, and maybe more for a list, a map or a string, so the
+ * caller keeps the comparison. */
+void param_equality_node_ids(const char *key_sql, const char *param, dynamic_buffer *out);
+
 /* anchor_ids_sql: optional `SELECT node_id ...` restricting the start node
  * of every walk (NULL = unanchored). See build_anchor_ids_sql(). */
 int generate_varlen_cte(cypher_transform_context *ctx, cypher_rel_pattern *rel,
