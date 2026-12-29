@@ -45,17 +45,142 @@ static bool ep_append_type_pred(cypher_transform_context *ctx,
     return false;
 }
 
-/* I-0047 P1: handle the `(a)-[*..]-(b)` shape inside a WHERE existential
- * pattern predicate (Pattern1 [10]/[17]/[18]). The legacy emitter below treats
- * every relationship as a single fixed hop and ignores `rel->varlen`. For a
- * path of exactly [node, varlen-rel, node] where the left node is bound in the
- * outer scope, emit a correlated recursive-CTE reachability check instead.
- * Returns true if handled (caller appends the closing ")").
- *
- * This mirrors the traversal of generate_varlen_cte. A directed pattern honors
- * arrows, and an undirected one walks both orientations. Cycle prevention is
- * node-based. An existence test needs only the start/end/depth/visited
- * columns. */
+/* The id expression of a node variable of the outer scope, or false when the
+ * pattern node is not bound there. An alias can be the id itself (a node carried
+ * through WITH, or seeded into an EXISTS { } body), a value (the variable of a
+ * list comprehension: an id, or the node as JSON), or a table alias. */
+static bool ep_bound_id(cypher_transform_context *ctx, cypher_node_pattern *node, char *out, size_t n)
+{
+    const char *alias = node->variable ? transform_var_get_alias(ctx->var_ctx, node->variable) : NULL;
+    if (!alias) return false;
+    if (transform_var_alias_is_id(ctx->var_ctx, node->variable))
+        snprintf(out, n, "%s", alias);
+    else if (transform_var_is_projected(ctx->var_ctx, node->variable))
+        snprintf(out, n, "(CASE WHEN typeof(%s) = 'text' AND json_valid(%s) "
+                         "THEN json_extract(%s, '$.id') ELSE %s END)", alias, alias, alias, alias);
+    else
+        snprintf(out, n, "%s.id", alias);
+    return true;
+}
+
+/* " AND <condition>" for each label condition of a pattern node, on `id`. */
+static void ep_append_node_conds(cypher_transform_context *ctx, cypher_node_pattern *node, const char *id)
+{
+    for (int j = 0; has_labels(node) && j < node->labels->count; j++) {
+        const char *lbl = get_label_string(node->labels->items[j]);
+        if (!lbl) continue;
+        append_sql(ctx, " AND EXISTS (SELECT 1 FROM node_labels WHERE node_id = %s AND label = ", id);
+        append_string_literal(ctx, lbl);
+        append_sql(ctx, ")");
+    }
+    /* `:A|B` (GQLITE-T-0439). */
+    char *alt = label_alternatives_cond(ctx, node, id);
+    if (alt) { append_sql(ctx, "%s", alt); free(alt); }
+}
+
+static void ep_append_rel_type(cypher_transform_context *ctx, cypher_rel_pattern *rel)
+{
+    if (rel->type || (rel->types && rel->types->count > 0)) {
+        append_sql(ctx, " AND ");
+        ep_append_type_pred(ctx, rel);
+    }
+}
+
+/* One end of a variable-length existence test: the walk goes from `start_id`,
+ * the bound end, along `dirs` (1 = forward, 2 = backward, 3 = the two). */
+typedef struct {
+    cypher_rel_pattern *rel;
+    cypher_node_pattern *start, *end;
+    const char *start_id;
+    const char *end_id;      /* NULL when the end is not bound */
+    int dirs, min_hops, max_hops;   /* max_hops < 0: no limit */
+} ep_walk;
+
+/* "SELECT 1 FROM <nodes that the walk reaches>". Each node is visited one time
+ * (for each depth, when there is a maximum), so a graph with cycles costs no
+ * more than its size. This is exact for a minimum of 0 or 1: when a walk
+ * reaches a different node, the shortest walk does not repeat a relationship. */
+static void ep_append_reach(cypher_transform_context *ctx, const ep_walk *w, bool other_node_only)
+{
+    char cte[32], id[48];
+    snprintf(cte, sizeof(cte), "_epv_%d", ctx->cte_count++);
+    snprintf(id, sizeof(id), "%s.id", cte);
+    bool depth = w->max_hops >= 0;
+
+    append_sql(ctx, "WITH RECURSIVE %s(id%s) AS (", cte, depth ? ", depth" : "");
+    if (w->min_hops == 0) {
+        append_sql(ctx, "SELECT %s%s", w->start_id, depth ? ", 0" : "");
+    } else {
+        for (int d = 1, first = 1; d <= 2; d++) {
+            if (!(w->dirs & d)) continue;
+            append_sql(ctx, "%sSELECT e.%s%s FROM edges e WHERE e.%s = %s", first ? "" : " UNION ",
+                       d == 1 ? "target_id" : "source_id", depth ? ", 1" : "",
+                       d == 1 ? "source_id" : "target_id", w->start_id);
+            ep_append_rel_type(ctx, w->rel);
+            first = 0;
+        }
+    }
+    for (int d = 1; d <= 2; d++) {
+        if (!(w->dirs & d)) continue;
+        /* CROSS JOIN: the walk is the outer loop (GQLITE-T-0558) */
+        append_sql(ctx, " UNION SELECT e.%s%s FROM %s w CROSS JOIN edges e ON e.%s = w.id WHERE ",
+                   d == 1 ? "target_id" : "source_id", depth ? ", w.depth + 1" : "", cte,
+                   d == 1 ? "source_id" : "target_id");
+        if (depth) append_sql(ctx, "w.depth < %d", w->max_hops);
+        else append_sql(ctx, "1");
+        ep_append_rel_type(ctx, w->rel);
+    }
+    append_sql(ctx, ") SELECT 1 FROM %s WHERE %s IS NOT NULL", cte, id);
+    if (other_node_only) append_sql(ctx, " AND %s <> %s", id, w->start_id);
+    if (w->end_id) append_sql(ctx, " AND %s = %s", id, w->end_id);
+    ep_append_node_conds(ctx, w->end, id);
+    ep_append_node_conds(ctx, w->start, w->start_id);
+}
+
+/* "SELECT 1 FROM <walks that repeat no relationship>", as MATCH walks. A walk
+ * can visit a node again (GQLITE-T-0566). `closed`: only the walks back to the
+ * start, and none at all when the start does not satisfy the end's conditions. */
+static void ep_append_trail(cypher_transform_context *ctx, const ep_walk *w, bool closed)
+{
+    char cte[32], id[48];
+    snprintf(cte, sizeof(cte), "_epv_%d", ctx->cte_count++);
+    snprintf(id, sizeof(id), "%s.id", cte);
+    int max_hops = w->max_hops >= 0 ? w->max_hops : 100;   /* the limit of MATCH */
+
+    append_sql(ctx, "WITH RECURSIVE %s(id, depth, visited) AS (", cte);
+    for (int d = 1, first = 1; d <= 2; d++) {
+        if (!(w->dirs & d)) continue;
+        append_sql(ctx, "%sSELECT e.%s, 1, ',' || e.id || ',' FROM edges e WHERE e.%s = %s", first ? "" : " UNION ALL ",
+                   d == 1 ? "target_id" : "source_id", d == 1 ? "source_id" : "target_id", w->start_id);
+        ep_append_rel_type(ctx, w->rel);
+        ep_append_node_conds(ctx, w->start, w->start_id);
+        if (closed) {
+            if (w->end_id) append_sql(ctx, " AND %s = %s", w->start_id, w->end_id);
+            ep_append_node_conds(ctx, w->end, w->start_id);
+        }
+        first = 0;
+    }
+    for (int d = 1; d <= 2; d++) {
+        if (!(w->dirs & d)) continue;
+        append_sql(ctx, " UNION ALL SELECT e.%s, w.depth + 1, w.visited || e.id || ',' "
+                        "FROM %s w CROSS JOIN edges e ON e.%s = w.id "
+                        "WHERE w.depth < %d AND instr(w.visited, ',' || e.id || ',') = 0",
+                   d == 1 ? "target_id" : "source_id", cte, d == 1 ? "source_id" : "target_id", max_hops);
+        ep_append_rel_type(ctx, w->rel);
+    }
+    append_sql(ctx, ") SELECT 1 FROM %s WHERE %s.depth >= %d", cte, cte, w->min_hops);
+    if (closed) {
+        append_sql(ctx, " AND %s = %s", id, w->start_id);
+    } else {
+        if (w->end_id) append_sql(ctx, " AND %s = %s", id, w->end_id);
+        ep_append_node_conds(ctx, w->end, id);
+    }
+}
+
+/* I-0047 P1, GQLITE-T-0566: `(a)-[*..]-(b)` in an existence test (Pattern1
+ * [10]/[17]/[18]), with one end or the two ends bound in the outer scope. Emits
+ * the body of EXISTS ( ), a walk from the bound end. Returns false for each
+ * other shape: the caller then transforms the pattern as a MATCH. */
 static bool emit_exists_varlen_path(cypher_transform_context *ctx, cypher_path *path)
 {
     if (!path->elements || path->elements->count != 3) return false;
@@ -67,114 +192,40 @@ static bool emit_exists_varlen_path(cypher_transform_context *ctx, cypher_path *
         e2->type != AST_NODE_NODE_PATTERN) return false;
 
     cypher_rel_pattern *rel = (cypher_rel_pattern*)e1;
-    if (!rel->varlen) return false;
-
     cypher_node_pattern *lnode = (cypher_node_pattern*)e0;
     cypher_node_pattern *rnode = (cypher_node_pattern*)e2;
+    if (!rel->varlen || rel->variable) return false;
+    if (lnode->properties || rnode->properties || rel->properties ||
+        lnode->where || rnode->where || rel->where) return false;
 
-    /* Inline endpoint property maps are not modelled here. Return false, so
-     * that they are not silently ignored. This preserves the pre-I-0047
-     * behavior for that shape. It does not emit a wrong-but-different result. */
-    if (lnode->properties || rnode->properties) return false;
-
-    /* Left endpoint must be bound in the outer scope to correlate. */
-    const char *lalias = lnode->variable
-        ? transform_var_get_alias(ctx->var_ctx, lnode->variable) : NULL;
-    if (!lalias) return false;
-    const char *ralias = rnode->variable
-        ? transform_var_get_alias(ctx->var_ctx, rnode->variable) : NULL;
+    char lid[400], rid[400];
+    bool lbound = ep_bound_id(ctx, lnode, lid, sizeof(lid));
+    bool rbound = ep_bound_id(ctx, rnode, rid, sizeof(rid));
+    if (!lbound && !rbound) return false;
 
     cypher_varlen_range *range = (cypher_varlen_range*)rel->varlen;
-    int min_hops = range->min_hops >= 0 ? range->min_hops : 1;
-    int max_hops = range->max_hops > 0 ? range->max_hops : 100;
-
-    const char *src_col = "source_id", *tgt_col = "target_id";
-    if (rel->left_arrow && !rel->right_arrow) { src_col = "target_id"; tgt_col = "source_id"; }
-    bool undirected = (!rel->left_arrow && !rel->right_arrow);
-
-    char cte[32];
-    snprintf(cte, sizeof(cte), "_epv_%d", ctx->cte_count++);
-
-    append_sql(ctx, "WITH RECURSIVE %s(start_id, end_id, depth, visited) AS (", cte);
-
-    /* Zero-hop base (only for *0..N): each node maps to itself. */
-    if (min_hops == 0) {
-        append_sql(ctx, "SELECT n.id, n.id, 0, ',' || n.id || ',' FROM nodes n UNION ALL ");
+    ep_walk w = { .rel = rel, .start = lnode, .end = rnode, .start_id = lid,
+                  .end_id = rbound ? rid : NULL, .dirs = 3,
+                  .min_hops = range->min_hops >= 0 ? range->min_hops : 1,
+                  .max_hops = range->max_hops > 0 ? range->max_hops : -1 };
+    if (rel->left_arrow != rel->right_arrow) w.dirs = rel->left_arrow ? 2 : 1;
+    if (!lbound) {
+        w.start = rnode; w.end = lnode; w.start_id = rid; w.end_id = NULL;
+        if (w.dirs != 3) w.dirs = 3 - w.dirs;
     }
 
-    /* Depth-1 base case. */
-    append_sql(ctx, "SELECT e.%s, e.%s, 1, ',' || e.%s || ',' || e.%s || ',' FROM edges e",
-               src_col, tgt_col, src_col, tgt_col);
-    if (rel->type || (rel->types && rel->types->count > 0)) {
-        append_sql(ctx, " WHERE ");
-        ep_append_type_pred(ctx, rel);
-    }
-    if (undirected) {
-        append_sql(ctx, " UNION ALL SELECT e.%s, e.%s, 1, ',' || e.%s || ',' || e.%s || ',' FROM edges e",
-                   tgt_col, src_col, tgt_col, src_col);
-        if (rel->type || (rel->types && rel->types->count > 0)) {
-            append_sql(ctx, " WHERE ");
-            ep_append_type_pred(ctx, rel);
-        }
-    }
-
-    /* Recursive step. */
-    append_sql(ctx, " UNION ALL ");
-    if (undirected) {
-        const char *other = "(CASE WHEN e.source_id = cte.end_id THEN e.target_id ELSE e.source_id END)";
-        append_sql(ctx,
-            "SELECT cte.start_id, %s, cte.depth + 1, cte.visited || %s || ',' "
-            /* CROSS JOIN: the walk is the outer loop (GQLITE-T-0558) */
-            "FROM %s cte CROSS JOIN edges e ON (e.source_id = cte.end_id OR e.target_id = cte.end_id) "
-            "WHERE cte.depth >= 1 AND cte.depth < %d "
-            "AND cte.visited NOT LIKE '%%,' || CAST(%s AS TEXT) || ',%%'",
-            other, other, cte, max_hops, other);
+    if (w.min_hops >= 2) {
+        ep_append_trail(ctx, &w, false);
+    } else if (w.dirs == 3 && w.min_hops == 1) {
+        /* Undirected: a walk back to the start can use one relationship two
+         * times, so that case needs the walks themselves. */
+        append_sql(ctx, "SELECT 1 WHERE EXISTS (");
+        ep_append_reach(ctx, &w, true);
+        append_sql(ctx, ") OR EXISTS (");
+        ep_append_trail(ctx, &w, true);
+        append_sql(ctx, ")");
     } else {
-        append_sql(ctx,
-            "SELECT cte.start_id, e.%s, cte.depth + 1, cte.visited || e.%s || ',' "
-            "FROM %s cte CROSS JOIN edges e ON e.%s = cte.end_id "
-            "WHERE cte.depth >= 1 AND cte.depth < %d "
-            "AND cte.visited NOT LIKE '%%,' || CAST(e.%s AS TEXT) || ',%%'",
-            tgt_col, tgt_col, cte, src_col, max_hops, tgt_col);
-    }
-    if (rel->type || (rel->types && rel->types->count > 0)) {
-        append_sql(ctx, " AND ");
-        ep_append_type_pred(ctx, rel);
-    }
-
-    append_sql(ctx, ") SELECT 1 FROM %s WHERE %s.start_id = %s.id", cte, cte, lalias);
-    if (ralias) {
-        append_sql(ctx, " AND %s.end_id = %s.id", cte, ralias);
-    }
-    if (min_hops >= 0) append_sql(ctx, " AND %s.depth >= %d", cte, min_hops);
-    append_sql(ctx, " AND %s.depth <= %d", cte, max_hops);
-
-    /* Honor endpoint label constraints against the CTE's start/end ids (for
-     * example `(a)-[:T*]->(b:MissingLabel)`). */
-    if (has_labels(lnode)) {
-        for (int j = 0; j < lnode->labels->count; j++) {
-            const char *lbl = get_label_string(lnode->labels->items[j]);
-            if (!lbl) continue;
-            append_sql(ctx, " AND EXISTS (SELECT 1 FROM node_labels WHERE node_id = %s.start_id AND label = ", cte);
-            append_string_literal(ctx, lbl);
-            append_sql(ctx, ")");
-        }
-    }
-    if (has_labels(rnode)) {
-        for (int j = 0; j < rnode->labels->count; j++) {
-            const char *lbl = get_label_string(rnode->labels->items[j]);
-            if (!lbl) continue;
-            append_sql(ctx, " AND EXISTS (SELECT 1 FROM node_labels WHERE node_id = %s.end_id AND label = ", cte);
-            append_string_literal(ctx, lbl);
-            append_sql(ctx, ")");
-        }
-    }
-    /* `:A|B` on an endpoint (GQLITE-T-0439). */
-    for (int side = 0; side < 2; side++) {
-        char idx[64];
-        snprintf(idx, sizeof(idx), "%s.%s", cte, side ? "end_id" : "start_id");
-        char *alt = label_alternatives_cond(ctx, side ? rnode : lnode, idx);
-        if (alt) { append_sql(ctx, "%s", alt); free(alt); }
+        ep_append_reach(ctx, &w, false);
     }
     return true;
 }
@@ -466,6 +517,21 @@ static bool pattern_has_two_relationships(ast_list *pattern)
     return false;
 }
 
+/* A variable-length relationship anywhere in a pattern. */
+static bool pattern_has_varlen(ast_list *pattern)
+{
+    for (int i = 0; pattern && i < pattern->count; i++) {
+        ast_node *p = pattern->items[i];
+        if (!p || p->type != AST_NODE_PATH) continue;
+        cypher_path *path = (cypher_path *)p;
+        for (int j = 0; path->elements && j < path->elements->count; j++) {
+            ast_node *e = path->elements->items[j];
+            if (e && e->type == AST_NODE_REL_PATTERN && ((cypher_rel_pattern *)e)->varlen) return true;
+        }
+    }
+    return false;
+}
+
 /* One node and nothing else: `EXISTS { (p:L) }` emitted a WHERE with no
  * FROM (GQLITE-T-0520). */
 static bool pattern_is_single_node(ast_list *pattern)
@@ -529,6 +595,23 @@ int transform_exists_expression(cypher_transform_context *ctx, cypher_exists_exp
                     pattern_is_single_node(exists_expr->expr.pattern))
                     return emit_pattern_as_query(ctx, exists_expr);
 
+                /* I-0047 P1: a variable-length relationship needs a recursive
+                 * walk, not the single-hop join below. A shape that the walk
+                 * does not model runs as a MATCH. An inner WHERE was ignored
+                 * (GQLITE-T-0566). */
+                if (pattern_has_varlen(exists_expr->expr.pattern)) {
+                    size_t mark = ctx->sql_size;
+                    append_sql(ctx, "EXISTS (");
+                    if (exists_expr->expr.pattern->count == 1 && !exists_expr->where_clause &&
+                        emit_exists_varlen_path(ctx, (cypher_path *)exists_expr->expr.pattern->items[0])) {
+                        append_sql(ctx, ")");
+                        return ctx->has_error ? -1 : 0;
+                    }
+                    ctx->sql_size = mark;
+                    ctx->sql_buffer[mark] = '\0';
+                    return emit_pattern_as_query(ctx, exists_expr);
+                }
+
                 /* Generate SQL EXISTS subquery with pattern matching */
                 append_sql(ctx, "EXISTS (");
 
@@ -538,16 +621,6 @@ int transform_exists_expression(cypher_transform_context *ctx, cypher_exists_exp
 
                 if (pattern->type == AST_NODE_PATH) {
                     cypher_path *path = (cypher_path*)pattern;
-
-                    /* I-0047 P1: a variable-length rel inside the predicate
-                     * (`(a)-[*..]-(b)`) needs a recursive reachability CTE, not
-                     * the single-hop join that the legacy emitter below
-                     * produces. Handle that shape first. Otherwise fall
-                     * through. */
-                    if (emit_exists_varlen_path(ctx, path)) {
-                        append_sql(ctx, ")");
-                        return 0;
-                    }
 
                     /* Simple pattern like (n)-[r]->(m) */
                     if (path->elements && path->elements->count >= 1) {
