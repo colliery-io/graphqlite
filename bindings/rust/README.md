@@ -4,11 +4,10 @@ Rust bindings for GraphQLite, a SQLite extension that adds graph database capabi
 
 ## Installation
 
-Add to your `Cargo.toml`:
+Add the crate to your project:
 
-```toml
-[dependencies]
-graphqlite = "0.1.0-beta"
+```bash
+cargo add graphqlite
 ```
 
 ## Quick Start
@@ -32,7 +31,7 @@ fn main() -> graphqlite::Result<()> {
     g.upsert_edge("alice", "bob", [("since", 2020)], "KNOWS")?;
 
     // Query
-    println!("{:?}", g.stats()?);           // GraphStats { nodes: 2, edges: 1 }
+    println!("{:?}", g.stats()?);           // GraphStats { node_count: 2, edge_count: 1 }
     println!("{:?}", g.get_neighbors("alice")?);
 
     // Graph algorithms
@@ -280,7 +279,9 @@ if CYPHER_RESERVED.contains(&"MATCH") {
 
 ## Extension Path
 
-The extension is located automatically. To specify a custom path:
+By default, the crate contains the extension (the `bundled-extension` feature). It extracts the extension to a temporary directory and loads it from there. To use a different directory, set the `GRAPHQLITE_EXTENSION_DIR` environment variable.
+
+To load your own build of the extension, disable the default features of the crate. Then specify a path:
 
 ```rust
 let conn = Connection::open_with_extension("graph.db", "/path/to/graphqlite.dylib")?;

@@ -28,7 +28,7 @@ Make sure that the installation works:
 
 ```python
 import graphqlite
-print(graphqlite.__version__)  # 0.4.4
+print(graphqlite.__version__)
 ```
 
 ## Step 2: Create an In-Memory Graph
@@ -39,7 +39,7 @@ from graphqlite import Graph
 # ':memory:' creates a temporary in-memory database
 g = Graph(":memory:")
 print(g.stats())
-# {'nodes': 0, 'edges': 0}
+# {'node_count': 0, 'edge_count': 0}
 ```
 
 The `Graph` class is the high-level API. It manages the SQLite connection, loads the extension, and initialises the schema for you.
@@ -54,7 +54,7 @@ g.upsert_node("bob",   {"name": "Bob",   "age": 25, "city": "Paris"},   label="P
 g.upsert_node("carol", {"name": "Carol", "age": 35, "city": "London"},  label="Person")
 
 print(g.stats())
-# {'nodes': 3, 'edges': 0}
+# {'node_count': 3, 'edge_count': 0}
 ```
 
 `upsert_node` creates the node if the ID is new, or updates its properties if it already exists (merge semantics). You can safely call it more than once.
@@ -64,8 +64,10 @@ Make sure that the node was stored:
 ```python
 node = g.get_node("alice")
 print(node)
-# {'id': 'alice', 'label': 'Person', 'properties': {'name': 'Alice', 'age': 30, 'city': 'London'}}
+# {'id': 1, 'labels': ['Person'], 'properties': {'id': 'alice', 'name': 'Alice', 'age': 30, 'city': 'London'}}
 ```
+
+The outer `id` is the integer ID that GraphQLite gives to the node. Your string ID is the `id` property.
 
 ## Step 4: Add KNOWS Relationships
 
@@ -77,7 +79,7 @@ g.upsert_edge("alice", "carol", {"since": 2018, "strength": "close"}, rel_type="
 g.upsert_edge("bob",   "carol", {"since": 2021, "strength": "casual"}, rel_type="KNOWS")
 
 print(g.stats())
-# {'nodes': 3, 'edges': 3}
+# {'node_count': 3, 'edge_count': 3}
 ```
 
 Relationships are directed. `alice -> bob` is not the same as `bob -> alice`.
@@ -91,14 +93,14 @@ Use built-in methods to explore the graph without Cypher:
 print(g.has_edge("alice", "bob"))    # True
 print(g.has_edge("bob",   "alice"))  # False (directed)
 
-# Get Alice's outgoing neighbors
+# Get Alice's neighbors (both directions)
 neighbors = g.get_neighbors("alice")
-print([n["id"] for n in neighbors])
+print([n["properties"]["id"] for n in neighbors])
 # ['bob', 'carol']
 
 # Get degree (total connected edges, both directions)
 print(g.node_degree("alice"))  # 2
-print(g.node_degree("carol"))  # 2  (one in, one out)
+print(g.node_degree("carol"))  # 2  (two in, none out)
 ```
 
 List all nodes filtered by label:
@@ -106,7 +108,7 @@ List all nodes filtered by label:
 ```python
 people = g.get_all_nodes(label="Person")
 for p in people:
-    print(p["id"], p["properties"]["name"])
+    print(p["properties"]["id"], p["properties"]["name"])
 # alice Alice
 # bob Bob
 # carol Carol
@@ -168,11 +170,11 @@ print([r["name"] for r in results])
 
 ## Step 8: Run PageRank
 
-Load the graph into the algorithm cache, then run PageRank. PageRank scores nodes by how many high-scoring nodes point to them.
+PageRank scores nodes by how many high-scoring nodes point to them. If you run more than one algorithm, load the graph into the algorithm cache first. The cache is optional: without it, each algorithm call loads the graph again.
 
 ```python
-# Load the graph cache (required before algorithms)
-g.connection.cypher("RETURN gql_load_graph()")
+# Load the graph cache (optional)
+g.load_graph()
 
 results = g.pagerank(damping=0.85, iterations=20)
 
@@ -180,9 +182,9 @@ print("PageRank scores:")
 for r in sorted(results, key=lambda x: x["score"], reverse=True):
     print(f"  {r['user_id']}: {r['score']:.4f}")
 # PageRank scores:
-#   carol: 0.2282
-#   bob:   0.1847
-#   alice: 0.1471
+#   carol: 0.5209
+#   bob: 0.2816
+#   alice: 0.1976
 ```
 
 Carol scores highest because two people point to her. For all 15+ algorithms, see [Graph Analytics](../graph-analytics/).
@@ -203,7 +205,7 @@ g_file.upsert_edge("alice", "carol", {"since": 2018}, rel_type="KNOWS")
 g_file.upsert_edge("bob",   "carol", {"since": 2021}, rel_type="KNOWS")
 
 print(f"Saved: {g_file.stats()}")
-# Saved: {'nodes': 3, 'edges': 3}
+# Saved: {'node_count': 3, 'edge_count': 3}
 ```
 
 Reopen it later:
@@ -211,7 +213,7 @@ Reopen it later:
 ```python
 g_reopen = Graph("social.db")
 print(g_reopen.stats())
-# {'nodes': 3, 'edges': 3}
+# {'node_count': 3, 'edge_count': 3}
 
 node = g_reopen.get_node("alice")
 print(node["properties"]["name"])

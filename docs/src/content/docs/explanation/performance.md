@@ -63,7 +63,7 @@ The result is two arrays, `row_ptr` and `col_idx`. `row_ptr[i]` is the offset in
 
 Loading is optional: without a loaded graph, each algorithm call loads the graph for itself and frees it after. If you run more than one algorithm, load the graph once.
 
-A Cypher write on the same connection marks the loaded graph as stale, and the next algorithm call rebuilds it. After a write that does not go through `cypher()` (raw SQL, or another connection), call `gql_reload_graph()`.
+A Cypher write on the same connection marks the loaded graph as stale, and the next algorithm call loads it again. After a write that does not go through `cypher()` (raw SQL, or another connection), call `gql_reload_graph()`.
 
 For instructions about when and how to call `gql_load_graph()`, `gql_reload_graph()`, and `gql_unload_graph()`, see [Using Graph Algorithms](../../how-to/graph-algorithms/).
 
@@ -91,7 +91,7 @@ A typical graph with 20–50 distinct property keys has a cache load factor well
 
 Cache misses occur only for property keys that this connection has not used yet. After the first query that uses a given key, all subsequent accesses to that key on the same connection are cache hits.
 
-The cache has no eviction policy. It only grows, but it has at most 1024 slots before collisions occur. If a graph has more than a few hundred distinct property key names, hash collisions can start. Collisions do not cause incorrect results, because a miss uses SQL. But they do degrade performance toward one SQL lookup per property access.
+The cache has no eviction policy. It only grows. If two keys have the same slot, the cache keeps the two of them in a chain, so a collision does not cause a miss. A lookup then compares more than one string.
 
 ## Bulk Insert
 
@@ -141,25 +141,25 @@ SQLite's query planner makes decisions based on index statistics. For GraphQLite
 
 **Edge traversal** (`MATCH (a)-[:KNOWS]->(b)`): Uses `idx_edges_source` on `(source_id, type)` for outgoing traversal. The type filter is part of the index scan. Incoming traversal uses `idx_edges_target` on `(target_id, type)`.
 
-**When indexes are not used**: For range predicates on JSON properties (for example, `WHERE n.metadata.city = 'London'`), SQLite must evaluate `json_extract()` for every row that passes the outer filter. SQLite cannot use a B-tree index to accelerate `json_extract()` comparisons without a generated column or expression index.
+**When indexes are not used**: For a predicate on a value inside a JSON property (for example, `WHERE n.metadata.city = 'London'`), SQLite must read the JSON text of each row that passes the outer filter. No index holds the nested values.
 
 ## SQLite-Specific Optimisations
 
 **WAL mode.** For disk-backed databases with any level of concurrent access (even one writer, one reader), WAL mode allows readers to continue while a writer is active. This single setting has the largest effect on mixed read/write workloads of Cypher queries.
 
-**Prepared statements.** The `cypher_executor` caches the executor per connection. Within each query execution, the generated SQL is prepared and executed. The prepared statement is finalised after each use, because the generated SQL changes with each Cypher query. Thus repeated identical queries pay the SQL planning cost each time. If you call the same parameterised Cypher query many times (for example, a lookup by ID), use the same query string with different parameter values. Do not construct slightly different Cypher strings. This allows SQLite's prepared statement cache to reuse the plan.
+**Prepared statements.** Each connection has a statement cache for read queries that have no parameters. The key is the exact query text, and the cache holds up to 64 queries. When the same text comes again, GraphQLite does not parse, transform or prepare the query again. A query with parameters and a write query do not use this cache, so they pay the full translation cost at each call.
 
-**Page cache.** SQLite's default page cache is 2MB (512 pages × 4KB). For graphs with many nodes, the EAV tables span many pages. A larger cache reduces I/O on repeated queries, but it increases the baseline memory use per connection.
+**Page cache.** SQLite's default page cache is about 2 MB per connection. For graphs with many nodes, the EAV tables span many pages. A larger cache reduces I/O on repeated queries, but it increases the baseline memory use per connection.
 
-**Synchronous mode.** A lower synchronous setting removes fsync calls and can roughly double write throughput for bulk loads. The trade-off is reduced durability: a crash during a write can leave the database in an inconsistent state. This setting is appropriate for analytics workloads on data that you can lose. Do not use it for production data unless you explicitly accept that risk.
+**Synchronous mode.** A lower synchronous setting removes fsync calls and can make bulk loads faster. The trade-off is reduced durability: with `PRAGMA synchronous=OFF`, a power loss during a write can corrupt the database. This setting is appropriate for analytics workloads on data that you can lose. Do not use it for production data unless you explicitly accept that risk.
 
-For the specific PRAGMA values to use and when to apply each setting, see the [how-to guides](../../how-to/graph-algorithms/).
+For the values of each setting, see the [SQLite PRAGMA documentation](https://www.sqlite.org/pragma.html).
 
 ## Scaling Characteristics
 
-**Under 10K nodes**: Performance is dominated by connection overhead and query parsing. The EAV join pattern is fast because the tables fit in the SQLite page cache. Simple MATCH+RETURN queries complete in under 1ms.
+**Under 10K nodes**: Performance is dominated by connection overhead and query parsing. The EAV join pattern is fast because the tables are small.
 
-**10K–100K nodes**: Property lookup correlated subqueries become noticeable. Queries that return many rows with many properties per row can take 5–50ms. The covering indexes keep most lookups out of the table heap, but the number of subquery evaluations is large. Bulk insert becomes worthwhile at this scale.
+**10K–100K nodes**: Property lookup correlated subqueries become noticeable. They have the most effect on queries that return many rows with many properties per row. The covering indexes keep most lookups out of the table heap, but the number of subquery evaluations is large. Bulk insert becomes worthwhile at this scale.
 
 **100K–1M nodes**: The EAV fan-out is the dominant cost. A full-graph scan (no label filter, no index pushdown) must visit every row in the relevant label and property tables. At this scale, always run graph algorithms through the CSR cache, not through Cypher queries that generate SQL.
 
@@ -174,9 +174,9 @@ For the specific PRAGMA values to use and when to apply each setting, see the [h
 | Component | Approximate size |
 |---|---|
 | `cypher_executor` struct | ~1KB (plus schema manager) |
-| Property key cache (1024 slots) | ~50KB empty, grows with distinct keys |
+| Property key cache (1024 slots) | 8 KB empty, grows with distinct keys |
 | CSR graph (N nodes, E edges) | (28N + 12E) bytes, plus hash tables and id text |
 | SQL buffer per query | 1–50KB depending on query complexity |
 | Result data | Proportional to row count × column count |
 
-For a graph with 100K nodes and 500K edges, the arrays of the CSR cache use approximately 9 MB. The property key cache for a graph with 100 distinct property names uses approximately 100KB. The executor and schema manager overhead is negligible.
+For a graph with 100K nodes and 500K edges, the arrays of the CSR cache use approximately 9 MB. The property key cache, the executor and the schema manager are small in comparison.

@@ -156,9 +156,9 @@ impl Graph {
 
     /// Load the graph into an in-memory CSR cache for fast algorithm execution.
     ///
-    /// When the cache is loaded, graph algorithms run ~28x faster because they
-    /// avoid repeated SQLite I/O. The cache persists until you unload it or
-    /// close the connection.
+    /// When the cache is loaded, graph algorithms do not read the graph
+    /// structure from SQLite at each call. The cache persists until you unload
+    /// it or close the connection.
     ///
     /// # Returns
     ///
@@ -173,7 +173,7 @@ impl Graph {
     /// g.query("CREATE (:Person {id: 'alice'})-[:KNOWS]->(:Person {id: 'bob'})")?;
     /// let status = g.load_graph()?;
     /// assert_eq!(status.status, "loaded");
-    /// // Now pagerank() will run ~28x faster
+    /// // Now pagerank() uses the cached graph
     /// # Ok::<(), graphqlite::Error>(())
     /// ```
     pub fn load_graph(&self) -> Result<CacheStatus> {
@@ -213,8 +213,10 @@ impl Graph {
 
     /// Reload the graph cache with the latest data.
     ///
-    /// Use this after modifying the graph (adding/removing nodes/edges)
-    /// to refresh the cache with the current state.
+    /// Use this after a change that does not go through `cypher()` on this
+    /// connection, for example a bulk insert, direct SQL, or a write from a
+    /// different connection. After a Cypher write on this connection, the next
+    /// algorithm call loads the graph again by itself.
     ///
     /// # Example
     ///
@@ -223,7 +225,7 @@ impl Graph {
     ///
     /// let g = Graph::open_in_memory()?;
     /// g.load_graph()?;
-    /// g.query("CREATE (:Person {id: 'charlie'})")?;  // Graph modified
+    /// g.insert_nodes_bulk([("charlie", [("name", "Charlie")], "Person")])?;
     /// let status = g.reload_graph()?;  // Refresh cache
     /// assert_eq!(status.status, "reloaded");
     /// # Ok::<(), graphqlite::Error>(())
@@ -267,7 +269,8 @@ impl Graph {
 /// Cache operation status returned by load/unload/reload operations.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CacheStatus {
-    /// Operation status: "loaded", "unloaded", "reloaded", or "already_loaded"
+    /// Operation status: "loaded", "already_loaded", "reloaded", "unloaded",
+    /// or "not_loaded"
     pub status: String,
     /// Number of nodes in the cached graph (if loaded)
     #[serde(default, alias = "nodes")]

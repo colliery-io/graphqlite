@@ -8,26 +8,22 @@ Certain characters in property values or identifiers need special treatment in C
 
 ### The Problem
 
-If you interpolate property values directly into a Cypher string, control characters and punctuation can break parsing. They can also produce wrong results with no error:
+If you interpolate property values directly into a Cypher string, quotes and backslashes can break parsing. They can also change the meaning of the query:
 
 ```python
-# This will cause a syntax error or corrupt the query
-g.query("CREATE (n:Note {text: 'It's a lovely day'})")  # SyntaxError: unmatched quote
-
-# This may parse but produce no results
-g.query("CREATE (n:Note {text: 'Line1\nLine2'})")      # newline inside string literal
+# The single quote in "It's" ends the string literal
+g.query("CREATE (n:Note {text: 'It's a lovely day'})")  # CypherError: syntax error
 ```
 
-These characters need special handling:
+These characters need special handling in a string literal:
 
 | Character | Risk |
 |-----------|------|
-| `'` single quote | Terminates the string literal early |
+| `'` single quote | Ends a literal that starts with `'` |
+| `"` double quote | Ends a literal that starts with `"` |
 | `\` backslash | Starts an escape sequence |
-| `\n` newline | Splits the literal across lines, which breaks parsing |
-| `\r` carriage return | Same as newline |
-| `\t` tab | Less common, but can cause problems in some parsers |
-| `"` double quote | Less common in Cypher, but still causes problems |
+
+Newlines, carriage returns and tabs are permitted in a string literal. GraphQLite stores them unchanged.
 
 ### Solution 1: Parameterized Queries (Recommended)
 
@@ -94,15 +90,15 @@ safe_text = escape_string(raw_text)  # Escapes quotes, newlines, backslashes
 g.query(f"CREATE (n:Note {{content: '{safe_text}'}})")
 ```
 
-`escape_string()` applies these transformations in order:
+`escape_string()` applies these transformations:
 
-1. `\` → `\\` (backslashes first, so they are not double-escaped)
-2. `'` → `\'` (single quotes)
-3. `\n` → ` ` (newlines replaced with a space)
-4. `\r` → ` ` (carriage returns replaced with a space)
-5. `\t` → ` ` (tabs replaced with a space)
+- `\` → `\\`
+- `'` → `\'`
+- `"` → `\"`
+- newline → `\n`, carriage return → `\r`, tab → `\t`
+- each other control character → `\u` and four hexadecimal digits
 
-If you must keep newlines in stored values, use parameterized queries instead. `escape_string()` converts newlines to spaces.
+GraphQLite decodes the escape sequences when it parses the query, so the stored value is the same as the original value.
 
 ## Relationship Types
 
@@ -111,18 +107,19 @@ Relationship type names must be valid identifiers. The `sanitize_rel_type()` uti
 ```python
 from graphqlite import sanitize_rel_type
 
-print(sanitize_rel_type("has-friend"))   # HAS_FRIEND
-print(sanitize_rel_type("works with"))  # WORKS_WITH
-print(sanitize_rel_type("type/1"))      # TYPE_1
+print(sanitize_rel_type("has-friend"))   # has_friend
+print(sanitize_rel_type("works with"))  # works_with
+print(sanitize_rel_type("type/1"))      # type_1
+print(sanitize_rel_type("CREATE"))      # REL_CREATE
 ```
 
 The function:
 
-- Converts to uppercase
-- Replaces hyphens, spaces, and slashes with underscores
-- Strips other non-alphanumeric characters
+- Replaces each character that is not a letter, a digit, or an underscore with an underscore
+- Adds the prefix `REL_` if the name starts with a digit or is a reserved word
+- Does not change the case
 
-If relationship types come from user input or external data, always use this function:
+`upsert_edge()` and the bulk insert methods call this function for you. If you put a relationship type from user input or external data in a Cypher string, always call it:
 
 ```python
 from graphqlite import Graph, sanitize_rel_type
@@ -130,59 +127,41 @@ from graphqlite import Graph, sanitize_rel_type
 g = Graph(":memory:")
 
 user_provided_type = "works-with"
-safe_type = sanitize_rel_type(user_provided_type)  # WORKS_WITH
+safe_type = sanitize_rel_type(user_provided_type)  # works_with
 
-g.upsert_edge("alice", "bob", {"project": "Apollo"}, rel_type=safe_type)
+g.query(f"CREATE (:Person {{id: 'alice'}})-[:{safe_type}]->(:Person {{id: 'bob'}})")
 ```
 
 ## Property Names and Identifiers
 
 ### Backtick Quoting
 
-If a property name conflicts with a Cypher keyword or contains special characters, quote it with backticks:
+If a property name, a label or a relationship type contains a space, a hyphen or a different special character, quote it with backticks:
 
 ```python
-# "type", "end", "order" are reserved Cypher keywords
-g.connection.cypher("MATCH (n) WHERE n.`type` = 'A' RETURN n.`order`")
-
-# Property names with spaces or hyphens
 g.connection.cypher("CREATE (n:Item {`item-code`: 'XYZ-001', `display name`: 'Widget'})")
+g.connection.cypher("MATCH (n:Item) RETURN n.`item-code` AS code")
 ```
+
+A keyword such as `type`, `end` or `order` needs no quotes as a property name or a label. `n.type` and `n.order` work.
 
 ### Using CYPHER_RESERVED
 
-The `CYPHER_RESERVED` set contains all reserved Cypher keywords. Check it before you use a string as a label or property name:
+The `CYPHER_RESERVED` set contains the reserved Cypher keywords. Check it before you use a string as a variable name:
 
 ```python
 from graphqlite import CYPHER_RESERVED
 
-def safe_label(name: str) -> str:
+def safe_variable(name: str) -> str:
     if name.upper() in CYPHER_RESERVED:
-        return f"`{name}`"
+        return f"{name}_"
     return name
 
-label = safe_label("order")  # "`order`"
-label = safe_label("Person") # "Person"
-
-g.connection.cypher(f"CREATE (n:{label} {{id: 'o1'}})")
+print(safe_variable("order"))   # order_
+print(safe_variable("person"))  # person
 ```
 
 ## Common Pitfalls
-
-### Symptom: MATCH returns nothing after CREATE
-
-**Cause:** Newlines or carriage returns in property values broke the inline Cypher string during creation. The node was stored, but its properties are corrupt or missing.
-
-**Fix:** Use parameterized queries for any value that may contain whitespace control characters.
-
-```python
-# Broken
-name_with_newline = "Alice\nMitchell"
-g.query(f"CREATE (n:Person {{name: '{name_with_newline}'}})")
-
-# Fixed
-g.connection.cypher("CREATE (n:Person {name: $name})", {"name": name_with_newline})
-```
 
 ### Symptom: SyntaxError on CREATE
 
@@ -201,9 +180,9 @@ g.query("CREATE (n:Quote {text: 'It\\'s a test'})")
 
 ### Symptom: Relationship type with hyphens not found
 
-**Cause:** Hyphens are not valid in unquoted Cypher identifiers. `CREATE (a)-[:has-friend]->(b)` is parsed as `has` minus `friend`.
+**Cause:** Hyphens are not valid in unquoted Cypher identifiers. `CREATE (a)-[:has-friend]->(b)` is a syntax error at the hyphen.
 
-**Fix:** Use underscores or sanitize the type name:
+**Fix:** Quote the type name with backticks, use underscores, or sanitize the type name:
 
 ```python
 from graphqlite import sanitize_rel_type
@@ -211,23 +190,12 @@ from graphqlite import sanitize_rel_type
 # Broken
 g.query("CREATE (a:Person {name: 'A'})-[:has-friend]->(b:Person {name: 'B'})")
 
-# Fixed: use sanitized type
-rel_type = sanitize_rel_type("has-friend")  # HAS_FRIEND
-g.upsert_edge("alice", "bob", {}, rel_type=rel_type)
-```
+# Fixed: quote the type with backticks
+g.query("CREATE (a:Person {name: 'A'})-[:`has-friend`]->(b:Person {name: 'B'})")
 
-### Symptom: Property access on reserved keyword property name
-
-**Cause:** `n.type` is parsed as `n` followed by the keyword `type`, not as property access.
-
-**Fix:** Quote the property name with backticks.
-
-```python
-# Broken
-results = g.query("MATCH (n) WHERE n.type = 'Product' RETURN n")
-
-# Fixed
-results = g.query("MATCH (n) WHERE n.`type` = 'Product' RETURN n")
+# Fixed: use a sanitized type
+rel_type = sanitize_rel_type("has-friend")  # has_friend
+g.query(f"CREATE (a:Person {{name: 'A'}})-[:{rel_type}]->(b:Person {{name: 'B'}})")
 ```
 
 ## Best Practices
@@ -235,5 +203,5 @@ results = g.query("MATCH (n) WHERE n.`type` = 'Product' RETURN n")
 1. **Always use parameterized queries for user-supplied data.** This is the only safe approach for arbitrary values.
 2. **Use the Graph API (`upsert_node`, `upsert_edge`) for CRUD operations.** It handles escaping automatically.
 3. **Call `sanitize_rel_type()` for dynamic relationship types.** Sanitize any type name that comes from external input.
-4. **Backtick-quote property names that are reserved words.** If property names come from a schema or API response, compare them with `CYPHER_RESERVED`.
+4. **Backtick-quote names that contain special characters.** This applies to property names, labels and relationship types that contain a space or a hyphen.
 5. **Validate and strip control characters at ingestion time.** Do this if your data sources may contain nulls or other non-printable characters.

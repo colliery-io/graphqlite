@@ -91,12 +91,12 @@ class Graph(
         """
         Load the graph into an in-memory CSR cache for fast algorithm execution.
 
-        When the cache is loaded, graph algorithms run ~28x faster because
-        they avoid repeated SQLite I/O. The cache persists until you unload it
-        or close the connection.
+        When the cache is loaded, graph algorithms do not read the graph
+        structure from SQLite at each call. The cache persists until you
+        unload it or close the connection.
 
         Returns:
-            dict with 'status', 'nodes', and 'edges' keys
+            dict with 'status', 'node_count', and 'edge_count' keys
 
         Example:
             >>> g = graph(":memory:")
@@ -104,8 +104,8 @@ class Graph(
             >>> g.upsert_node("bob", {}, "Person")
             >>> g.upsert_edge("alice", "bob", {}, "KNOWS")
             >>> g.load_graph()
-            {'status': 'loaded', 'nodes': 2, 'edges': 1}
-            >>> g.pagerank()  # Now runs ~28x faster
+            {'status': 'loaded', 'node_count': 2, 'edge_count': 1}
+            >>> g.pagerank()  # Uses the cached graph
         """
         import json
         cursor = self._conn.execute("SELECT gql_load_graph()")
@@ -137,17 +137,20 @@ class Graph(
         """
         Reload the graph cache with the latest data.
 
-        Use this after modifying the graph (adding/removing nodes/edges)
-        to refresh the cache with the current state.
+        Use this after a change that does not go through ``cypher()`` on this
+        connection, for example a bulk insert, direct SQL, or a write from a
+        different connection. After a Cypher write on this connection, the
+        next algorithm call loads the graph again by itself.
 
         Returns:
-            dict with 'status', 'nodes', and 'edges' keys
+            dict with 'status', 'previous_nodes', 'previous_edges',
+            'node_count', and 'edge_count' keys
 
         Example:
             >>> g.load_graph()
-            >>> g.upsert_node("charlie", {}, "Person")  # Graph modified
+            >>> g.insert_nodes_bulk([("charlie", {}, "Person")])
             >>> g.reload_graph()  # Refresh cache with new node
-            {'status': 'reloaded', 'nodes': 3, 'edges': 1}
+            {'status': 'reloaded', 'previous_nodes': 2, 'previous_edges': 1, 'node_count': 3, 'edge_count': 1}
         """
         import json
         cursor = self._conn.execute("SELECT gql_reload_graph()")

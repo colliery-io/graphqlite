@@ -7,7 +7,7 @@ This tutorial shows how to run every graph algorithm directly from the SQLite CL
 ## What You Will Learn
 
 - Build a citation network in SQL
-- Load the graph algorithm cache
+- Load the graph cache
 - Run all 15+ algorithms with `cypher()` calls
 - Extract structured results with `json_each()` and `json_extract()`
 - Create SQL views over algorithm results
@@ -16,7 +16,7 @@ This tutorial shows how to run every graph algorithm directly from the SQLite CL
 
 ## Prerequisites
 
-- SQLite 3.x CLI
+- SQLite CLI, version 3.45 or later
 - GraphQLite extension, built or extracted (for setup, see [Getting Started (SQL)](../sql-getting-started/))
 
 ## Step 1: Build the Citation Network
@@ -28,15 +28,15 @@ Save this block as `citation_setup.sql`:
 .mode column
 .headers on
 
--- Papers (using descriptive IDs as user-facing identifiers)
-SELECT cypher('CREATE (p:Paper {title: "Deep Residual Learning",          year: 2016, venue: "CVPR",    field: "Vision"})');
-SELECT cypher('CREATE (p:Paper {title: "Attention Is All You Need",       year: 2017, venue: "NeurIPS", field: "NLP"})');
-SELECT cypher('CREATE (p:Paper {title: "BERT",                            year: 2018, venue: "NAACL",   field: "NLP"})');
-SELECT cypher('CREATE (p:Paper {title: "ImageNet Classification with CNN",year: 2012, venue: "NeurIPS", field: "Vision"})');
-SELECT cypher('CREATE (p:Paper {title: "Generative Adversarial Networks", year: 2014, venue: "NeurIPS", field: "Vision"})');
-SELECT cypher('CREATE (p:Paper {title: "Word2Vec",                        year: 2013, venue: "NIPS",    field: "NLP"})');
-SELECT cypher('CREATE (p:Paper {title: "Graph Convolutional Networks",    year: 2017, venue: "ICLR",    field: "Graphs"})');
-SELECT cypher('CREATE (p:Paper {title: "GraphSAGE",                       year: 2017, venue: "NeurIPS", field: "Graphs"})');
+-- Papers. The algorithms return the `id` property as user_id, so each paper needs one.
+SELECT cypher('CREATE (p:Paper {id: "Deep Residual Learning",          title: "Deep Residual Learning",          year: 2016, venue: "CVPR",    field: "Vision"})');
+SELECT cypher('CREATE (p:Paper {id: "Attention Is All You Need",       title: "Attention Is All You Need",       year: 2017, venue: "NeurIPS", field: "NLP"})');
+SELECT cypher('CREATE (p:Paper {id: "BERT",                            title: "BERT",                            year: 2018, venue: "NAACL",   field: "NLP"})');
+SELECT cypher('CREATE (p:Paper {id: "ImageNet Classification with CNN",title: "ImageNet Classification with CNN",year: 2012, venue: "NeurIPS", field: "Vision"})');
+SELECT cypher('CREATE (p:Paper {id: "Generative Adversarial Networks", title: "Generative Adversarial Networks", year: 2014, venue: "NeurIPS", field: "Vision"})');
+SELECT cypher('CREATE (p:Paper {id: "Word2Vec",                        title: "Word2Vec",                        year: 2013, venue: "NIPS",    field: "NLP"})');
+SELECT cypher('CREATE (p:Paper {id: "Graph Convolutional Networks",    title: "Graph Convolutional Networks",    year: 2017, venue: "ICLR",    field: "Graphs"})');
+SELECT cypher('CREATE (p:Paper {id: "GraphSAGE",                       title: "GraphSAGE",                       year: 2017, venue: "NeurIPS", field: "Graphs"})');
 
 -- Citations (citing -> cited)
 SELECT cypher('MATCH (a:Paper {title: "Deep Residual Learning"}),
@@ -78,24 +78,32 @@ Run it:
 sqlite3 citations.db < citation_setup.sql
 ```
 
-## Step 2: Load the Graph Cache
-
-All algorithms require the graph to be loaded into memory as a CSR structure. Run this query once per session, and again after structural changes (node or edge additions/deletions).
+For the next steps, open the database with `sqlite3 citations.db`. Then load the extension in that session:
 
 ```sql
--- Load graph into algorithm cache
-SELECT cypher('RETURN gql_load_graph()');
--- [{"gql_load_graph()":1}]
-
--- Confirm it is loaded
-SELECT cypher('RETURN gql_graph_loaded()');
--- [{"gql_graph_loaded()":1}]
+.load build/graphqlite
+.mode column
+.headers on
 ```
 
-Reload after changes:
+## Step 2: Load the Graph Cache
+
+The graph algorithms work on a CSR structure in memory. This step is optional. Without a cache, each algorithm call builds that structure again from the tables. With the cache, all calls use the same structure.
 
 ```sql
-SELECT cypher('RETURN gql_reload_graph()');
+-- Load the graph into the cache
+SELECT gql_load_graph();
+-- {"status":"loaded","nodes":8,"edges":8}
+
+-- Confirm that it is loaded
+SELECT gql_graph_loaded();
+-- {"loaded":true,"nodes":8,"edges":8}
+```
+
+The cache does not follow changes to the graph. After you add or delete nodes or edges, reload it:
+
+```sql
+SELECT gql_reload_graph();
 ```
 
 ## Step 3: Centrality Algorithms
@@ -124,14 +132,14 @@ Output:
 ```
 paper                             pagerank_score  internal_id
 --------------------------------  --------------  -----------
-Word2Vec                          0.2104          6
-ImageNet Classification with CNN  0.1837          4
-Attention Is All You Need         0.1512          2
-Graph Convolutional Networks      0.1244          7
+Word2Vec                          0.3091          6
+ImageNet Classification with CNN  0.1953          4
+Attention Is All You Need         0.1031          2
+Graph Convolutional Networks      0.1031          7
 ...
 ```
 
-`Word2Vec` and `ImageNet` score highest because multiple later papers cite them.
+`Word2Vec` and `ImageNet Classification with CNN` have the highest scores because more than one later paper cites them.
 
 ### Degree Centrality
 
@@ -151,7 +159,7 @@ Output:
 ```
 paper                             cited_by  cites  total
 --------------------------------  --------  -----  -----
-Word2Vec                          3         0      3
+Word2Vec                          4         0      4
 ImageNet Classification with CNN  2         0      2
 Attention Is All You Need         1         1      2
 ...
@@ -159,7 +167,7 @@ Attention Is All You Need         1         1      2
 
 ### Betweenness Centrality
 
-Betweenness centrality measures how often a paper is on the shortest path between two other papers. Use it to find "gateway" or "bridge" papers.
+Betweenness centrality measures how often a paper is on the shortest path between two other papers. Use it to find "gateway" or "bridge" papers. In this small network every score is 0, because each reachable paper is one direct citation away.
 
 ```sql
 SELECT
@@ -305,7 +313,7 @@ GROUP BY component
 ORDER BY size DESC;
 ```
 
-In a citation graph (a DAG), every node is its own SCC, because no paper can both cite and be cited by the same chain. If you add mutual edges, multi-node SCCs appear.
+In a citation graph (a DAG), every node is its own SCC, because no chain of citations returns to its first paper. If you add edges that make a cycle, SCCs with more than one node appear.
 
 ## Step 6: Path Finding
 
@@ -314,20 +322,21 @@ In a citation graph (a DAG), every node is its own SCC, because no paper can bot
 Find the shortest citation path between two papers.
 
 ```sql
-SELECT cypher('RETURN dijkstra("BERT", "ImageNet Classification with CNN")');
+SELECT cypher('RETURN dijkstra("BERT", "Word2Vec")');
 ```
 
 Output:
 ```json
-[{"dijkstra(\"BERT\", \"ImageNet Classification with CNN\")":
-  "{\"found\":true,\"distance\":3,\"path\":[\"BERT\",\"Attention Is All You Need\",\"Word2Vec\",\"ImageNet Classification with CNN\"]}"}]
+[{"column_0":{"path":["BERT","Word2Vec"],"distance":1,"found":true}}]
 ```
+
+`BERT` also reaches `Word2Vec` through `Attention Is All You Need`, but that path has two citations. If there is no path, `found` is `false`, `distance` is `null` and `path` is empty. For example, no chain of citations goes from `BERT` to `ImageNet Classification with CNN`.
 
 Extract fields:
 
 ```sql
 WITH path_result AS (
-    SELECT json_extract(cypher('RETURN dijkstra("BERT", "ImageNet Classification with CNN")'), '$[0].column_0') AS raw
+    SELECT json_extract(cypher('RETURN dijkstra("BERT", "Word2Vec")'), '$[0].column_0') AS raw
 )
 SELECT
     json_extract(raw, '$.found')    AS found,
@@ -339,10 +348,10 @@ FROM path_result;
 ### A* Search
 
 ```sql
-SELECT cypher('RETURN astar("BERT", "ImageNet Classification with CNN")');
+SELECT cypher('RETURN astar("BERT", "Word2Vec")');
 ```
 
-To use geographic properties for the heuristic:
+If your nodes have latitude and longitude properties, you can use them for the heuristic. Replace `node_a` and `node_b` with the `id` values of your nodes, and `lat` and `lon` with the property names:
 
 ```sql
 SELECT cypher('RETURN astar("node_a", "node_b", "lat", "lon")');
@@ -350,7 +359,7 @@ SELECT cypher('RETURN astar("node_a", "node_b", "lat", "lon")');
 
 ### All-Pairs Shortest Paths (APSP)
 
-APSP computes the shortest distances between every pair of nodes. It is O(n²), so use it with caution on large graphs.
+APSP computes the shortest distances between every pair of nodes. Its time is O(n³) and its memory is O(n²), so use it with caution on large graphs.
 
 ```sql
 -- Compute all pairs
@@ -429,9 +438,13 @@ ORDER BY json_extract(value, '$.triangles') DESC;
 
 ## Step 9: Create SQL Views Over Algorithm Results
 
-With views, you can query algorithm output like a table without re-running the algorithm each time.
+With views, you can query algorithm output like a table. A view does not store the output: SQLite runs the algorithm again for each query of the view. To store the output, see [Step 11](#step-11-cache-algorithm-results).
+
+SQLite does not let a view call `cypher()` until you trust the schema of the database. Run `PRAGMA trusted_schema = ON;` on each connection that queries these views. Do this only for a database whose schema you trust.
 
 ```sql
+PRAGMA trusted_schema = ON;
+
 -- PageRank view
 CREATE VIEW IF NOT EXISTS v_pagerank AS
 SELECT

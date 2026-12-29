@@ -295,8 +295,8 @@ class BulkMixin(BaseMixin):
 
         Example:
             >>> g = graph(":memory:")
-            >>> g.cypher("CREATE (:Person {id: 'alice'})")
-            >>> g.cypher("CREATE (:Person {id: 'bob'})")
+            >>> g.query("CREATE (:Person {id: 'alice'})")
+            >>> g.query("CREATE (:Person {id: 'bob'})")
             >>> resolved = g.resolve_node_ids(["alice", "bob", "unknown"])
             >>> assert "alice" in resolved
             >>> assert "bob" in resolved

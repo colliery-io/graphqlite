@@ -4,33 +4,24 @@ Common issues and solutions when using GraphQLite Python bindings.
 
 ## Cypher Query Issues
 
-### Q: My nodes exist in the database but `MATCH (n) RETURN n` returns nothing
+### Q: How do I store text that contains newlines, tabs, quotes or backslashes?
 
-**Symptom**: You insert nodes and can verify with raw SQL that they exist (`SELECT * FROM nodes`). But Cypher queries like `MATCH (n) RETURN n` return empty results.
-
-**Cause**: Property values that contain newlines (`\n`), carriage returns (`\r`), or tabs (`\t`) can break Cypher query parsing.
-
-**Solution**: Escape or replace these characters before you store the value:
+Pass the text as a parameter. GraphQLite stores each character unchanged, so you do not escape or replace anything:
 
 ```python
-def escape_for_cypher(value: str) -> str:
-    """Escape a string for use in Cypher property values."""
-    return (value
-        .replace("\\", "\\\\")
-        .replace("'", "\\'")
-        .replace("\n", " ")
-        .replace("\r", " ")
-        .replace("\t", " "))
+from graphqlite import connect
+
+db = connect("graph.db")
+text = "It's line 1\nLine 2\twith a tab"
+db.cypher("CREATE (n:Note {text: $text})", {"text": text})
 ```
 
-**Example**:
-```python
-# This will cause issues:
-db.cypher("CREATE (n:Note {text: 'Line1\nLine2'})")
+If you must put the text in the query string, use `escape_string()`. It escapes quotes, backslashes and control characters:
 
-# Do this instead:
-text = "Line1\nLine2".replace("\n", " ")
-db.cypher(f"CREATE (n:Note {{text: '{text}'}})")
+```python
+from graphqlite import escape_string
+
+db.cypher(f"CREATE (n:Note {{text: '{escape_string(text)}'}})")
 ```
 
 ## Extension Loading
@@ -53,7 +44,7 @@ db.cypher(f"CREATE (n:Note {{text: '{text}'}})")
 
 ### Q: Using with other SQLite extensions (sqlite-vec, etc.)
 
-GraphQLite works alongside other SQLite extensions. Load GraphQLite first, then other extensions:
+GraphQLite works alongside other SQLite extensions. Load GraphQLite first, then other extensions. `graphqlite.load()` disables extension loading when it finishes, so enable it again before you load the next extension:
 
 ```python
 import graphqlite
@@ -67,7 +58,9 @@ sqlite_vec.load(db._conn)  # Access underlying sqlite3.Connection
 import sqlite3
 conn = sqlite3.connect("graph.db")
 graphqlite.load(conn)
+conn.enable_load_extension(True)
 sqlite_vec.load(conn)
+conn.enable_load_extension(False)
 ```
 
 ## In-Memory Databases
@@ -80,7 +73,9 @@ Each in-memory database belongs to one connection. If you load multiple extensio
 # Correct: single connection, multiple extensions
 conn = sqlite3.connect(":memory:")
 graphqlite.load(conn)
+conn.enable_load_extension(True)
 sqlite_vec.load(conn)
+conn.enable_load_extension(False)
 # Both extensions share the same in-memory database
 
 # Wrong: separate connections don't share data
