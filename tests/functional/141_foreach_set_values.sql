@@ -4,7 +4,7 @@
 -- ========================================================================
 -- PURPOSE: FOREACH (a IN nodes | SET a.k = a.id) stored the internal id:
 --          the loop variable was read as the node's JSON. a.s and
---          reverse([a.id, 2]) stored null; CASE and properties(a).s were
+--          reverse([a.id, 2]) stored null. CASE and properties(a).s were
 --          refused. A list result of a function in SET (reverse, split)
 --          was dropped. Assertions are hard: _assert has CHECK (ok = 1).
 -- ========================================================================

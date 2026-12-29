@@ -58,9 +58,9 @@ class QueriesMixin(BaseMixin):
             node_id: The node's id property value
 
         Returns:
-            List of dicts with 'source', 'target', 'r' keys -- the same shape
-            as ``get_edges_from`` / ``get_edges_to``. ``source`` is always the
-            queried node and ``target`` the other endpoint.
+            List of dicts with 'source', 'target', 'r' keys. This is the same
+            shape as ``get_edges_from`` / ``get_edges_to``. ``source`` is always
+            the queried node and ``target`` the other endpoint.
         """
         result = self._conn.cypher(
             "MATCH (n {id: $id})-[r]-(m) "

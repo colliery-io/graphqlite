@@ -19,10 +19,10 @@
 /* Evaluate a function call that references node/edge properties.
  * Uses the var_map to build a FROM clause so property lookups resolve.
  * Returns 0 on success, -1 on error, -2 for NULL result. */
-/* Evaluate an arbitrary expression AST against the var_map by emitting
- * a SELECT … FROM nodes WHERE id=… SQL query and reading the result.
- * Used by SET to handle any RHS shape beyond bare literals/params/funcs
- * (e.g. 'SET n.num = n.num + 1' where the RHS is a BINARY_OP). */
+/* Evaluate an arbitrary expression AST against the var_map: emit a SELECT …
+ * FROM nodes WHERE id=… SQL query and read the result. Used by SET to handle
+ * any RHS shape beyond bare literals/params/funcs (for example 'SET n.num =
+ * n.num + 1', where the RHS is a BINARY_OP). */
 /* Is text a valid JSON document? A string such as '[draft]' is not. */
 static bool text_is_json(sqlite3 *db, const char *text)
 {
@@ -65,10 +65,9 @@ void executor_register_foreach_values(cypher_transform_context *ctx)
     }
 }
 
-/* A list or map literal whose elements are all literals (so it can be
- * serialized from the AST). One that reads a property or a variable is
- * evaluated in SQL instead; serializing it stored null for those
- * elements (GQLITE-T-0407). */
+/* A list or map literal whose elements are all literals, so it can be
+ * serialized from the AST. One that reads a property or a variable is evaluated
+ * in SQL. Serialization stored null for those elements (GQLITE-T-0407). */
 static bool ast_is_constant(const ast_node *expr)
 {
     if (!expr) return true;
@@ -154,11 +153,10 @@ static int evaluate_ast_with_context_raw(
     cypher_transform_context *ctx = cypher_transform_create_context_ex(executor->db, false);
     if (!ctx) return -1;
 
-    /* Register variables from var_map so property lookups can resolve.
-     * T-0314: also register edge variables (was nodes-only). Without
-     * this, MATCH+SET on relationships couldn't evaluate r.num+1 —
-     * the executor's per-row SET path fell over for any edge
-     * arithmetic. */
+    /* Register variables from var_map so property lookups can resolve. T-0314:
+     * also register edge variables (before, only nodes). Without this,
+     * MATCH+SET on relationships could not evaluate r.num+1, and the executor's
+     * per-row SET path failed for any edge arithmetic. */
     bool added_from = false;
     for (int i = 0; i < var_map->count; i++) {
         variable_mapping *m = &var_map->mappings[i];
@@ -191,8 +189,8 @@ static int evaluate_ast_with_context_raw(
     executor_register_foreach_values(ctx);
 
     /* Transform the expression to SQL. T-0314: pick the type-preserving
-     * (in_comparison) branch so property lookups stay typed — without
-     * this, `r.num + 1` becomes text "1" || "1" = "11" instead of 2. */
+     * (in_comparison) branch so property lookups stay typed. Without this,
+     * `r.num + 1` becomes text "1" || "1" = "11", not 2. */
     /* A list or map keeps the types of its elements (a boolean stays a
      * JSON boolean) in value mode (GQLITE-T-0407). */
     ctx->in_comparison = !(expr->type == AST_NODE_LIST || expr->type == AST_NODE_MAP);
@@ -245,8 +243,8 @@ static int evaluate_ast_with_context_raw(
     g_eval_error[0] = '\0';
     rc = sqlite3_step(stmt);
     if (rc != SQLITE_ROW) {
-        /* No row is null; an error (integer overflow, a function's error)
-         * fails the write instead of storing null (GQLITE-T-0500). */
+        /* No row is null. An error (integer overflow, a function's error) fails
+         * the write and does not store null (GQLITE-T-0500). */
         if (rc != SQLITE_DONE) eval_error_set(executor->db);
         sqlite3_finalize(stmt);
         return rc == SQLITE_DONE ? -2 : -1;
@@ -293,12 +291,11 @@ static int evaluate_ast_with_context_raw(
     return 0;
 }
 
-/* T-0328: evaluate `expr` as a boolean predicate against `var_map`.
- * Public wrapper around the static evaluate_ast_with_context above.
- * Returns 1 (truthy / pass), 0 (falsy / NULL / drop), or -1 on
- * transform error. Used by write-path dispatch handlers
- * (handle_unwind_create_return etc.) to filter the created-row set
- * by an intermediate WHERE clause. */
+/* T-0328: evaluate `expr` as a boolean predicate against `var_map`. Public
+ * wrapper around the static evaluate_ast_with_context above. Returns 1 (truthy
+ * / pass), 0 (falsy / NULL / drop), or -1 on transform error. Write-path
+ * dispatch handlers (handle_unwind_create_return and so on) use it to filter
+ * the created-row set by an intermediate WHERE clause. */
 int executor_eval_predicate(cypher_executor *executor,
                              ast_node *expr,
                              variable_map *var_map)
@@ -307,14 +304,13 @@ int executor_eval_predicate(cypher_executor *executor,
     property_value v;
     int rc = evaluate_ast_with_context(executor, expr, var_map, &t, &v);
     if (rc < 0) {
-        /* -2 means NULL result — treat as falsy per Cypher
-         * three-valued logic. -1 is a real error. */
+        /* -2 means a NULL result. Treat it as falsy per Cypher three-valued
+         * logic. -1 is a real error. */
         if (rc == -2) return 0;
         return -1;
     }
-    /* Coerce result to bool. Cypher booleans land as INTEGER 0/1
-     * via _gql_bool; integer/real non-zero is truthy; non-empty
-     * text is truthy. */
+    /* Coerce the result to bool. Cypher booleans arrive as INTEGER 0/1 from
+     * _gql_bool. A non-zero integer/real is truthy. Non-empty text is truthy. */
     switch (t) {
         case PROP_TYPE_BOOLEAN: return v.as_bool ? 1 : 0;
         case PROP_TYPE_INTEGER: return v.as_int != 0 ? 1 : 0;
@@ -355,9 +351,9 @@ int evaluate_function_call_via_sqlite(
         cypher_transform_free_context(ctx);
         return -1;
     }
-    /* The value's type tag as a second column: a boolean result such as
-     * coalesce(x IS NULL, 0) came back as the integer 0 and was stored as
-     * one (GQLITE-T-0548). */
+    /* The value's type tag as a second column. Before, a boolean result such as
+     * coalesce(x IS NULL, 0) came back as the integer 0 and was stored as one
+     * (GQLITE-T-0548). */
     {
         char *value_sql = strdup(ctx->sql_buffer + value_start);
         char *tag = value_sql ? cypher_expr_tag_sql(ctx, (ast_node*)func_call, value_sql) : NULL;
@@ -492,7 +488,7 @@ static int set_properties_from_json_object(
         int json_bool_buf;
 
         if (*p == '"') {
-            /* String — scan for length, then allocate */
+            /* String: scan for the length, then allocate */
             p++;
             const char *scan = p;
             size_t raw_len = 0;
@@ -530,8 +526,8 @@ static int set_properties_from_json_object(
             pv = &json_bool_buf;
             while (*p && *p != ',' && *p != '}') p++;
         } else if (*p == 'n') {
-            /* null removes the property (`SET n += $m` with {v: null} kept
-             * v; GQLITE-T-0508) */
+            /* null removes the property. Before, `SET n += $m` with {v: null}
+             * kept v (GQLITE-T-0508). */
             p += 4;
             set_remove_property(executor, is_edge, entity_id, key, result);
             continue;
@@ -552,7 +548,7 @@ static int set_properties_from_json_object(
                 pv = &json_int_buf;
             }
         } else if (*p == '{' || *p == '[') {
-            /* Nested object/array — store as JSON */
+            /* Nested object/array: store as JSON */
             const char *json_start = p;
             int depth = 1;
             p++;
@@ -784,19 +780,18 @@ int execute_set_clause(cypher_executor *executor, cypher_set *set, cypher_result
 
     CYPHER_DEBUG("Executing standalone SET clause");
 
-    /* For standalone SET, we don't have any bound variables
-     * This would typically be an error in real Cypher, but for
-     * testing purposes we'll allow it */
+    /* A standalone SET has no bound variables. This would typically be an error
+     * in real Cypher, but it is allowed for testing purposes. */
 
     set_result_error(result, "SET clause requires MATCH to bind variables");
     return -1;
 }
 
 /* Copy all properties from a source entity (node or edge) onto a destination
- * entity. Implements the entity RHS of bulk SET — `SET r = a` / `SET r += a`
+ * entity. Implements the entity RHS of bulk SET: `SET r = a` / `SET r += a`
  * (Merge6 [6], Merge7 [4], Merge8 [1], Merge9 [3]). Reads each of the five
- * property-type tables for the source and re-sets them on the destination via
- * the typed schema setters, incrementing result->properties_set per copy. */
+ * property-type tables for the source and sets the values on the destination
+ * with the typed schema setters. Increments result->properties_set per copy. */
 static int copy_entity_properties(cypher_executor *executor,
                                   int src_id, bool src_is_edge,
                                   int dst_id, bool dst_is_edge,
@@ -858,9 +853,9 @@ static bool set_value_is_foreach_binding(ast_node *expr, variable_map *var_map)
     if (expr->type == AST_NODE_PROPERTY) expr = ((cypher_property *)expr)->expr;
     if (!expr || expr->type != AST_NODE_IDENTIFIER) return false;
     const char *name = ((cypher_identifier *)expr)->name;
-    /* A FOREACH over nodes binds each as the entity too: then x.k is the
-     * property, not a key of the node's JSON (`x.id` gave the internal id;
-     * GQLITE-T-0543). */
+    /* A FOREACH over nodes binds each as the entity too. Then x.k is the
+     * property, not a key of the node's JSON. Before, `x.id` gave the internal
+     * id (GQLITE-T-0543). */
     if (var_map && (get_variable_node_id(var_map, name) >= 0 ||
                     (is_variable_edge(var_map, name) && get_variable_edge_id(var_map, name) >= 0)))
         return false;
@@ -945,8 +940,8 @@ int execute_set_operations(cypher_executor *executor, cypher_set *set, variable_
                 return -1;
             }
 
-            /* Resolve the map expression — map literal, parameter, or an
-             * entity identifier (SET r = a copies a's properties). */
+            /* Resolve the map expression: map literal, parameter, or an entity
+             * identifier (SET r = a copies a's properties). */
             cypher_map *map = NULL;
             char *resolved_json = NULL;
             cypher_identifier *src_entity = NULL;  /* non-NULL => entity-copy RHS */
@@ -954,9 +949,10 @@ int execute_set_operations(cypher_executor *executor, cypher_set *set, variable_
             property_value_init(&param_pv);
 
             if (item->expr->type == AST_NODE_IDENTIFIER) {
-                /* SET <entity> = <entity> / += <entity> — copy all properties
-                 * from the source entity (Merge6 [6] etc.). Handled after the
-                 * destination entity id and replace-mode delete are resolved. */
+                /* `SET <entity> = <entity>` / `+= <entity>`: copy all
+                 * properties from the source entity (Merge6 [6] and others).
+                 * Handled after the destination entity id and replace-mode
+                 * delete are resolved. */
                 src_entity = (cypher_identifier*)item->expr;
             } else if (item->expr->type == AST_NODE_MAP) {
                 map = (cypher_map*)item->expr;
@@ -966,7 +962,7 @@ int execute_set_operations(cypher_executor *executor, cypher_set *set, variable_
                 int rc = get_param_value(executor->params_json, param->name,
                                          &pt, &param_pv);
                 if (rc == -2) {
-                    /* null parameter — fall through with resolved_json = NULL */
+                    /* null parameter: continue with resolved_json = NULL */
                 } else if (rc < 0) {
                     char error[256];
                     snprintf(error, sizeof(error), "Parameter '%s' not found for bulk SET", param->name);
@@ -1018,8 +1014,9 @@ int execute_set_operations(cypher_executor *executor, cypher_set *set, variable_
                 }
             }
 
-            /* Entity-copy RHS: SET <dst> = <src> / += <src>. The replace-mode
-             * delete above already cleared dst for `=`; now copy src's props. */
+            /* Entity-copy RHS: `SET <dst> = <src>` / `+= <src>`. The
+             * replace-mode delete above already cleared dst for `=`. Now copy
+             * src's props. */
             if (src_entity) {
                 bool src_is_edge = is_variable_edge(var_map, src_entity->name);
                 int src_id = src_is_edge
@@ -1214,7 +1211,7 @@ int execute_set_operations(cypher_executor *executor, cypher_set *set, variable_
             }
         } else if ((item->expr->type == AST_NODE_MAP || item->expr->type == AST_NODE_LIST) &&
                    (!var_map || ast_is_constant(item->expr))) {
-            /* Map or list literal - serialize to JSON and store as JSON type */
+            /* Map or list literal: serialize to JSON and store as JSON type */
             char *json_str = serialize_ast_to_json(item->expr);
             if (!json_str) {
                 set_result_error(result, "Failed to serialize map/list to JSON");
@@ -1286,8 +1283,9 @@ int execute_set_operations(cypher_executor *executor, cypher_set *set, variable_
         } else if (item->expr->type == AST_NODE_FUNCTION_CALL) {
             cypher_function_call *func = (cypher_function_call*)item->expr;
 
-            /* Check if function args reference node properties (e.g., trim(n.name)).
-             * If so, build SQL with FROM clause so properties can resolve. */
+            /* Check if function args reference node properties (for example,
+             * trim(n.name)). If so, build SQL with a FROM clause so properties
+             * can resolve. */
             bool has_prop_arg = false;
             if (func->args) {
                 for (int fa = 0; fa < func->args->count; fa++) {
@@ -1307,7 +1305,7 @@ int execute_set_operations(cypher_executor *executor, cypher_set *set, variable_
             int rc;
             (void)has_prop_arg;
             if (var_map) {
-                /* Build SQL with FROM clause for property resolution; the
+                /* Build SQL with a FROM clause for property resolution. The
                  * reference can sit deeper than an argument, as in
                  * reverse([n.id, 2]) (GQLITE-T-0543). */
                 rc = evaluate_ast_with_context(executor, (ast_node *)func, var_map,
@@ -1398,8 +1396,9 @@ int execute_set_operations(cypher_executor *executor, cypher_set *set, variable_
                 property_value_free(&set_pv);
                 return -1;
             }
-            /* Probe property tables (text, int, real, bool, json) for the
-             * value; a list was not looked for and was lost (GQLITE-T-0407). */
+            /* Probe the property tables (text, int, real, bool, json) for the
+             * value. Before, a list was not looked for and was lost
+             * (GQLITE-T-0407). */
             const char *id_col = src_is_edge ? "edge_id" : "node_id";
             const char *tables[][2] = {
                 {src_is_edge ? "edge_props_text" : "node_props_text", "text"},
@@ -1448,8 +1447,8 @@ int execute_set_operations(cypher_executor *executor, cypher_set *set, variable_
                 sqlite3_finalize(jstmt);
             }
             if (!found) {
-                /* Source property doesn't exist → treat as SET to null
-                 * (remove target property). */
+                /* The source property does not exist: treat it as SET to null
+                 * (remove the target property). */
                 if (is_edge) {
                     if (cypher_schema_delete_edge_property(executor->schema_mgr,
                             entity_id, prop->property_name) == 0)
@@ -1463,15 +1462,15 @@ int execute_set_operations(cypher_executor *executor, cypher_set *set, variable_
                 continue;
             }
         } else if (var_map) {
-            /* Any other expression (CASE, a property of an expression, a
-             * comprehension ...; GQLITE-T-0543: FOREACH ... SET x.k = CASE
-             * ... was refused). */
-            /* Arbitrary expression RHS: SET n.num = n.num + 1, etc.
-             * Evaluate via SQL with the var_map's nodes joined in. */
+            /* Any other expression: CASE, a property of an expression, a
+             * comprehension and so on. GQLITE-T-0543: FOREACH ... SET x.k =
+             * CASE ... was refused. */
+            /* Arbitrary expression RHS: SET n.num = n.num + 1 and so on.
+             * Evaluate with SQL, with the var_map's nodes joined in. */
             int rc = evaluate_ast_with_context(executor, item->expr, var_map,
                                                &prop_type, &set_pv);
             if (rc == -2) {
-                /* NULL result → remove property. */
+                /* NULL result: remove the property. */
                 if (is_edge) {
                     if (cypher_schema_delete_edge_property(executor->schema_mgr,
                             entity_id, prop->property_name) == 0)

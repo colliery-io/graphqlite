@@ -6,7 +6,7 @@
 --          does, and writes nothing.
 --          The MATCH + MERGE and MERGE + WITH handlers ran only for shapes
 --          with a FOREACH, where they skipped the FOREACH or refused the
---          query. They are removed; the row pipeline runs these shapes.
+--          query. They are removed. The row pipeline runs these shapes.
 -- NOTE:    Assertions are hard: _assert has CHECK (ok = 1), so under
 --          `sqlite3 -bail` any failed expectation aborts the run.
 -- ========================================================================

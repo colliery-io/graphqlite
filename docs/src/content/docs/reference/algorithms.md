@@ -2,9 +2,9 @@
 title: Graph Algorithms Reference
 ---
 
-GraphQLite provides 18 built-in graph algorithms accessible via Cypher functions, the Python `Graph` API, and the Rust `Graph` API.
+GraphQLite provides 18 built-in graph algorithms. You can call them through Cypher functions, the Python `Graph` API, and the Rust `Graph` API.
 
-> For guidance on choosing the right algorithm for your use case, see [Using Graph Algorithms](../../how-to/graph-algorithms/).
+> To choose an algorithm for your use case, see [Using Graph Algorithms](../../how-to/graph-algorithms/).
 
 In Cypher, you can call an algorithm in two forms. The comment under each signature shows the keys of the result objects.
 
@@ -429,7 +429,7 @@ graph.shortest_path(source: &str, target: &str, weight_property: Option<&str>) -
 |-----------|------|---------|-------------|
 | `source` | String | required | Source node user ID |
 | `target` | String | required | Target node user ID |
-| `weight_property` | String \| None | `None` | Edge property to use as weight; unweighted BFS if `None` |
+| `weight_property` | String \| None | `None` | Edge property to use as weight (unweighted BFS if `None`) |
 
 **Return shape**
 
@@ -544,7 +544,7 @@ graph.bfs(start: &str, max_depth: i64) -> Result<Vec<TraversalResult>>
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
 | `start` | String | required | Starting node user ID |
-| `max_depth` | Integer | `-1` | Maximum depth; `-1` means unlimited |
+| `max_depth` | Integer | `-1` | Maximum depth (`-1` means unlimited) |
 
 **Return shape**
 
@@ -580,9 +580,9 @@ graph.dfs(start: &str, max_depth: i64) -> Result<Vec<TraversalResult>>
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
 | `start` | String | required | Starting node user ID |
-| `max_depth` | Integer | `-1` | Maximum depth; `-1` means unlimited |
+| `max_depth` | Integer | `-1` | Maximum depth (`-1` means unlimited) |
 
-**Return shape**: same as BFS — `list[dict]` / `Vec<TraversalResult>` with `user_id`, `depth`, `order`
+**Return shape**: the same as BFS, `list[dict]` / `Vec<TraversalResult>` with `user_id`, `depth`, `order`
 
 ---
 
@@ -613,19 +613,19 @@ graph.node_similarity(node1_id: Option<i64>, node2_id: Option<i64>, threshold: f
 
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
-| `node1_id` | Integer \| None | `None` | Fix first node; `None` means all pairs |
-| `node2_id` | Integer \| None | `None` | Fix second node; `None` means all pairs |
+| `node1_id` | Integer \| None | `None` | Fix the first node (`None` means all pairs) |
+| `node2_id` | Integer \| None | `None` | Fix the second node (`None` means all pairs) |
 | `threshold` | Float | `0.0` | Minimum similarity to include |
-| `top_k` | Integer | `0` | Return at most `top_k` results; `0` means all |
+| `top_k` | Integer | `0` | Return at most `top_k` results (`0` means all) |
 
 **Algorithm**: Jaccard similarity based on shared neighbors.
 
-**Limits**: with `threshold > 0` only pairs that share at least one neighbor
-can qualify, so candidates are enumerated through shared neighbors and graphs
-up to 50,000 nodes are accepted. With `threshold = 0` every pair (including
-similarity `0.0`) is part of the result, which is O(N²) by definition, so
-all-pairs mode is capped at 5,000 nodes; use a threshold, `top_k`, or the
-specific-pair form above that.
+**Limits**: With `threshold > 0`, only pairs that share at least one neighbor
+can qualify. The algorithm finds candidates through shared neighbors, and it
+accepts graphs up to 50,000 nodes. With `threshold = 0`, every pair (including
+similarity `0.0`) is part of the result, which is O(N²) by definition. Therefore
+all-pairs mode has a limit of 5,000 nodes. For larger graphs, use a threshold,
+`top_k`, or the specific-pair form.
 
 **Return shape**
 

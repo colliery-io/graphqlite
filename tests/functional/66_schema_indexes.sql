@@ -1,7 +1,7 @@
 -- ========================================================================
 -- Test 66: CREATE / DROP / SHOW INDEX and CONSTRAINT (GQLITE-T-0008)
 -- ========================================================================
--- PURPOSE: indexes are records (every property is indexed already);
+-- PURPOSE: indexes are records (every property is indexed already).
 --          UNIQUE and NOT NULL constraints hold after each write query: a
 --          violation fails the query and leaves no write. `index` stays a
 --          name.

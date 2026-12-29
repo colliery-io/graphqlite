@@ -4,8 +4,8 @@
 -- PURPOSE: A modification query without RETURN yields a JSON object of
 --          counts, not a status string. The first byte ('{') distinguishes
 --          it from a result set ('[').
--- ASSERT:  Each check below evaluates json_extract('FAIL', '$') -- which
---          raises "malformed JSON" -- when the expectation is not met, so
+-- ASSERT:  Each check below evaluates json_extract('FAIL', '$') when the
+--          expectation is not met. This raises "malformed JSON", so
 --          the -bail runner exits non-zero on any mismatch.
 -- ========================================================================
 

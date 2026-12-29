@@ -1,9 +1,9 @@
 /*
  * GraphQLite SQLite Header Wrapper
  *
- * This header ensures proper SQLite API access for both extension builds
- * (where calls must go through the API pointer table) and test builds
- * (where direct linking is fine).
+ * This header ensures proper SQLite API access for both types of build. In
+ * extension builds, calls must go through the API pointer table. In test
+ * builds, direct linking is fine.
  */
 
 #ifndef GRAPHQLITE_SQLITE_H

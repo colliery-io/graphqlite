@@ -21,9 +21,9 @@ typedef struct cypher_result {
     bool success;
     char *error_message;
     /* Structured diagnostics (issue #16). error_code is one of the GQL_ERR_*
-     * string constants from runtime/gql_error.h (static storage, never freed)
-     * or NULL when the producer did not classify the error. error_line and
-     * error_column are 1-based and 0 when unknown. */
+     * string constants from runtime/gql_error.h (static storage, never freed).
+     * It is NULL when the producer did not classify the error. error_line and
+     * error_column are 1-based, and 0 when unknown. */
     const char *error_code;
     int error_line;
     int error_column;
@@ -32,8 +32,8 @@ typedef struct cypher_result {
     int row_count;
     int column_count;
     char **column_names;
-    char ***data; /* 2D array: data[row][column] - legacy format */
-    int **data_types; /* 2D array: data_types[row][column] - SQLite type constants */
+    char ***data; /* 2D array: data[row][column] (legacy format) */
+    int **data_types; /* 2D array: data_types[row][column] (SQLite type constants) */
     
     /* AGType-compatible result data */
     agtype_value ***agtype_data; /* 2D array: agtype_data[row][column] */
@@ -50,10 +50,10 @@ typedef struct cypher_result {
 /* Forward declaration for CSR graph (defined in graph_algorithms.h) */
 struct csr_graph;
 
-/* Execution engine - coordinates parser, transformer, and schema manager */
+/* Execution engine: coordinates parser, transformer, and schema manager */
 /* Perf review F8: one cached read query. The transform context is kept
  * because build_query_results() consults its variable context while
- * rendering rows; the AST is kept because the context points into it. */
+ * rendering rows. The AST is kept because the context points into it. */
 typedef struct stmt_cache_entry {
     char *text;                          /* Cypher text, the cache key */
     ast_node *ast;                       /* owned parsed query */
@@ -77,28 +77,29 @@ struct cypher_executor {
 
     /* Perf review F8: per-connection cache of pure read queries keyed by
      * Cypher text (parse + transform + prepare are ~90% of a point query).
-     * Populated only by the two read paths that end in build_query_results
-     * (MATCH+RETURN and the generic transform without pre-exec DML), via the
-     * capture protocol below; every other path is unaffected. */
+     * Only the two read paths that end in build_query_results populate it
+     * (MATCH+RETURN and the generic transform without pre-exec DML). They use
+     * the capture protocol below. Every other path is unaffected. */
     stmt_cache_entry *stmt_cache;
     int stmt_cache_count;
     unsigned long long stmt_cache_tick;
     bool stmt_cache_enabled;             /* GQL_STMT_CACHE=0 disables (tests/diagnostics) */
 
     /* Capture protocol: cypher_executor_execute() arms stmt_capture for the
-     * duration of one text-path execution; a read handler that would
-     * otherwise finalize its statement parks it here instead, and the
-     * entry point turns the parked state into a cache entry. */
+     * duration of one text-path execution. A read handler that would
+     * otherwise finalize its statement parks it here instead. The entry
+     * point then turns the parked state into a cache entry. */
     bool stmt_capture;
     struct cypher_transform_context *captured_ctx;
     sqlite3_stmt *captured_stmt;
     struct cypher_return *captured_ret;
 
     /* Indirection handed to the SQLITE_TRACE_CLOSE hook. The executor and
-     * the connection can be destroyed in either order (tests free the
-     * executor first; the extension frees it from the close path), so the
-     * hook must never dereference a freed executor: freeing the executor
-     * clears trace_ctx->ex, and the hook frees trace_ctx when it fires. */
+     * the connection can be destroyed in either order: tests free the
+     * executor first, and the extension frees it from the close path. The
+     * hook must therefore never dereference a freed executor. Freeing the
+     * executor clears trace_ctx->ex, and the hook frees trace_ctx when it
+     * fires. */
     struct executor_trace_ctx *trace_ctx;
 
     /* Prepared statements of fixed helper SQL with bound parameters
@@ -110,7 +111,7 @@ struct cypher_executor {
 
     /* The SQLite error of an expression evaluated for one row of a write
      * pipeline (integer overflow, a function error). A row's NULL and a
-     * row's error both came back as "no value", so SET stored null; the
+     * row's error both came back as "no value", so SET stored null. The
      * pipeline now fails with this message (GQLITE-T-0500). */
     char eval_error[256];
 };
@@ -124,8 +125,8 @@ typedef struct executor_trace_ctx {
 void cypher_executor_release_statements(cypher_executor *executor);
 
 /* A prepared statement for `sql` (fixed text, values bound by the caller),
- * reset and with its bindings cleared; owned by the executor, do not
- * finalize. NULL when it does not prepare. */
+ * reset and with its bindings cleared. The executor owns it: do not
+ * finalize it. NULL when it does not prepare. */
 sqlite3_stmt *cypher_executor_helper_stmt(cypher_executor *executor, const char *sql);
 
 /* Executor lifecycle */

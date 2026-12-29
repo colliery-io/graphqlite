@@ -1,4 +1,4 @@
-"""GraphQLite - SQLite extension for graph queries using Cypher."""
+"""GraphQLite: SQLite extension for graph queries using Cypher."""
 
 from typing import Optional
 
@@ -22,7 +22,7 @@ def loadable_path() -> str:
     """
     Return the path to the loadable GraphQLite extension.
 
-    This is useful for loading the extension with sqlite3.Connection.load_extension()
+    Use it to load the extension with sqlite3.Connection.load_extension()
     or apsw.Connection.loadextension().
 
     Returns:
@@ -42,8 +42,8 @@ def load(conn, entry_point: Optional[str] = None) -> None:
     """
     Load the GraphQLite extension into an existing SQLite connection.
 
-    This provides a simple way to add GraphQLite support to any sqlite3 or apsw
-    connection, similar to how sqlite-vec works.
+    This adds GraphQLite support to any sqlite3 or apsw connection, similar to
+    how sqlite-vec works.
 
     Args:
         conn: A sqlite3.Connection or apsw.Connection object

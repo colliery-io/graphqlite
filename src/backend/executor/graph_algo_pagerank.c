@@ -37,7 +37,7 @@ static int compare_pr_desc(const void *a, const void *b)
  * every node, so the scores always sum to 1 (#125).
  *
  * Optimizations:
- * - Uses float instead of double (2x memory bandwidth)
+ * - Uses float, not double (2x memory bandwidth)
  * - Pre-computes 1/out_degree to avoid division in inner loop
  * - Early convergence detection (stops if max change < 1e-6)
  * - Push-based approach for better cache locality on outgoing edges
@@ -73,7 +73,7 @@ graph_algo_result* execute_pagerank(sqlite3 *db, csr_graph *cached, double dampi
     int n = graph->node_count;
     float dampf = (float)damping;
 
-    /* Allocate PageRank arrays - use float for 2x memory bandwidth */
+    /* Allocate PageRank arrays. Use float for 2x memory bandwidth. */
     float *pr = malloc(n * sizeof(float));
     float *pr_new = malloc(n * sizeof(float));
     float *inv_out_degree = malloc(n * sizeof(float));

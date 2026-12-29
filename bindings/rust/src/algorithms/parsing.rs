@@ -9,10 +9,10 @@ const ALGO_COLUMN: &str = "column_0";
 
 /// Unwrap a list-valued algorithm result into rows.
 ///
-/// This and [`algo_object`] are the *only* places the `column_0` wrapper is
-/// unwrapped; every algorithm method must go through one of them
+/// This and [`algo_object`] are the *only* places that unwrap the `column_0`
+/// wrapper. Every algorithm method must go through one of them
 /// (GitHub #104/#105/#106). If the result is a single row whose `column_0`
-/// is an array, its object elements become rows; otherwise the rows are
+/// is an array, its object elements become rows. Otherwise the rows are
 /// returned unchanged.
 pub(crate) fn algo_rows(result: &CypherResult) -> Vec<Row> {
     if result.len() == 1 {
@@ -32,8 +32,8 @@ pub(crate) fn algo_rows(result: &CypherResult) -> Vec<Row> {
 /// Unwrap an object-valued algorithm result (dijkstra, astar) into a map.
 ///
 /// Returns `None` when the result has no rows. If the single row's
-/// `column_0` is an object, that object is returned; otherwise the row's own
-/// columns are returned so callers can read fields directly.
+/// `column_0` is an object, that object is returned. Otherwise the row's own
+/// columns are returned, so callers can read fields directly.
 pub(crate) fn algo_object(result: &CypherResult) -> Option<HashMap<String, Value>> {
     let row = result.get(0)?;
     if let Some(Value::Object(obj)) = row.get_value(ALGO_COLUMN) {

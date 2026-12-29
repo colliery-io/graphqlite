@@ -2,7 +2,7 @@
 title: Working with Multiple Graphs
 ---
 
-GraphQLite supports managing and querying across multiple graph databases. This is useful for:
+GraphQLite can manage and query multiple graph databases. This is useful for:
 
 - **Separation of concerns**: Keep different data domains in separate graphs.
 - **Access control**: Different graphs can have different file-level permissions.
@@ -11,7 +11,7 @@ GraphQLite supports managing and querying across multiple graph databases. This 
 
 ## Python: GraphManager
 
-The `GraphManager` class (accessed via the `graphs()` factory function) manages multiple graph databases stored as separate SQLite files in a directory.
+The `GraphManager` class manages multiple graph databases, which are separate SQLite files in a directory. The `graphs()` factory function returns a `GraphManager`.
 
 ### Creating and Opening Graphs
 
@@ -36,7 +36,7 @@ with graphs("./data") as gm:
     print("social" in gm)  # True
 ```
 
-All connections are closed automatically when the `with` block exits.
+When the `with` block exits, all connections close automatically.
 
 ### Opening Existing Graphs
 
@@ -69,7 +69,7 @@ with graphs("./data") as gm:
     gm.drop("cache")
 ```
 
-`drop()` deletes the `.db` file on disk. There is no undo.
+`drop()` deletes the `.db` file on disk. You cannot undo this.
 
 ## Cross-Graph Queries
 
@@ -77,7 +77,7 @@ GraphQLite can query across multiple graphs in a single Cypher statement using t
 
 ### The FROM Clause
 
-Attach one or more graphs and reference them by name in `MATCH` patterns:
+Attach one or more graphs and refer to them by name in `MATCH` patterns:
 
 ```python
 from graphqlite import graphs
@@ -103,11 +103,11 @@ with graphs("./data") as gm:
         print(f"{row['p.name']} is from graph: {row['source']}")
 ```
 
-The `graphs` parameter tells `gm.query()` which databases to attach before running the query.
+The `graphs` parameter tells `gm.query()` which databases to attach before it runs the query.
 
 ### The graph() Function
 
-`graph(node)` returns the name of the graph that the node comes from. Use it to identify results in multi-graph queries:
+`graph(node)` returns the name of the graph that the node comes from. In multi-graph queries, use it to identify the source of each result:
 
 ```python
 result = gm.query(
@@ -124,7 +124,7 @@ for row in result:
 
 ### Cross-Graph Queries with Parameters
 
-Pass parameters to cross-graph queries the same way as single-graph queries:
+Pass parameters to cross-graph queries in the same way as to single-graph queries:
 
 ```python
 result = gm.query(
@@ -136,7 +136,7 @@ result = gm.query(
 
 ### Raw SQL Cross-Graph Queries
 
-For low-level access, `query_sql()` attaches the named graphs and runs raw SQL. The attached graph's tables are prefixed with the graph name:
+For low-level access, `query_sql()` attaches the named graphs and runs raw SQL. Put the graph name before the table names of the attached graph:
 
 ```python
 # Count nodes in the social graph
@@ -159,11 +159,11 @@ result = gm.query_sql(
 )
 ```
 
-`query_sql()` is useful for analytics that go beyond what Cypher exposes, such as aggregations across multiple graph schemas at once.
+Use `query_sql()` for analytics that Cypher does not provide, such as aggregations across multiple graph schemas at once.
 
 ### Important: Commit Before Cross-Graph Queries
 
-`GraphManager` automatically commits all open graph connections before running cross-graph queries with `query()` or `query_sql()`. If you are using the underlying connections directly, commit first:
+`GraphManager` automatically commits all open graph connections before it runs cross-graph queries with `query()` or `query_sql()`. If you use the underlying connections directly, commit first:
 
 ```python
 social.connection.execute("COMMIT")
@@ -172,7 +172,7 @@ result = gm.query("MATCH (n) FROM social RETURN n", graphs=["social"])
 
 ## Rust: GraphManager
 
-The Rust API mirrors the Python API closely.
+The Rust API is very similar to the Python API.
 
 ```rust
 use graphqlite::graphs;
@@ -244,9 +244,9 @@ fn main() -> graphqlite::Result<()> {
 
 | Method | Description |
 |--------|-------------|
-| `gm.create("name")` | Create a new graph; errors if it already exists |
-| `gm.open_graph("name")` | Open an existing graph; errors if missing |
-| `gm.open_or_create("name")` | Open or create idempotently |
+| `gm.create("name")` | Create a new graph (error if it already exists) |
+| `gm.open_graph("name")` | Open an existing graph (error if missing) |
+| `gm.open_or_create("name")` | Open the graph, or create it if missing |
 | `gm.list()?` | Returns `Vec<String>` of graph names |
 | `gm.exists("name")` | Returns `bool` |
 | `gm.drop("name")?` | Delete graph and its file |
@@ -255,7 +255,7 @@ fn main() -> graphqlite::Result<()> {
 
 ## Using ATTACH Directly
 
-For complete control, attach databases manually using SQLite's `ATTACH` mechanism:
+For complete control, attach databases manually with SQLite's `ATTACH` command:
 
 ```python
 import sqlite3
@@ -288,15 +288,15 @@ print(result)
 
 ## Best Practices
 
-1. **Use the context manager.** `with graphs(...) as gm:` ensures all connections are closed and any pending transactions are flushed.
+1. **Use the context manager.** `with graphs(...) as gm:` makes sure that all connections are closed and any pending transactions are flushed.
 
-2. **Commit before cross-graph queries.** GraphManager handles this automatically, but manual connections do not.
+2. **Commit before cross-graph queries.** GraphManager does this automatically, but manual connections do not.
 
-3. **Use valid SQL identifiers for graph names.** Graph names become SQLite database aliases (`ATTACH ... AS name`). Use lowercase letters, digits, and underscores only — no hyphens or spaces.
+3. **Use valid SQL identifiers for graph names.** Graph names become SQLite database aliases (`ATTACH ... AS name`). Use lowercase letters, digits, and underscores only. Do not use hyphens or spaces.
 
-4. **Keep graphs focused.** Design each graph around a single domain or service boundary. Cross-graph queries are read-only for the attached graphs.
+4. **Keep graphs focused.** Design each graph for a single domain or service boundary. Cross-graph queries are read-only for the attached graphs.
 
-5. **Use the same extension version.** All attached graphs should be queried with the same version of the GraphQLite extension to avoid schema incompatibilities.
+5. **Use the same extension version.** Query all attached graphs with the same version of the GraphQLite extension, to avoid schema incompatibilities.
 
 ## Limitations
 

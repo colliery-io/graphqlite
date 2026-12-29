@@ -3,9 +3,9 @@
 -- ========================================================================
 -- PURPOSE: integer +, -, *, / and unary minus that overflow gave a float
 --          (two literals) or a wrapped value (anything else), and SET or
---          CREATE stored null. They are an error now (the error cases are
---          in bindings/python/tests/test_new_functions.py, as an error stops
---          `sqlite3 -bail`); values at the edges stay exact.
+--          CREATE stored null. They are an error now. The error cases are
+--          in bindings/python/tests/test_new_functions.py, because an error
+--          stops `sqlite3 -bail`. Values at the edges stay exact.
 -- NOTE:    Assertions are hard: _assert has CHECK (ok = 1).
 -- ========================================================================
 

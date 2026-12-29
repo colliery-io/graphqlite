@@ -4,7 +4,7 @@
 -- PURPOSE: openCypher allows years outside 0000..9999 when written with an
 --          explicit sign and up to nine digits ('-999999999-01-01'). The
 --          durations between such dates exceed int32 months and an int64 of
---          nanoseconds, so months/days/seconds/nanos must be carried as
+--          nanoseconds. So months/days/seconds/nanos must be carried as
 --          separate fields (TCK Temporal10 [9] and [10]).
 -- ASSERT:  json_extract('FAIL', '$') raises "malformed JSON" on mismatch so
 --          the -bail runner exits non-zero.

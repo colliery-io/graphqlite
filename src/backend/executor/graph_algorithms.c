@@ -1,5 +1,5 @@
 /*
- * Graph Algorithms - Core Infrastructure
+ * Graph Algorithms: Core Infrastructure
  *
  * CSR graph loading, algorithm detection, and result management.
  * Individual algorithms are in separate files:
@@ -146,7 +146,8 @@ csr_graph* csr_graph_load(sqlite3 *db)
         while (graph->node_idx[h] != -1) {
             h = (h + 1) % graph->node_idx_size;
             if (++probe_count >= graph->node_idx_size) {
-                /* Table is full — should not happen with dynamic sizing */
+                /* The table is full. This should not happen with dynamic
+                 * sizing. */
                 CYPHER_DEBUG("Hash table full during CSR graph load (%d nodes, table size %d)",
                              graph->node_count, graph->node_idx_size);
                 csr_graph_free(graph);
@@ -359,9 +360,9 @@ double* csr_load_edge_weights(sqlite3 *db, const csr_graph *graph, const char *w
 }
 
 /*
- * Resolve a function argument to a string value.
- * Handles AST_NODE_LITERAL (string) and AST_NODE_PARAMETER (via params_json).
- * Returns strdup'd string on success, NULL on failure.
+ * Resolve a function argument to a string value. Handles AST_NODE_LITERAL
+ * (string) and AST_NODE_PARAMETER (from params_json). Returns a string from
+ * strdup on success, NULL on failure.
  */
 static char* resolve_string_arg(ast_node *node, const char *params_json)
 {
@@ -737,8 +738,8 @@ graph_algo_params detect_graph_algorithm(cypher_return *return_clause, const cha
         }
 
         /* nodeSimilarity(threshold, top_k): two numeric args. The pair check
-         * above only sets source_id when both args resolve as strings, so
-         * reaching here with count >= 2 means args[0] is the threshold and
+         * above only sets source_id when the two args resolve as strings. So at
+         * this point, count >= 2 means that args[0] is the threshold and
          * args[1] is top_k (GitHub #107: threshold used to be skipped). */
         if (func->args && func->args->count >= 2 && !params.source_id) {
             params.threshold = resolve_double_arg((ast_node *)func->args->items[0], params_json, params.threshold);

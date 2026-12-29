@@ -2,7 +2,7 @@
 title: Installation
 ---
 
-GraphQLite is a SQLite extension that adds Cypher graph query support. It can be used from Python, Rust, the command line, or any language that can load SQLite extensions.
+GraphQLite is a SQLite extension that adds Cypher graph query support. You can use it from Python, Rust, the command line, or any language that can load SQLite extensions.
 
 ## Python (Recommended)
 
@@ -29,13 +29,13 @@ The Leiden community detection algorithm requires `graspologic`:
 pip install graphqlite[leiden]
 ```
 
-For rustworkx-powered graph export:
+Graph export to rustworkx requires `rustworkx`:
 
 ```bash
 pip install graphqlite[rustworkx]
 ```
 
-Install everything:
+To install all optional dependencies:
 
 ```bash
 pip install graphqlite[leiden,rustworkx]
@@ -43,14 +43,14 @@ pip install graphqlite[leiden,rustworkx]
 
 ## Rust
 
-Add to your `Cargo.toml`:
+Add this to your `Cargo.toml`:
 
 ```toml
 [dependencies]
 graphqlite = "1"
 ```
 
-The `bundled-extension` feature is enabled by default. It bundles the compiled extension directly into your binary so no separate `.so`/`.dylib` file is needed at runtime:
+The `bundled-extension` feature is enabled by default. It bundles the compiled extension into your binary, so no separate `.so`/`.dylib` file is needed at runtime:
 
 ```toml
 [dependencies]
@@ -66,7 +66,7 @@ graphqlite = { version = "1", default-features = false }
 
 ## From Source
 
-Building from source produces the raw extension file you can load into any SQLite environment.
+A build from source produces the raw extension file, which you can load into any SQLite environment.
 
 ### Prerequisites
 
@@ -78,9 +78,9 @@ Building from source produces the raw extension file you can load into any SQLit
 | SQLite development headers | 3.45+ | SQLite API |
 | CUnit | 2.1+ | Unit tests (optional) |
 
-GraphQLite needs **SQLite 3.45 or later** at run time, in whatever program
-loads it (the `sqlite3` shell, Python, your application). It relies on
-SQLite's JSON subtypes (`SQLITE_RESULT_SUBTYPE`, 3.45); with an older
+GraphQLite needs **SQLite 3.45 or later** at run time, in the program that
+loads it (the `sqlite3` shell, Python, your application). It uses
+SQLite's JSON subtypes (`SQLITE_RESULT_SUBTYPE`, 3.45). With an older
 SQLite, lists, maps and nodes inside lists come back wrong. `angreal test
 sqlite-matrix` runs the tests on 3.45.1, 3.46.1, 3.50.4, 3.53.4 and the
 newest release.
@@ -99,7 +99,7 @@ cd graphqlite
 make extension
 ```
 
-Homebrew installs a newer Bison than the one shipped with macOS. The `PATH` export ensures the build system picks up the correct version.
+Homebrew installs a newer Bison than the one shipped with macOS. The `PATH` export makes sure that the build system uses the correct version.
 
 ### Linux (Debian/Ubuntu)
 
@@ -131,7 +131,7 @@ Release builds enable `-O2` optimization and strip assertions. Use them for prod
 
 ### Output Files
 
-After building, the extension appears in `build/`:
+After the build, the extension is in `build/`:
 
 | Platform | File |
 |----------|------|
@@ -195,14 +195,14 @@ When GraphQLite cannot find the extension automatically, specify the path explic
 
 ### Environment Variable
 
-Set `GRAPHQLITE_EXTENSION_PATH` before running your application:
+Set `GRAPHQLITE_EXTENSION_PATH` before you run your application:
 
 ```bash
 export GRAPHQLITE_EXTENSION_PATH=/path/to/build/graphqlite.dylib
 python my_app.py
 ```
 
-This works for Python, the CLI (`gqlite`), and any program that reads environment variables before loading the extension.
+This works for Python, the CLI (`gqlite`), and any program that reads environment variables before it loads the extension.
 
 ### Python: Explicit Path
 
@@ -223,7 +223,7 @@ with graphs("./data", extension_path="/path/to/graphqlite.dylib") as gm:
 
 ### Finding the Bundled Path
 
-When using the Python package, GraphQLite ships a bundled extension. Get its path:
+The Python package contains a bundled extension. To get its path:
 
 ```python
 import graphqlite
@@ -239,7 +239,7 @@ You can pass this path to other tools or languages that need to load the extensi
 ### macOS
 
 - The extension is a Mach-O shared library with the `.dylib` suffix.
-- If you see `Library not loaded` errors, ensure you are using Homebrew's SQLite rather than the system SQLite:
+- If you see `Library not loaded` errors, make sure that you use Homebrew's SQLite and not the system SQLite:
 
   ```bash
   export DYLD_LIBRARY_PATH="$(brew --prefix sqlite)/lib:$DYLD_LIBRARY_PATH"
@@ -250,7 +250,7 @@ You can pass this path to other tools or languages that need to load the extensi
 ### Linux
 
 - The extension is an ELF shared object with the `.so` suffix.
-- Make sure `libsqlite3` is installed at runtime (not just `libsqlite3-dev`).
+- Make sure that `libsqlite3` is installed at runtime (not only `libsqlite3-dev`).
 - On musl-based systems (Alpine Linux), build from source.
 
 ### Windows
@@ -267,39 +267,39 @@ You can pass this path to other tools or languages that need to load the extensi
 FileNotFoundError: GraphQLite extension not found
 ```
 
-Either the package was installed without wheels for your platform, or the environment variable points to the wrong file. Try:
+This error has two possible causes. The package was installed without wheels for your platform, or the environment variable points to the wrong file. To see where Python looks:
 
 ```python
 import graphqlite
 print(graphqlite.loadable_path())  # See where Python looks
 ```
 
-Then set `GRAPHQLITE_EXTENSION_PATH` or pass `extension_path` explicitly.
+Then set `GRAPHQLITE_EXTENSION_PATH`, or pass `extension_path` explicitly.
 
 ### Python sqlite3 extension support disabled
 
-Some Python distributions compile `sqlite3` without extension loading support (e.g., certain Docker images):
+Some Python distributions compile `sqlite3` without extension loading support (for example, certain Docker images):
 
 ```
 AttributeError: 'sqlite3.Connection' object has no attribute 'enable_load_extension'
 ```
 
-Rebuild Python from source with `--enable-loadable-sqlite-extensions`, or switch to a distribution that includes it (standard CPython builds from python.org do support it).
+Rebuild Python from source with `--enable-loadable-sqlite-extensions`, or use a distribution that includes it. Standard CPython builds from python.org support it.
 
 ### Version mismatch
 
-If you see unexpected query errors after upgrading, ensure the Python package and the loaded extension are from the same version:
+If you see unexpected query errors after an upgrade, make sure that the Python package and the loaded extension have the same version:
 
 ```python
 import graphqlite
 print(graphqlite.__version__)   # Python package version
 ```
 
-When building from source for use with the Rust crate, run `make install-bundled` after `make extension` to replace the bundled binary in the Rust crate's source tree.
+If you build from source for the Rust crate, run `make install-bundled` after `make extension`. This replaces the bundled binary in the source tree of the Rust crate.
 
 ### SQLite version too old
 
-GraphQLite requires SQLite 3.45 or later: with an older one, lists, maps and nodes inside lists come back wrong. Check your SQLite version:
+GraphQLite requires SQLite 3.45 or later. With an older version, lists, maps and nodes inside lists come back wrong. Check your SQLite version:
 
 ```python
 import sqlite3

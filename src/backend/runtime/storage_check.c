@@ -4,8 +4,8 @@
  * Returns a JSON array of violations, `[]` when the storage is consistent.
  * Each violation is {"check": name, "count": n, "sample": [ids...]} with up
  * to five sample ids (or id pairs). Test harnesses call it after each test
- * case; the constraints of graphqlite_schema_objects are checked by
- * gql_check_constraints().
+ * case. gql_check_constraints() checks the constraints of
+ * graphqlite_schema_objects.
  *
  * The checks hold with or without PRAGMA foreign_keys: SQLite enforces the
  * REFERENCES clauses of the schema only when that pragma is on.

@@ -2,7 +2,7 @@
 -- Test 76: OPTIONAL MATCH with an anonymous relationship (GQLITE-T-0437, #154)
 -- ========================================================================
 -- PURPOSE: the target joined ON EXISTS (SELECT 1 FROM edges WHERE source_id
---          = <bound> AND target_id = c.id): every node was tested for every
+--          = <bound> AND target_id = c.id). Every node was tested for every
 --          outer row, so the query slowed down with the size of the graph.
 --          It now joins the edge ON source_id = <bound>, driven by the
 --          edge index, then the target by id (one row per edge,

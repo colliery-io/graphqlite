@@ -15,7 +15,7 @@
 /* Test database handle */
 static sqlite3 *test_db = NULL;
 
-/* Setup function - create test database */
+/* Setup function: create test database */
 static int setup_executor_basic_suite(void)
 {
     /* Create in-memory database for testing */

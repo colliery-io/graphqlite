@@ -84,7 +84,7 @@ impl Graph {
         Ok(neighbors)
     }
 
-    /// Count triangles each node participates in.
+    /// Count the triangles that each node participates in.
     pub fn triangle_count(&self) -> Result<Vec<TriangleCountResult>> {
         let result = self.connection().cypher("RETURN triangleCount()")?;
         let rows = algo_rows(&result);

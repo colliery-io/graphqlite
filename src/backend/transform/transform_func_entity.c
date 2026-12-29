@@ -20,7 +20,7 @@
 #include "parser/cypher_debug.h"
 #include "transform/transform_func_path.h"
 
-/* Transform id() function - returns internal ID of node or relationship */
+/* Transform id() function: returns the internal ID of a node or relationship */
 int transform_id_function(cypher_transform_context *ctx, cypher_function_call *func_call)
 {
     CYPHER_DEBUG("Transforming id() function");
@@ -34,7 +34,7 @@ int transform_id_function(cypher_transform_context *ctx, cypher_function_call *f
 
     ast_node *arg = func_call->args->items[0];
 
-    /* GQLITE-T-0181: id(startNode(r)) / id(endNode(r)) — take the endpoint id
+    /* GQLITE-T-0181: id(startNode(r)) / id(endNode(r)). Take the endpoint id
      * directly instead of building and re-parsing the node object. */
     if (arg->type == AST_NODE_FUNCTION_CALL) {
         cypher_function_call *inner = (cypher_function_call *)arg;
@@ -75,22 +75,22 @@ int transform_id_function(cypher_transform_context *ctx, cypher_function_call *f
         return -1;
     }
 
-    /* Check if it's a projected variable (from WITH), or a node/edge carried
-     * through WITH / UNWIND whose alias IS the id column (alias_is_id):
-     * GQLITE-T-0375 — `WITH n ... RETURN id(n)` used to emit `_with_0.n.id`. */
+    /* Check if it is a projected variable (from WITH), or a node/edge carried
+     * through WITH / UNWIND whose alias IS the id column (alias_is_id).
+     * GQLITE-T-0375: `WITH n ... RETURN id(n)` used to emit `_with_0.n.id`. */
     if (transform_var_is_projected(ctx->var_ctx, id->name) ||
         transform_var_alias_is_id(ctx->var_ctx, id->name)) {
         /* The alias already is the ID value */
         append_sql(ctx, "%s", alias);
     } else {
-        /* Node or edge variable - access .id field */
+        /* Node or edge variable: access the .id field */
         append_sql(ctx, "%s.id", alias);
     }
 
     return 0;
 }
 
-/* Transform labels() function - returns list of labels for a node */
+/* Transform labels() function: returns the list of labels for a node */
 int transform_labels_function(cypher_transform_context *ctx, cypher_function_call *func_call)
 {
     CYPHER_DEBUG("Transforming labels() function");
@@ -104,7 +104,7 @@ int transform_labels_function(cypher_transform_context *ctx, cypher_function_cal
 
     ast_node *arg = func_call->args->items[0];
 
-    /* labels(null) → null (openCypher: propagate NULL). */
+    /* labels(null) is null (openCypher: propagate NULL). */
     if (arg->type == AST_NODE_LITERAL) {
         cypher_literal *lit = (cypher_literal*)arg;
         if (lit->literal_type == LITERAL_NULL) {
@@ -117,10 +117,11 @@ int transform_labels_function(cypher_transform_context *ctx, cypher_function_cal
     }
 
     if (arg->type != AST_NODE_IDENTIFIER) {
-        /* labels() accepts type Any (Graph3 [6]): a non-identifier argument
-         * (e.g. `labels(list[0])`) is statically typed Any and resolved at
-         * runtime by the _gql_labels UDF — a node value yields its labels, null
-         * yields null, anything else raises a TypeError (Graph3 [9]). */
+        /* labels() accepts type Any (Graph3 [6]). A non-identifier argument
+         * (for example `labels(list[0])`) is statically typed Any, and the
+         * _gql_labels UDF resolves it at runtime. A node value yields its
+         * labels, null yields null, and anything else raises a TypeError
+         * (Graph3 [9]). */
         append_sql(ctx, "_gql_labels(");
         if (transform_expression(ctx, arg) < 0) return -1;
         append_sql(ctx, ")");
@@ -153,12 +154,12 @@ int transform_labels_function(cypher_transform_context *ctx, cypher_function_cal
         gprefix = gprefix_buf;
     }
 
-    /* Wrap the subquery so a NULL node id (e.g. OPTIONAL MATCH miss)
-     * propagates to NULL rather than an empty list. For a non-NULL
-     * node with zero labels, COALESCE the inner aggregate to
-     * `json('[]')` — `json_group_array` over an empty result set
-     * yields NULL in SQLite, but Cypher spec says labels() on a
-     * label-less node returns []. T-0325. */
+    /* Wrap the subquery so that a NULL node id (for example an OPTIONAL MATCH
+     * miss) propagates to NULL rather than an empty list. For a non-NULL node
+     * with zero labels, COALESCE the inner aggregate to `json('[]')`.
+     * `json_group_array` over an empty result set yields NULL in SQLite, but
+     * the Cypher spec says that labels() on a label-less node returns [].
+     * T-0325. */
     /* The alias is the id column when the variable came through WITH or
      * UNWIND (GQLITE-T-0450), as in id(). */
     bool is_projected = transform_var_is_projected(ctx->var_ctx, id->name) ||
@@ -180,7 +181,8 @@ int transform_labels_function(cypher_transform_context *ctx, cypher_function_cal
     return 0;
 }
 
-/* Transform properties() function - returns property map for node or relationship */
+/* Transform properties() function: returns the property map of a node or
+ * relationship */
 int transform_properties_function(cypher_transform_context *ctx, cypher_function_call *func_call)
 {
     CYPHER_DEBUG("Transforming properties() function");
@@ -202,7 +204,7 @@ int transform_properties_function(cypher_transform_context *ctx, cypher_function
         return 0;
     }
 
-    /* properties(null) → null. */
+    /* properties(null) is null. */
     if (arg->type == AST_NODE_LITERAL) {
         cypher_literal *lit = (cypher_literal*)arg;
         if (lit->literal_type == LITERAL_NULL) {
@@ -256,7 +258,8 @@ int transform_properties_function(cypher_transform_context *ctx, cypher_function
 
     if (is_edge) {
         /* For edges, query edge property tables */
-        /* Use separate EXISTS checks with OR - SQLite doesn't handle EXISTS with UNION ALL correctly */
+        /* Use separate EXISTS checks with OR, because SQLite does not handle
+         * EXISTS with UNION ALL correctly */
         char id_e[300];
         snprintf(id_e, sizeof(id_e), "%s%s", alias, id_suffix);
         char *pe = gql_sql_props_expr("edge", "edge_id", gprefix, id_e);
@@ -265,7 +268,8 @@ int transform_properties_function(cypher_transform_context *ctx, cypher_function
         free(pe);
     } else {
         /* For nodes, query node property tables */
-        /* Use separate EXISTS checks with OR - SQLite doesn't handle EXISTS with UNION ALL correctly */
+        /* Use separate EXISTS checks with OR, because SQLite does not handle
+         * EXISTS with UNION ALL correctly */
         char id_e[300];
         snprintf(id_e, sizeof(id_e), "%s%s", alias, id_suffix);
         char *pe = gql_sql_props_expr("node", "node_id", gprefix, id_e);
@@ -280,7 +284,7 @@ int transform_properties_function(cypher_transform_context *ctx, cypher_function
     return 0;
 }
 
-/* Transform graph() function - returns source graph name for a variable */
+/* Transform graph() function: returns the source graph name for a variable */
 int transform_graph_function(cypher_transform_context *ctx, cypher_function_call *func_call)
 {
     CYPHER_DEBUG("Transforming graph() function");
@@ -325,7 +329,8 @@ int transform_graph_function(cypher_transform_context *ctx, cypher_function_call
     return 0;
 }
 
-/* Transform keys() function - returns list of property keys for node or relationship */
+/* Transform keys() function: returns the list of property keys of a node or
+ * relationship */
 int transform_keys_function(cypher_transform_context *ctx, cypher_function_call *func_call)
 {
     CYPHER_DEBUG("Transforming keys() function");
@@ -348,7 +353,7 @@ int transform_keys_function(cypher_transform_context *ctx, cypher_function_call 
         return 0;
     }
 
-    /* keys(null) → null. */
+    /* keys(null) is null. */
     if (arg->type == AST_NODE_LITERAL) {
         cypher_literal *lit = (cypher_literal *)arg;
         if (lit->literal_type == LITERAL_NULL) {
@@ -363,9 +368,9 @@ int transform_keys_function(cypher_transform_context *ctx, cypher_function_call 
     if (arg->type != AST_NODE_IDENTIFIER) {
         /* keys() accepts type Any (Map3 [2] `keys($param)`): a parameter or
          * other expression that resolves to a map at runtime. Compute the value
-         * once in a subquery, then json_each its keys; if it is a node/rel JSON
-         * object (carries a `properties` object) use that object's keys instead
-         * of the wrapper keys. NULL-guarded. */
+         * once in a subquery, then use json_each on its keys. If it is a
+         * node/rel JSON object (carries a `properties` object), use that
+         * object's keys instead of the wrapper keys. NULL-guarded. */
         append_sql(ctx,
             "json((SELECT CASE WHEN _kv.v IS NULL THEN NULL ELSE "
             "(SELECT json_group_array(key) FROM json_each("
@@ -391,9 +396,9 @@ int transform_keys_function(cypher_transform_context *ctx, cypher_function_call 
     bool is_edge = transform_var_is_edge(ctx->var_ctx, id->name);
     bool alias_is_id = transform_var_alias_is_id(ctx->var_ctx, id->name);
 
-    /* Projected non-node/non-edge value (e.g., WITH-projected map literal):
-     * use json_each on the value itself. NULL-guard so keys(null) → null
-     * instead of an empty list. */
+    /* Projected non-node/non-edge value (for example a WITH-projected map
+     * literal): use json_each on the value itself. The NULL guard makes
+     * keys(null) null instead of an empty list. */
     if (is_projected && !is_edge && !alias_is_id) {
         append_sql(ctx,
             "(CASE WHEN %s IS NULL THEN NULL ELSE "
@@ -412,11 +417,12 @@ int transform_keys_function(cypher_transform_context *ctx, cypher_function_call 
         gprefix = gprefix_buf;
     }
 
-    /* keys(null) is null, as labels(null); an entity with no properties
-     * gives [] (json_group_array over no rows is '[]'). */
+    /* keys(null) is null, as labels(null). An entity with no properties gives
+     * [] (json_group_array over no rows is '[]'). */
     if (is_edge) {
         /* For edges, query edge property tables */
-        /* Use separate EXISTS checks with OR - SQLite doesn't handle EXISTS with UNION ALL correctly */
+        /* Use separate EXISTS checks with OR, because SQLite does not handle
+         * EXISTS with UNION ALL correctly */
         append_sql(ctx, "(CASE WHEN %s%s IS NULL THEN NULL ELSE "
             "json((SELECT json_group_array(pk.key) FROM %sproperty_keys pk WHERE "
             "EXISTS (SELECT 1 FROM %sedge_props_text WHERE edge_id = %s%s AND key_id = pk.id) OR "
@@ -427,7 +433,8 @@ int transform_keys_function(cypher_transform_context *ctx, cypher_function_call 
             alias, id_suffix, gprefix, gprefix, alias, id_suffix, gprefix, alias, id_suffix, gprefix, alias, id_suffix, gprefix, alias, id_suffix, gprefix, alias, id_suffix);
     } else {
         /* For nodes, query node property tables */
-        /* Use separate EXISTS checks with OR - SQLite doesn't handle EXISTS with UNION ALL correctly */
+        /* Use separate EXISTS checks with OR, because SQLite does not handle
+         * EXISTS with UNION ALL correctly */
         append_sql(ctx, "(CASE WHEN %s%s IS NULL THEN NULL ELSE "
             "json((SELECT json_group_array(pk.key) FROM %sproperty_keys pk WHERE "
             "EXISTS (SELECT 1 FROM %snode_props_text WHERE node_id = %s%s AND key_id = pk.id) OR "

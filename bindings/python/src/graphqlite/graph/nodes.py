@@ -61,11 +61,11 @@ class NodesMixin(BaseMixin):
 
         Args:
             node_id: Unique identifier for the node (stored as 'id' property).
-                An ``"id"`` key inside ``node_data`` is ignored; ``node_id``
+                An ``"id"`` key inside ``node_data`` is ignored: ``node_id``
                 always determines identity.
             node_data: Dictionary of properties to set. Keys must be valid
                 identifiers (``^[A-Za-z_][A-Za-z0-9_]*$``).
-            label: Node label (only used on creation); must be a valid
+            label: Node label (only used on creation). Must be a valid
                 identifier.
 
         Raises:
@@ -73,7 +73,7 @@ class NodesMixin(BaseMixin):
                 identifier. Nothing is written in that case.
         """
         assert_identifier(label, "label")
-        # node_id is the identity; never let a caller-supplied "id" replace
+        # node_id is the identity. A caller-supplied "id" must never replace
         # it on create or rename the node on update (GitHub #109).
         data = {k: v for k, v in node_data.items() if k != "id"}
         for k in data:

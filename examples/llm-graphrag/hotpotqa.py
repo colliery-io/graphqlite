@@ -1,7 +1,7 @@
 """
 HotpotQA dataset loader.
 
-HotpotQA is a multi-hop question answering dataset where questions
+HotpotQA is a multi-hop question answering dataset. Its questions
 require reasoning across multiple Wikipedia paragraphs.
 
 Dataset: https://hotpotqa.github.io/
@@ -201,7 +201,7 @@ if __name__ == "__main__":
     # Quick test
     print("Testing HotpotQA loader...\n")
 
-    # Download dev set (distractor version - smaller)
+    # Download dev set (the distractor version, which is smaller)
     path = download_dataset(HOTPOTQA_DEV_DISTRACTOR)
 
     # Load a small sample

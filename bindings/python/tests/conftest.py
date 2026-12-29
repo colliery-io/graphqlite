@@ -1,7 +1,7 @@
 """Shared test hooks.
 
 GQLITE-T-0525: after every test, each GraphQLite connection the test opened
-and did not close is checked with gql_check_storage(); a test that leaves an
+and did not close is checked with gql_check_storage(). A test that leaves an
 inconsistent stored graph fails, even if its own assertions passed. Set
 GRAPHQLITE_SKIP_STORAGE_CHECK=1 to turn the check off.
 """

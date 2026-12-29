@@ -169,7 +169,7 @@ Testing graph: 500K nodes, 2.5M edges...
 
 ### Hop Depth Traversal
 
-Traversal time is **independent of graph size** - it scales only with the number of paths found.
+Traversal time is **independent of graph size**. It scales only with the number of paths found.
 
 | Hops | Paths Found | Time (any graph size) |
 |------|-------------|----------------------|

@@ -29,7 +29,7 @@ static void compute_intersection_union(const int *a, int count_a, const int *b, 
             (*union_size)++;
             j++;
         } else {
-            /* Equal - in both sets */
+            /* Equal: in both sets */
             (*intersection)++;
             (*union_size)++;
             i++;
@@ -77,7 +77,7 @@ static int compare_similarity(const void *a, const void *b) {
     return (pa->node2 > pb->node2) - (pa->node2 < pb->node2);
 }
 
-/* Append a pair to a growable list; returns 0 on success, -1 on OOM. */
+/* Append a pair to a growable list. Returns 0 on success, -1 on OOM. */
 static int push_pair(similarity_pair **pairs, int *count, int *cap, int n1, int n2, double sim) {
     if (*count == *cap) {
         int new_cap = *cap ? *cap * 2 : 1024;
@@ -111,7 +111,7 @@ graph_algo_result* execute_node_similarity(sqlite3 *db, csr_graph *cached, const
     }
 
     if (!graph) {
-        /* Empty graph - return empty array */
+        /* Empty graph: return an empty array */
         result->success = true;
         result->json_result = strdup("[]");
         return result;
@@ -151,12 +151,11 @@ graph_algo_result* execute_node_similarity(sqlite3 *db, csr_graph *cached, const
         return result;
     }
 
-    /* Case 2: All pairs above threshold.
-     * With threshold > 0 only pairs sharing an out-neighbour can qualify, so
-     * candidates are enumerated through shared neighbours (perf review F4)
-     * and the graph cap can be much higher. With threshold == 0 every pair
-     * (including similarity 0.0) is part of the output, which is inherently
-     * O(N^2), so the original cap stays. */
+    /* Case 2: All pairs above the threshold. With threshold > 0, only pairs
+     * that share an out-neighbour can qualify. So candidates are enumerated
+     * through shared neighbours (perf review F4), and the graph cap can be much
+     * higher. With threshold == 0, every pair (including similarity 0.0) is
+     * part of the output. That is inherently O(N^2), so the original cap stays. */
     bool sparse_mode = (threshold > 0.0 && graph->in_row_ptr && graph->in_col_idx);
     int node_limit = sparse_mode ? 50000 : 5000;
     if (graph->node_count > node_limit) {

@@ -1,10 +1,10 @@
 """Regression tests for #134, #135 and #136 (0.10.0).
 
-#134: writes after a rollback lost or renamed properties; a write query
+#134: writes after a rollback lost or renamed properties. A write query
 that failed kept its earlier writes.
 #135: FOREACH skipped MERGE/REMOVE/DELETE bodies, ignored an outer MATCH
-and a $param list; path functions of variable-length paths; boolean vs
-number equality.
+and a $param list. Also path functions of variable-length paths, and boolean
+vs number equality.
 #136: UNWIND write pipelines (unmatched nodes updated, UNWIND/WITH values
 unbound in SET, values stored as the wrong type, null SET kept the old
 value), bulk insert of None/lists/maps.

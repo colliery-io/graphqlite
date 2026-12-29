@@ -3,11 +3,11 @@
 -- ========================================================================
 -- PURPOSE: a property value that is an expression over the row (CASE, a
 --          list holding a variable, toString(n.v), {x: i}.x) was evaluated
---          without the row's values and written as null: after MATCH ...
---          UNWIND (the row pipeline did not look into CASE, NOT, IS NULL,
---          maps), and on the fast MATCH+CREATE / UNWIND+CREATE paths (they
---          now hand such values to the row pipeline). Found by a user (#155)
---          and the metamorphic harness.
+--          without the row's values and written as null. This happened after
+--          MATCH ... UNWIND (the row pipeline did not look into CASE, NOT,
+--          IS NULL, maps), and on the fast MATCH+CREATE / UNWIND+CREATE
+--          paths (they now hand such values to the row pipeline). Found by
+--          a user (#155) and the metamorphic harness.
 -- NOTE:    Assertions are hard: _assert has CHECK (ok = 1), so under
 --          `sqlite3 -bail` any failed expectation aborts the run.
 -- ========================================================================

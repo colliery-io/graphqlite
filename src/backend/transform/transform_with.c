@@ -15,11 +15,11 @@
 #include "parser/cypher_debug.h"
 
 /*
- * Walk an expression AST and validate every identifier reference resolves
- * to a variable currently in scope. Returns 0 if all OK, -1 if any
- * identifier is undefined (and sets ctx->error_message accordingly).
- * Used to enforce Cypher's UndefinedVariable semantics for ORDER BY in
- * WITH where variables drop out of scope at the projection boundary.
+ * Walk an expression AST and check that every identifier reference resolves
+ * to a variable currently in scope. Returns 0 if all are OK. Returns -1 if
+ * any identifier is undefined, and sets ctx->error_message accordingly.
+ * Used to enforce Cypher's UndefinedVariable semantics for ORDER BY in WITH,
+ * where variables drop out of scope at the projection boundary.
  */
 /* Returns true if `name` is a Cypher aggregating function. */
 static bool is_aggregating_function(const char *name)
@@ -95,12 +95,12 @@ static const char *find_aggregating_call(ast_node *expr)
         if (r) return r;
         return find_aggregating_call(s->index);
     } else if (expr->type == AST_NODE_LIST_COMPREHENSION) {
-        /* T-0370: `[x IN collect(p) | ...]` aggregates over its source
-         * list (List12 [5]); the element/WHERE expressions run per
-         * element and are not grouping keys. */
+        /* T-0370: `[x IN collect(p) | ...]` aggregates over its source list
+         * (List12 [5]). The element/WHERE expressions run per element and are
+         * not grouping keys. */
         return find_aggregating_call(((cypher_list_comprehension*)expr)->list_expr);
     } else if (expr->type == AST_NODE_CASE_EXPR) {
-        /* `CASE k WHEN 'a' THEN sum(v) ELSE max(v) END` aggregates; it was a
+        /* `CASE k WHEN 'a' THEN sum(v) ELSE max(v) END` aggregates. It was a
          * grouping key, so all rows fell in one group (GQLITE-T-0519). */
         cypher_case_expr *c = (cypher_case_expr*)expr;
         const char *r = find_aggregating_call(c->operand);
@@ -188,11 +188,11 @@ static int validate_identifiers_in_scope(cypher_transform_context *ctx, ast_node
     return validate_identifiers_in_scope_ex(ctx, expr, NULL, 0);
 }
 
-/* True if `expr` references a variable that is live in the CURRENT (input)
- * scope but is NOT among `proj` (the WITH's projected output names) — i.e. a
- * variable the WITH discards. Such an ORDER BY can only be evaluated inside
- * the WITH CTE (where the input tables are still in FROM), not on the outer
- * SELECT over the CTE. (WithOrderBy2 [21]-[24].) Mirrors the walk of
+/* True if `expr` references a variable that the WITH discards: it is live in
+ * the CURRENT (input) scope but is NOT among `proj` (the WITH's projected
+ * output names). Such an ORDER BY can only be evaluated inside the WITH CTE,
+ * where the input tables are still in FROM. The outer SELECT over the CTE
+ * cannot evaluate it. (WithOrderBy2 [21]-[24].) Mirrors the walk of
  * validate_identifiers_in_scope_ex. */
 static bool expr_refs_dropped_input_var(cypher_transform_context *ctx, ast_node *expr,
                                         char **proj, int proj_count)
@@ -243,13 +243,14 @@ static bool expr_refs_dropped_input_var(cypher_transform_context *ctx, ast_node 
 }
 
 /* True if every identifier referenced by `expr` is live in the CURRENT
- * (input) scope — i.e. the expression can be evaluated inside the WITH's CTE
- * body (where the input tables are in FROM). Used to decide whether a
- * non-aggregating WITH's ORDER BY can be pushed into the CTE body so a
- * DOWNSTREAM aggregating WITH (e.g. `... ORDER BY value WITH collect(x)`)
- * sees rows in sorted order. Mirrors validate_identifiers_in_scope_ex's walk;
- * projected-only aliases (not yet input vars) make this return false, so they
- * stay on the outer path. (WithOrderBy1 [45].) */
+ * (input) scope. The expression can then be evaluated inside the WITH's CTE
+ * body, where the input tables are in FROM.
+ * Used to decide whether a non-aggregating WITH's ORDER BY can be pushed into
+ * the CTE body. A DOWNSTREAM aggregating WITH (for example
+ * `... ORDER BY value WITH collect(x)`) then sees rows in sorted order.
+ * Mirrors the walk of validate_identifiers_in_scope_ex. Projected-only
+ * aliases (not yet input vars) make this return false, so they stay on the
+ * outer path. (WithOrderBy1 [45].) */
 static bool order_expr_all_live_input(cypher_transform_context *ctx, ast_node *expr)
 {
     if (!expr) return true;
@@ -292,7 +293,7 @@ static bool order_expr_all_live_input(cypher_transform_context *ctx, ast_node *e
                    order_expr_all_live_input(ctx, s->slice_end);
         }
         default:
-            return true;  /* literals, parameters, etc. */
+            return true;  /* literals, parameters, and so on */
     }
 }
 
@@ -331,7 +332,7 @@ static char *transform_expression_to_string(cypher_transform_context *ctx, ast_n
         output = strdup(ctx->sql_buffer);
     }
 
-    /* Restore original buffer. append_sql may realloc; free what
+    /* Restore the original buffer. append_sql may realloc, so free what
      * ctx->sql_buffer now points to, not the original temp_buffer. */
     free(ctx->sql_buffer);
     ctx->sql_buffer = saved_buffer;
@@ -343,7 +344,7 @@ static char *transform_expression_to_string(cypher_transform_context *ctx, ast_n
 
 /*
  * Transform a WITH clause
- * WITH acts like an intermediate RETURN, projecting columns and optionally filtering
+ * WITH acts like an intermediate RETURN: it projects columns and optionally filters
  * with a WHERE clause. The result becomes a CTE that subsequent clauses query from.
  */
 /* GQLITE-A-0007: the SQL of the type tag column of a WITH item, or NULL. */
@@ -361,7 +362,8 @@ static const char *with_tag_col(char *buf, size_t buflen, const char *col)
     return sql_ident(buf, buflen, nm);
 }
 
-/* Append ", <tag> AS <col__gqlt>" when there is a tag; returns whether. */
+/* Append ", <tag> AS <col__gqlt>" when there is a tag. Returns whether there
+ * is one. */
 static bool with_append_tag(dynamic_buffer *col_buf, char *tag_sql, const char *col)
 {
     if (!tag_sql) return false;
@@ -388,11 +390,12 @@ static bool sql_builder_has_alias(sql_builder *b, const char *alias)
     return false;
 }
 
-/* `WITH p AS person WHERE ...`: register each renamed node or relationship
- * of the WITH as that entity, on the same table, for the WHERE (the caller
- * truncates the registrations away). As an unknown name or a projected
- * value, a pattern in the WHERE (EXISTS { MATCH (person)-->() }) bound it
- * as a fresh node, not the row's (GQLITE-T-0513). Returns true when any. */
+/* `WITH p AS person WHERE ...`: register each renamed node or relationship of
+ * the WITH as that entity, on the same table, for the WHERE. The caller
+ * truncates the registrations away.
+ * Without this, the name was unknown or a projected value. A pattern in the
+ * WHERE (EXISTS { MATCH (person)-->() }) then bound it as a fresh node, not
+ * the row's (GQLITE-T-0513). Returns true when any is registered. */
 static bool register_entity_renames(cypher_transform_context *ctx, cypher_with *with)
 {
     bool any = false;
@@ -424,7 +427,7 @@ int transform_with_clause(cypher_transform_context *ctx, cypher_with *with)
     if (!ctx || !with) {
         return -1;
     }
-    /* WITH *, items is expanded by the validator; one it did not see (in a
+    /* The validator expands WITH *, items. One that it did not see (in a
      * subquery body) would drop the variables (GQLITE-T-0485). */
     if (with->star_plus) {
         ctx->has_error = true;
@@ -432,20 +435,21 @@ int transform_with_clause(cypher_transform_context *ctx, cypher_with *with)
         return -1;
     }
 
-    /* Discard any deferred property JOINs left over from an earlier
-     * clause; this WITH starts with an empty deferred section. */
+    /* Discard any deferred property JOINs left over from an earlier clause.
+     * This WITH starts with an empty deferred section. */
     sql_builder_clear_deferred_joins(ctx->unified_builder);
 
-    /* GQLITE-T-0220: translate `with->where` in the PRE-WITH variable scope so
-     * it can reference variables bound by prior MATCH/OPTIONAL MATCH that are
-     * NOT in the projection (e.g. `WITH other WHERE r IS NULL` after an
-     * `OPTIONAL MATCH (a)-[r]->(other)`). We embed the translated predicate in
-     * the CTE body's WHERE below; the post-projection `with->where` path is
-     * still used as a fallback for predicates that reference projected
-     * aliases only. */
+    /* GQLITE-T-0220: translate `with->where` in the PRE-WITH variable scope.
+     * It can then reference variables bound by prior MATCH/OPTIONAL MATCH that
+     * are NOT in the projection (for example `WITH other WHERE r IS NULL`
+     * after an `OPTIONAL MATCH (a)-[r]->(other)`). We embed the translated
+     * predicate in the CTE body's WHERE below. The post-projection
+     * `with->where` path is still used as a fallback for predicates that
+     * reference projected aliases only. */
     char *with_where_pre = NULL;
-    /* A translation that fails inside a comparison leaves the flag set, and
-     * the next one gave a boolean as 1 / 0 and a list as plain text. */
+    /* A translation that fails inside a comparison leaves the flag set. The
+     * next translation then gave a boolean as 1 / 0 and a list as plain text.
+     */
     bool where_in_comparison = ctx->in_comparison;
     if (with->where) {
         int pre_var_count = transform_var_count(ctx->var_ctx);
@@ -456,9 +460,10 @@ int transform_with_clause(cypher_transform_context *ctx, cypher_with *with)
         ctx->in_comparison = where_in_comparison;
         transform_var_truncate_to(ctx->var_ctx, pre_var_count);
         if (!with_where_pre && ctx->has_error) {
-            /* Couldn't translate in pre-WITH scope (e.g. only projected
-             * variables exist). Clear the error and try again post-projection
-             * (the legacy path at the bottom of this function). */
+            /* The predicate did not translate in the pre-WITH scope (for
+             * example, only projected variables exist). Clear the error and
+             * try again post-projection (the legacy path at the bottom of
+             * this function). */
             ctx->has_error = false;
             if (ctx->error_message) {
                 free(ctx->error_message);
@@ -468,15 +473,18 @@ int transform_with_clause(cypher_transform_context *ctx, cypher_with *with)
     }
 
     /* GQLITE-T-0324: a WITH's WHERE sees BOTH the pre-WITH variables AND the
-     * projected aliases (Cypher scope carve-out for the WITH filter only).
-     * When the plain pre-WITH translation failed because the predicate also
-     * names a projected alias (`WITH a.name AS name WHERE name = 'B' OR
-     * a.name2 = 'C'`), retry in the pre-WITH scope with each non-aggregate
-     * projection alias temporarily registered as a projected variable whose
-     * source expression is the item's own translated SQL. The temporary
-     * registrations are truncated away afterwards so downstream clauses keep
-     * the strict post-WITH scope (WithWhere7 [3]). Aggregate items are not
-     * registered: a filter on them belongs after grouping (the post path). */
+     * projected aliases. This is a Cypher scope exception for the WITH filter
+     * only.
+     * The plain pre-WITH translation fails when the predicate also names a
+     * projected alias
+     * (`WITH a.name AS name WHERE name = 'B' OR a.name2 = 'C'`). In that
+     * case, retry in the pre-WITH scope. Each non-aggregate projection alias
+     * is temporarily registered as a projected variable whose source
+     * expression is the item's own translated SQL.
+     * The temporary registrations are truncated away afterwards, so
+     * downstream clauses keep the strict post-WITH scope (WithWhere7 [3]).
+     * Aggregate items are not registered: a filter on them belongs after
+     * grouping (the post path). */
     if (with->where && !with_where_pre && with->items && !with->pass_all) {
         int saved_var_count = transform_var_count(ctx->var_ctx);
         bool registered_any = register_entity_renames(ctx, with);
@@ -532,9 +540,10 @@ int transform_with_clause(cypher_transform_context *ctx, cypher_with *with)
     }
 
     /* GQLITE-T-0219: WITH does NOT require a preceding MATCH in openCypher.
-     * `WITH 1 AS x RETURN x`, `WITH 'hi' AS msg RETURN msg`, etc. are legal
-     * (FROM-less projection). When no FROM has been built yet, emit a CTE of
-     * the form `_with_N AS (SELECT <cols>)` with no FROM/JOIN/WHERE/GROUP BY. */
+     * Clauses such as `WITH 1 AS x RETURN x` and `WITH 'hi' AS msg RETURN msg`
+     * are legal (FROM-less projection). When no FROM has been built yet, emit a
+     * CTE of the form `_with_N AS (SELECT <cols>)` with no FROM/JOIN/WHERE/GROUP
+     * BY. */
     bool no_from = !sql_builder_has_from(ctx->unified_builder);
 
     /* Extract FROM, JOINs, WHERE from builder (NULL/empty in no-FROM mode) */
@@ -576,7 +585,7 @@ int transform_with_clause(cypher_transform_context *ctx, cypher_with *with)
     int group_count = 0;
     bool dropped_outer_key = false;
 
-    /* Handle WITH * - pass all visible variables through */
+    /* Handle WITH *: pass all visible variables through */
     if (with->pass_all) {
         CYPHER_DEBUG("Expanding WITH * with all bound variables");
         int var_count = transform_var_count(ctx->var_ctx);
@@ -584,11 +593,11 @@ int transform_with_clause(cypher_transform_context *ctx, cypher_with *with)
         for (int vi = 0; vi < var_count; vi++) {
             transform_var *var = transform_var_at(ctx->var_ctx, vi);
             if (!var || !var->is_visible || !var->name) continue;
-            /* An anonymous node / relationship (internal name) whose table is
-             * not in the query: an anonymous relationship of an OPTIONAL MATCH
-             * is checked with EXISTS and has no table ("no such column:
-             * _gql_default_alias_3.id"). No later clause can name it. Others
-             * stay: a named path is rebuilt from them. */
+            /* Skip an anonymous node / relationship (internal name) whose
+             * table is not in the query. An anonymous relationship of an
+             * OPTIONAL MATCH is checked with EXISTS and has no table ("no such
+             * column: _gql_default_alias_3.id"). No later clause can name it.
+             * Others stay: a named path is rebuilt from them. */
             if ((strncmp(var->name, "_gql_default_alias_", 19) == 0 ||
                  strncmp(var->name, "__unnamed_rel_", 14) == 0) &&
                 !var->alias_is_id && var->table_alias &&
@@ -652,12 +661,13 @@ int transform_with_clause(cypher_transform_context *ctx, cypher_with *with)
         /* Get the expression as SQL */
         if (item->expr->type == AST_NODE_IDENTIFIER) {
             cypher_identifier *id = (cypher_identifier*)item->expr;
-            /* I-0047 P4: a path variable has no table alias; emit its
-             * hydration SQL (transform_expression handles path vars, building
-             * `'[' || …ids… ']'`) AS the column so the path survives the WITH
-             * boundary. Without this it fell through to a bare `p` column →
-             * "no such column: p" (With1 [4]). The post-CTE registration maps
-             * the path var to a projected `_with_N.p` for the outer scope. */
+            /* I-0047 P4: a path variable has no table alias. Emit its
+             * hydration SQL AS the column, so the path survives the WITH
+             * boundary. transform_expression handles path vars and builds
+             * `'[' || …ids… ']'`.
+             * Without this it became a bare `p` column, which gave "no such
+             * column: p" (With1 [4]). The post-CTE registration maps the path
+             * var to a projected `_with_N.p` for the outer scope. */
             if (transform_var_is_path(ctx->var_ctx, id->name)) {
                 const char *col_name = item->alias ? item->alias : id->name;
                 char *psql = transform_expression_to_string(ctx, item->expr);
@@ -691,9 +701,9 @@ int transform_with_clause(cypher_transform_context *ctx, cypher_with *with)
                         with_item_tag_sql(ctx, item->expr, NULL), col_name);
                 }
                 /* Add to GROUP BY. Inside EXISTS { ... }, a variable of the
-                 * outer query is one value per outer row, so it is not a
-                 * key: SQLite 3.45 rejects GROUP BY on an outer column
-                 * ("no such column"). */
+                 * outer query is one value per outer row, so it is not a key.
+                 * SQLite 3.45 rejects GROUP BY on an outer column ("no such
+                 * column"). */
                 bool outer_key = false;
                 for (int oi = 0; oi < ctx->correlated_outer_count; oi++) {
                     const char *tok = ctx->correlated_outer_aliases[oi];
@@ -720,8 +730,8 @@ int transform_with_clause(cypher_transform_context *ctx, cypher_with *with)
         } else if (item->expr->type == AST_NODE_PROPERTY &&
                    ((cypher_property*)item->expr)->expr->type == AST_NODE_IDENTIFIER) {
             /* A property of a variable. Any other base (`{x: 1}.x`,
-             * `startNode(r).k`) takes the general expression path below; it
-             * was dropped here, leaving an empty column (GQLITE-T-0451). */
+             * `startNode(r).k`) takes the general expression path below. It
+             * was dropped here, which left an empty column (GQLITE-T-0451). */
             cypher_property *prop = (cypher_property*)item->expr;
             if (prop->expr->type == AST_NODE_IDENTIFIER) {
                 cypher_identifier *id = (cypher_identifier*)prop->expr;
@@ -732,10 +742,10 @@ int transform_with_clause(cypher_transform_context *ctx, cypher_with *with)
                     bool is_projected = transform_var_is_projected(ctx->var_ctx, id->name);
                     bool alias_is_id = transform_var_alias_is_id(ctx->var_ctx, id->name);
                     const char *id_suffix = (is_projected || alias_is_id) ? "" : ".id";
-                    /* T-0313: edge-aware, typed property read: the same SQL
-                     * as anywhere else (transform_property_access), so a
-                     * boolean or list keeps its subtype for the tag column
-                     * (GQLITE-A-0007) and the key is escaped. */
+                    /* T-0313: edge-aware, typed property read. This is the
+                     * same SQL as anywhere else (transform_property_access).
+                     * A boolean or list thus keeps its subtype for the tag
+                     * column (GQLITE-A-0007), and the key is escaped. */
                     (void)id_suffix;
                     char *psql = transform_expression_to_string(ctx, item->expr);
                     if (!psql) {
@@ -804,9 +814,9 @@ int transform_with_clause(cypher_transform_context *ctx, cypher_with *with)
             free(saved_buffer);
 
             /* An aggregate (also nested: `size(collect(x))`) makes the WITH
-             * aggregate. Any other call is a grouping key: `WITH
-             * tail(relationships(p)) AS r, count(*)` grouped nothing and
-             * gave one row (Quantifier1-4 [9]). */
+             * aggregate. Any other call is a grouping key. Before that,
+             * `WITH tail(relationships(p)) AS r, count(*)` grouped nothing
+             * and gave one row (Quantifier1-4 [9]). */
             if (find_aggregating_call(item->expr) != NULL) {
                 has_aggregate = true;
             } else if (fn_sql && fn_sql[0]) {
@@ -816,11 +826,11 @@ int transform_with_clause(cypher_transform_context *ctx, cypher_with *with)
             }
             free(fn_sql);
         } else {
-            /* GQLITE-T-0225: any other expression type — let
-             * transform_expression try. Common cases: list/map literals,
-             * comparisons, unary ops, IS NULL, list comprehensions, etc.
-             * If transform_expression doesn't know the type, it sets
-             * ctx->error and we surface that to the user. */
+            /* GQLITE-T-0225: for any other expression type, let
+             * transform_expression try. Common cases are list/map literals,
+             * comparisons, unary ops, IS NULL and list comprehensions. If
+             * transform_expression does not know the type, it sets ctx->error
+             * and we surface that to the user. */
             const char *col_name = item->alias;
             if (!col_name) {
                 /* Generate a column name for expressions without alias */
@@ -852,18 +862,19 @@ int transform_with_clause(cypher_transform_context *ctx, cypher_with *with)
                 return -1;
             }
 
-            /* Capture the raw transformed expression so it can serve as both
-             * the projected column and (when it's a non-aggregate key) a
+            /* Capture the raw transformed expression, so it can serve as both
+             * the projected column and (when it is a non-aggregate key) a
              * GROUP BY term. */
             char *grp_expr = strdup(ctx->sql_buffer);
 
             /* Boolean-valued projections (comparisons, AND/OR/NOT, quantifiers,
-             * IS NULL, ...) must carry the boolean subtype so a downstream
-             * RETURN of this column renders as a JSON boolean, not 1/0. Wrap the
-             * already-transformed SQL in _gql_bool_str(CASE ...), reusing the
-             * captured text (no second transform — that would double its
-             * side effects). Otherwise `WITH (a = b) AS r RETURN r` returned 1
-             * instead of true (Quantifier9/11 [3]/[4]/[5] family). */
+             * IS NULL, ...) must carry the boolean subtype. A downstream RETURN
+             * of this column then renders as a JSON boolean, not 1/0. Otherwise
+             * `WITH (a = b) AS r RETURN r` returned 1 instead of true
+             * (Quantifier9/11 [3]/[4]/[5] family).
+             * Wrap the already-transformed SQL in _gql_bool_str(CASE ...). Reuse
+             * the captured text, because a second transform would double its
+             * side effects. */
             { char _idbuf[128];
               const char *expr_sql = ctx->sql_buffer;
               if (ast_yields_boolean(item->expr)) {
@@ -888,18 +899,19 @@ int transform_with_clause(cypher_transform_context *ctx, cypher_with *with)
             strcpy(ctx->sql_buffer, saved_buffer);
             free(saved_buffer);
 
-            /* Check for nested aggregates (e.g. `age + count(x)` or
-             * `{kids: collect(x)}`). Without this, the implicit GROUP BY
-             * isn't emitted and a grouped-aggregate-on-empty produces 1
+            /* Check for nested aggregates (for example `age + count(x)` or
+             * `{kids: collect(x)}`). Without this, the implicit GROUP BY is
+             * not emitted, and a grouped aggregate on empty input produces 1
              * all-null row instead of 0 rows. (With6 [6]/[7].) */
             if (find_aggregating_call(item->expr) != NULL) {
                 has_aggregate = true;
             } else if (grp_expr && grp_expr[0]) {
-                /* A non-aggregate COMPUTED key (e.g. `a.num2 % 3 AS mod`) is a
-                 * grouping key — emit it into GROUP BY just like simple
-                 * identifier/property keys. Without this the key was projected
-                 * but never grouped, so an aggregating WITH collapsed all rows
-                 * into one group (WithOrderBy4 [11]/[12]). */
+                /* A non-aggregate COMPUTED key (for example
+                 * `a.num2 % 3 AS mod`) is a grouping key. Emit it into GROUP
+                 * BY just like simple identifier/property keys. Without this
+                 * the key was projected but never grouped, so an aggregating
+                 * WITH collapsed all rows into one group (WithOrderBy4
+                 * [11]/[12]). */
                 if (group_count > 0) dbuf_append(&group_buf, ", ");
                 /* `GROUP BY 2` is the second column to SQLite (GQLITE-T-0520). */
                 if (item->expr->type == AST_NODE_LITERAL)
@@ -916,9 +928,9 @@ with_star_columns_done:
     /* Build CTE body: SELECT <cols> FROM <from><joins> WHERE <where> GROUP BY <group> */
     dbuf_init(&cte_body);
 
-    /* DISTINCT applies to the WITH's rows, inside the CTE. On the outer
-     * query it deduplicated the final rows instead (`WITH DISTINCT x RETURN
-     * count(*)` counted the duplicates; With5 [2]). */
+    /* DISTINCT applies to the WITH's rows, inside the CTE. On the outer query
+     * it deduplicated the final rows instead:
+     * `WITH DISTINCT x RETURN count(*)` counted the duplicates (With5 [2]). */
     dbuf_append(&cte_body, with->distinct ? "SELECT DISTINCT " : "SELECT ");
     dbuf_append(&cte_body, dbuf_get(&col_buf));
     if (from_clause) {
@@ -931,9 +943,9 @@ with_star_columns_done:
     }
 
     /* Append the property JOINs deferred by aggregate functions (T-0268).
-     * joins_clause was borrowed before the items were transformed, so the
-     * deferred text goes after it here, exactly where sql_builder would
-     * put it. */
+     * joins_clause was borrowed before the items were transformed. The
+     * deferred text therefore goes after it here, exactly where sql_builder
+     * would put it. */
     const char *deferred_joins = sql_builder_get_deferred_joins(ctx->unified_builder);
     if (deferred_joins) {
         dbuf_append(&cte_body, deferred_joins);
@@ -966,13 +978,14 @@ with_star_columns_done:
         dbuf_append(&cte_body, group_by_clause);
     }
 
-    /* WithOrderBy2 [21]-[24]: when the WITH's ORDER BY references an input
-     * variable that the WITH drops (e.g. `WITH a.name AS name ORDER BY
-     * a.name + 'C' DESC`), the outer SELECT over the CTE cannot resolve it,
-     * so the ORDER BY was silently dropped. Emit it INSIDE the CTE body —
-     * transformed in the still-live input scope, where the input tables are
-     * in FROM (projected aliases also resolve there). Only triggers for that
-     * specific case; ORDER BY over projected columns keeps the outer path. */
+    /* WithOrderBy2 [21]-[24]: the WITH's ORDER BY can reference an input
+     * variable that the WITH drops (for example
+     * `WITH a.name AS name ORDER BY a.name + 'C' DESC`). The outer SELECT
+     * over the CTE cannot resolve it, so the ORDER BY was silently dropped.
+     * Emit it INSIDE the CTE body, transformed in the still-live input scope,
+     * where the input tables are in FROM. Projected aliases also resolve
+     * there. This only triggers for that specific case. ORDER BY over
+     * projected columns keeps the outer path. */
     bool order_pushed_to_cte = false;
     if (with->order_by && with->order_by->count > 0 && !with->pass_all && with->items) {
         char *proj_names[128]; int proj_n = 0;
@@ -992,16 +1005,17 @@ with_star_columns_done:
             if (expr_refs_dropped_input_var(ctx, oi->expr, proj_names, proj_n)) needs = true;
             if (!order_expr_all_live_input(ctx, oi->expr)) all_live_input = false;
         }
-        /* Aggregating ORDER BY exprs (e.g. ORDER BY count(x) + 1) interact with
-         * the WITH's GROUP BY and must stay on the outer path. (WithOrderBy4 [16].) */
+        /* Aggregating ORDER BY exprs (for example ORDER BY count(x) + 1) interact
+         * with the WITH's GROUP BY and must stay on the outer path. (WithOrderBy4
+         * [16].) */
         if (has_agg_order) needs = false;
 
         /* Push the ORDER BY into the CTE body when either:
-         *  (a) `needs` — it references an input variable the WITH drops, which
-         *      the outer SELECT over the CTE cannot resolve (WithOrderBy2
-         *      [21]-[24]); this REPLACES the outer ORDER BY; or
+         *  (a) `needs` is true: it references an input variable the WITH
+         *      drops, which the outer SELECT over the CTE cannot resolve
+         *      (WithOrderBy2 [21]-[24]). This REPLACES the outer ORDER BY.
          *  (b) every ORDER BY identifier is a live input variable and the WITH
-         *      has no LIMIT/SKIP — ordering the CTE rows so a DOWNSTREAM
+         *      has no LIMIT/SKIP. This orders the CTE rows, so a DOWNSTREAM
          *      aggregating WITH (`... ORDER BY value WITH collect(x)`) sees
          *      sorted input. SQLite preserves an ordered subquery's row order
          *      through json_group_array. The outer ORDER BY is still emitted
@@ -1022,22 +1036,22 @@ with_star_columns_done:
                              oexpr, odir, oexpr, odir);
                 free(oe);
             }
-            /* Only the dropped-var case suppresses the outer ORDER BY; the
+            /* Only the dropped-var case suppresses the outer ORDER BY. The
              * downstream-ordering duplicate keeps it for final output. */
             if (needs) order_pushed_to_cte = true;
         }
     }
 
-    /* T-0323: emit LIMIT / OFFSET inside the CTE body when WITH
-     * has them AND no ORDER BY is present (or the ORDER BY was just pushed
-     * into the CTE above). The outer-LIMIT positioning previously applied
-     * the limit to the final projection instead of the WITH's row set.
-     * `MATCH (n) WITH n LIMIT 2 RETURN count(*)` should limit
-     * WITH's rows to 2 then count → 2.
+    /* T-0323: emit LIMIT / OFFSET inside the CTE body when WITH has them AND
+     * no ORDER BY is present (or the ORDER BY was just pushed into the CTE
+     * above). The outer LIMIT previously applied the limit to the final
+     * projection instead of the WITH's row set.
+     * `MATCH (n) WITH n LIMIT 2 RETURN count(*)` should limit WITH's rows to
+     * 2 and then count, which gives 2.
      *
-     * When ORDER BY is present on the OUTER path (not pushed into the CTE),
-     * pushing LIMIT into the CTE without ORDER BY would yield wrong rows —
-     * leave that combined case on the outer-builder path. */
+     * When ORDER BY is present on the OUTER path (not pushed into the CTE), a
+     * LIMIT in the CTE without ORDER BY would yield wrong rows. Leave that
+     * combined case on the outer-builder path. */
     if ((with->limit || with->skip) &&
         ((!with->order_by || with->order_by->count == 0) || order_pushed_to_cte)) {
         char *cte_limit_str = with->limit ? transform_expression_to_string(ctx, with->limit) : NULL;
@@ -1076,26 +1090,27 @@ with_star_columns_done:
     ctx->cte_count++;
     free(inner_sql);
 
-    /* Before reset - save source variable kinds for simple identifiers
-     * This preserves node/edge status so property lookups work after WITH */
+    /* Before the reset, save source variable kinds for simple identifiers.
+     * This preserves node/edge status, so property lookups work after WITH. */
     var_kind *source_kinds = NULL;
     /* T-0333 (Unwind1 [12]): for `collect(<node|edge var>) AS x` items, capture
-     * the collected element's kind BEFORE the var-ctx reset (the source var is
-     * wiped by the reset below), so the projection loop can tag list_inner_kind
-     * on x for a downstream UNWIND to rebind elements as nodes/edges. */
+     * the collected element's kind BEFORE the var-ctx reset, because the reset
+     * below wipes the source var. The projection loop can then tag
+     * list_inner_kind on x, for a downstream UNWIND to rebind elements as
+     * nodes/edges. */
     var_kind *inner_kinds = NULL;
     int saved_var_count = 0;
     char **saved_var_names = NULL;
     var_kind *saved_var_kinds = NULL;
     /* I-0047 P4: preserve path-variable metadata (elements + type) across the
-     * var-ctx reset so a forwarded path var (`MATCH p=… WITH p …`) can be
-     * re-registered as a path pointing at the CTE column, and the executor
+     * var-ctx reset. A forwarded path var (`MATCH p=… WITH p …`) can then be
+     * re-registered as a path that points at the CTE column. The executor
      * still hydrates the stored text into a path object (With1 [4]). */
     ast_list **saved_path_elems = NULL;
     var_path_type *saved_path_types = NULL;
 
     if (with->pass_all) {
-        /* WITH * - save all visible variable names and kinds */
+        /* WITH *: save all visible variable names and kinds */
         int total_vars = transform_var_count(ctx->var_ctx);
         saved_var_names = calloc(total_vars, sizeof(char*));
         saved_var_kinds = calloc(total_vars, sizeof(var_kind));
@@ -1130,9 +1145,9 @@ with_star_columns_done:
                     if (var) {
                         source_kinds[i] = var->kind;
                         /* T-0370: `WITH nodes, ...` re-projects a collected
-                         * entity list — keep its inner kind so a later
-                         * UNWIND still rebinds elements as nodes/edges
-                         * (List12 [1]/[2]). */
+                         * entity list. Keep its inner kind, so a later UNWIND
+                         * still rebinds elements as nodes/edges (List12
+                         * [1]/[2]). */
                         if (inner_kinds && var->kind == VAR_KIND_PROJECTED)
                             inner_kinds[i] = var->list_inner_kind;
                         if (var->kind == VAR_KIND_PATH && saved_path_elems) {
@@ -1144,7 +1159,7 @@ with_star_columns_done:
                     }
                 } else {
                     source_kinds[i] = VAR_KIND_PROJECTED;
-                    /* collect(<identifier>) — record the element's kind now,
+                    /* collect(<identifier>): record the element's kind now,
                      * while the source var is still in scope. */
                     if (inner_kinds && item->expr->type == AST_NODE_FUNCTION_CALL) {
                         cypher_function_call *fc = (cypher_function_call*)item->expr;
@@ -1166,10 +1181,10 @@ with_star_columns_done:
         }
     }
 
-    /* Snapshot the immediate pre-WITH variable names so the ORDER BY
-     * validator below can accept references to them (Cypher allows ORDER
-     * BY to see both the projection scope and the input scope of the
-     * containing WITH). */
+    /* Snapshot the immediate pre-WITH variable names, so the ORDER BY
+     * validator below can accept references to them. Cypher allows ORDER BY
+     * to see both the projection scope and the input scope of the containing
+     * WITH. */
     int pre_var_count = 0;
     char **pre_var_names = NULL;
     {
@@ -1187,7 +1202,7 @@ with_star_columns_done:
         }
     }
 
-    /* Clear old variables - WITH creates a new scope */
+    /* Clear old variables: WITH creates a new scope */
     transform_var_ctx_reset(ctx->var_ctx);
 
 
@@ -1195,7 +1210,7 @@ with_star_columns_done:
     sql_from(ctx->unified_builder, cte_name, NULL);
 
     if (with->pass_all) {
-        /* WITH * - re-register all saved variables pointing at the CTE */
+        /* WITH *: re-register all saved variables pointing at the CTE */
         for (int i = 0; i < saved_var_count; i++) {
             char select_expr[256];
             { char _idbuf[128];
@@ -1253,11 +1268,12 @@ with_star_columns_done:
 
                 var_kind kind = source_kinds ? source_kinds[i] : VAR_KIND_PROJECTED;
                 if (kind == VAR_KIND_PATH) {
-                    /* I-0047 P4: re-register the forwarded path as a path var
-                     * whose table_alias is the CTE column holding the already-
-                     * hydrated path text. transform_expression's path branch
-                     * emits that column directly (it has a '.') and the
-                     * executor hydrates it via the preserved path_elements. */
+                    /* I-0047 P4: re-register the forwarded path as a path var.
+                     * Its table_alias is the CTE column that holds the
+                     * already-hydrated path text. transform_expression's path
+                     * branch emits that column directly (it has a '.'), and
+                     * the executor hydrates it via the preserved
+                     * path_elements. */
                     transform_var_register_path(ctx->var_ctx, col_name, select_expr,
                                                 saved_path_elems ? saved_path_elems[i] : NULL,
                                                 saved_path_types ? saved_path_types[i] : VAR_PATH_NORMAL);
@@ -1279,10 +1295,10 @@ with_star_columns_done:
                         transform_var_set_tag(ctx->var_ctx, col_name, tag_ref);
                     }
                     /* T-0333 (Unwind1 [12]): when this WITH item is
-                     * `collect(<node|edge_var>)`, tag the projected var so a
+                     * `collect(<node|edge_var>)`, tag the projected var, so a
                      * downstream UNWIND can rebind elements as nodes/edges.
-                     * inner_kinds[i] was captured pre-reset (the source var is
-                     * no longer in scope here). */
+                     * inner_kinds[i] was captured before the reset, because
+                     * the source var is no longer in scope here. */
                     if (inner_kinds &&
                         (inner_kinds[i] == VAR_KIND_NODE ||
                          inner_kinds[i] == VAR_KIND_EDGE)) {
@@ -1322,9 +1338,9 @@ with_star_columns_done:
     free(saved_path_elems);
     free(saved_path_types);
 
-    /* Handle WHERE clause (applied after projection) — only if the pre-WITH
-     * translation didn't succeed (i.e., the WHERE references projected
-     * aliases only, which weren't in scope earlier). */
+    /* Handle the WHERE clause (applied after projection), only if the
+     * pre-WITH translation did not succeed. That is, the WHERE references
+     * projected aliases only, which were not in scope earlier. */
     if (with->where && !with_where_pre) {
         ctx->where_conjunct = true;   /* perf review F7 */
         char *where_str = transform_expression_to_string(ctx, with->where);
@@ -1344,14 +1360,14 @@ with_star_columns_done:
     bool order_limit_in_from = false;
     if (with->order_by && with->order_by->count > 0) {
         /* Validate: every identifier referenced in an ORDER BY expression
-         * must be a projected variable. Cypher requires this — references
-         * to variables that fall out of scope at WITH must raise
+         * must be a projected variable. Cypher requires this. References to
+         * variables that fall out of scope at WITH must raise
          * SyntaxError(UndefinedVariable). */
         /* Aggregating functions are not allowed in ORDER BY when the
-         * containing WITH is not itself an aggregation. (Cypher TCK
-         * scenarios in WithOrderBy2 [25] enforce this.) Reject before
-         * the scope validation so we get an InvalidAggregation diagnostic
-         * rather than an UndefinedVariable one. */
+         * containing WITH is not itself an aggregation. (Cypher TCK scenarios
+         * in WithOrderBy2 [25] enforce this.) Reject before the scope
+         * validation, so we get an InvalidAggregation diagnostic rather than
+         * an UndefinedVariable one. */
         {
             bool with_has_agg = false;
             if (with->items) {
@@ -1386,23 +1402,24 @@ with_star_columns_done:
                 return -1;
             }
         }
-        /* ORDER BY normally stays on the outer builder (over the CTE).
-         * If it referenced a dropped input variable it was already emitted
-         * inside the CTE body above (order_pushed_to_cte) — skip here. */
+        /* ORDER BY normally stays on the outer builder (over the CTE). If it
+         * referenced a dropped input variable, it was already emitted inside
+         * the CTE body above (order_pushed_to_cte). Skip it here. */
         if (!order_pushed_to_cte) {
             /* With SKIP / LIMIT, the ordered and limited rows are the WITH's
-             * rows, not the final ones: read the CTE through a subquery that
-             * orders and limits it, under the CTE's own name, so every
-             * reference stays valid. On the outer query the SKIP removed rows
-             * after a later aggregate or MATCH (`WITH x ORDER BY x SKIP 1
-             * RETURN count(*)` gave no row; WithSkipLimit1 [1]). */
+             * rows, not the final ones. Read the CTE through a subquery that
+             * orders and limits it. The subquery has the CTE's own name, so
+             * every reference stays valid.
+             * On the outer query, the SKIP removed rows after a later
+             * aggregate or MATCH: `WITH x ORDER BY x SKIP 1 RETURN count(*)`
+             * gave no row (WithSkipLimit1 [1]). */
             dynamic_buffer ord;
             dbuf_init(&ord);
             for (int i = 0; i < with->order_by->count; i++) {
                 cypher_order_by_item *order_item = (cypher_order_by_item*)with->order_by->items[i];
                 /* An ORDER BY written as a projected expression is that
-                 * projection: `WITH sum(x) AS s ORDER BY sum(x)` sorts by s
-                 * (its inputs are out of scope here; WithOrderBy4 [11]). */
+                 * projection: `WITH sum(x) AS s ORDER BY sum(x)` sorts by s.
+                 * Its inputs are out of scope here (WithOrderBy4 [11]). */
                 ast_node *oexpr_node = order_item->expr;
                 cypher_identifier *alias_id = NULL;
                 for (int wi = 0; with->items && wi < with->items->count; wi++) {
@@ -1423,9 +1440,9 @@ with_star_columns_done:
                     free(order_expr);
                 }
             }
-            /* Without SKIP / LIMIT too: a later aggregate reads the rows
-             * in order (`WITH o.id AS i ORDER BY i RETURN collect(i)` lost
-             * the order; GQLITE-T-0524). */
+            /* Without SKIP / LIMIT too: a later aggregate reads the rows in
+             * order. `WITH o.id AS i ORDER BY i RETURN collect(i)` lost the
+             * order (GQLITE-T-0524). */
             if (dbuf_len(&ord) > 0) {
                 char *l = with->limit ? transform_expression_to_string(ctx, with->limit) : NULL;
                 char *o = with->skip ? transform_expression_to_string(ctx, with->skip) : NULL;
@@ -1445,12 +1462,11 @@ with_star_columns_done:
         }
     }
 
-    /* Handle LIMIT and SKIP. T-0252 follow-on: when the LIMIT/SKIP
-     * expression isn't a bare integer literal (e.g. `toInteger(
-     * ceil(1.7))`), atoi() returns 0 and we emit `LIMIT 0` which
-     * drops all rows. Detect non-numeric exprs and use the
-     * builder's expr path (sql_limit_expr) which inlines the SQL
-     * verbatim. */
+    /* Handle LIMIT and SKIP. T-0252 follow-on: when the LIMIT/SKIP expression
+     * is not a bare integer literal (for example `toInteger(ceil(1.7))`),
+     * atoi() returns 0. We then emitted `LIMIT 0`, which drops all rows.
+     * Detect non-numeric exprs and use the builder's expr path
+     * (sql_limit_expr), which inlines the SQL verbatim. */
     char *limit_str = NULL;
     char *skip_str = NULL;
     int limit_val = -1;
@@ -1458,10 +1474,10 @@ with_star_columns_done:
     bool limit_is_expr = false;
     bool skip_is_expr = false;
 
-    /* T-0323: when ORDER BY is present in WITH, LIMIT/SKIP is
-     * NOT inlined into the CTE (would lose ordering correctness).
-     * Use the outer-builder path for those cases. Otherwise the
-     * CTE-inline above already handled it; skip here. */
+    /* T-0323: when ORDER BY is present in WITH, LIMIT/SKIP is NOT inlined
+     * into the CTE (this would lose ordering correctness). Use the
+     * outer-builder path for those cases. Otherwise the CTE inline above
+     * already handled it, so skip it here. */
     bool inline_limit_done = order_limit_in_from ||
                              ((with->limit || with->skip) &&
                               ((!with->order_by || with->order_by->count == 0) ||

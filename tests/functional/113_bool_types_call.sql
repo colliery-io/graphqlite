@@ -2,7 +2,7 @@
 -- Test 113: booleans and strings through comprehensions and CALL { }
 --           (GQLITE-T-0482, GQLITE-T-0487)
 -- ========================================================================
--- PURPOSE: a boolean property in a comprehension value became "true", and
+-- PURPOSE: a boolean property in a comprehension value became "true".
 --          CALL { } outputs kept only their SQLite storage type (a boolean
 --          came back as "true" or 1, a string that looks like JSON as a
 --          list). CALL over no outer rows failed with "x is not defined",

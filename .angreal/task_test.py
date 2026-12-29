@@ -731,7 +731,7 @@ SELECT cypher('RETURN pageRank()');
         print("Output:", result.stdout)
         return 1
 
-    # Verify ranking order (C should be first - highest PageRank)
+    # Verify ranking order (C should be first: highest PageRank)
     if '"node_id":3' not in result.stdout:
         print("WARNING: Node C (id:3) expected to have highest PageRank")
 

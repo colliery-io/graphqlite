@@ -2,7 +2,7 @@
 title: Using Graph Algorithms
 ---
 
-GraphQLite includes 18 built-in graph algorithms covering centrality, community detection, path finding, connectivity, traversal, and similarity. All algorithms run inside the SQLite process — no external graph engine is required.
+GraphQLite includes 18 built-in graph algorithms for centrality, community detection, path finding, connectivity, traversal, and similarity. All algorithms run inside the SQLite process. No external graph engine is required.
 
 ## Setup
 
@@ -31,7 +31,7 @@ for src, dst, weight in [
 
 ## Graph Cache Management
 
-Before running algorithms on large graphs, load the graph into the in-memory cache. This avoids redundant disk reads and speeds up repeated algorithm calls significantly.
+Before you run algorithms on large graphs, load the graph into the in-memory cache. This avoids redundant disk reads and makes repeated algorithm calls significantly faster.
 
 ### Python
 
@@ -71,7 +71,7 @@ SELECT gql_reload_graph();
 SELECT gql_unload_graph();
 ```
 
-> For small graphs (under ~10 000 nodes) the cache provides modest gains. For larger graphs, always call `load_graph()` before running multiple algorithms.
+> For small graphs (under ~10 000 nodes) the cache gives a small improvement. For larger graphs, always call `load_graph()` before you run multiple algorithms.
 
 ---
 
@@ -81,9 +81,9 @@ Centrality algorithms measure the relative importance of nodes in the graph.
 
 ### PageRank
 
-Assigns scores based on the number and quality of incoming edges. Nodes linked from highly-scored nodes receive higher scores.
+PageRank gives each node a score based on the number and quality of its incoming edges. Nodes linked from nodes with high scores receive higher scores.
 
-**When to use:** Ranking nodes by overall influence or authority (web pages, citations, recommendation networks).
+**When to use:** To rank nodes by overall influence or authority (web pages, citations, recommendation networks).
 
 **Python:**
 
@@ -122,9 +122,9 @@ LIMIT 5;
 
 ### Degree Centrality
 
-Counts in-degree, out-degree, and total degree for every node.
+Degree centrality counts the in-degree, out-degree, and total degree of every node.
 
-**When to use:** Quick identification of hubs and leaf nodes; baseline for other analyses.
+**When to use:** To identify hubs and leaf nodes quickly, or as a baseline for other analyses.
 
 **Python:**
 
@@ -160,9 +160,9 @@ ORDER BY out_degree DESC;
 
 ### Betweenness Centrality
 
-Measures how often a node appears on shortest paths between other node pairs.
+Betweenness centrality measures how often a node appears on the shortest paths between other node pairs.
 
-**When to use:** Identifying bottlenecks, bridges, or brokers in a network (infrastructure nodes, information brokers).
+**When to use:** To identify bottlenecks, bridges, or brokers in a network (infrastructure nodes, information brokers).
 
 **Python:**
 
@@ -199,9 +199,9 @@ ORDER BY score DESC;
 
 ### Closeness Centrality
 
-Measures how quickly a node can reach all other nodes (inverse of average shortest path length).
+Closeness centrality measures how quickly a node can reach all other nodes (inverse of average shortest path length).
 
-**When to use:** Finding nodes that can spread information fastest, or nodes most central to communication.
+**When to use:** To find the nodes that can spread information fastest, or the nodes most central to communication.
 
 **Python:**
 
@@ -230,9 +230,9 @@ ORDER BY score DESC;
 
 ### Eigenvector Centrality
 
-Assigns scores iteratively: a node is important if it is connected to other important nodes.
+Eigenvector centrality assigns scores iteratively. A node is important if it is connected to other important nodes.
 
-**When to use:** Influence scoring in social networks; pages linked from authoritative sources.
+**When to use:** To score influence in social networks, or to find pages linked from authoritative sources.
 
 **Python:**
 
@@ -257,7 +257,7 @@ FROM json_each(cypher('RETURN eigenvectorCentrality(100)'), '$[0].column_0')
 ORDER BY score DESC;
 ```
 
-**Parameters:** `iterations` (default 100) — the algorithm stops when scores converge or iterations are exhausted.
+**Parameters:** `iterations` (default 100). The algorithm stops when the scores converge or when it reaches this number of iterations.
 
 ---
 
@@ -267,9 +267,9 @@ Community detection partitions nodes into clusters based on edge density.
 
 ### Label Propagation (community_detection)
 
-Nodes iteratively adopt the label most common among their neighbors. Fast and approximate.
+In each iteration, each node takes the label that is most common among its neighbors. This algorithm is fast and approximate.
 
-**When to use:** Quick community discovery on large graphs; when exact modularity optimization is not required.
+**When to use:** To find communities quickly on large graphs, when exact modularity optimization is not required.
 
 **Python:**
 
@@ -310,9 +310,9 @@ ORDER BY community;
 
 ### Louvain
 
-Hierarchical community detection that optimizes modularity. Produces higher-quality communities than label propagation at the cost of more computation.
+Louvain is a hierarchical community detection algorithm that optimizes modularity. It produces higher-quality communities than label propagation, but it needs more computation.
 
-**When to use:** When community quality matters more than speed; medium-sized graphs (under ~100 000 nodes).
+**When to use:** When community quality is more important than speed, on medium-sized graphs (under ~100 000 nodes).
 
 **Python:**
 
@@ -340,15 +340,15 @@ FROM json_each(cypher('RETURN louvain(1.0)'), '$[0].column_0')
 ORDER BY community;
 ```
 
-**Parameters:** `resolution` (default 1.0) — increase to find more communities; decrease to merge communities.
+**Parameters:** `resolution` (default 1.0). Increase it to find more communities. Decrease it to merge communities.
 
 ---
 
 ### Leiden Communities
 
-An improved variant of Louvain that guarantees well-connected communities and avoids the resolution limit problem.
+Leiden is an improved variant of Louvain. It guarantees well-connected communities and avoids the resolution limit problem.
 
-**When to use:** When Louvain produces communities that seem internally disconnected, or for publication-quality community detection.
+**When to use:** When Louvain produces communities that seem internally disconnected, or when you need community detection of publication quality.
 
 **Requires:** `pip install graspologic` (or `pip install graphqlite[leiden]`).
 
@@ -360,7 +360,7 @@ results = g.leiden_communities(resolution=1.0, random_seed=42)
 # [{"node_id": "alice", "community": 0}, ...]
 ```
 
-Leiden is not available via the Cypher `RETURN` interface; use the Python or Rust Graph API.
+Leiden is not available through the Cypher `RETURN` interface. Use the Python or Rust Graph API.
 
 ---
 
@@ -368,9 +368,9 @@ Leiden is not available via the Cypher `RETURN` interface; use the Python or Rus
 
 ### Shortest Path (Dijkstra)
 
-Finds the minimum-weight path between two nodes.
+Dijkstra finds the minimum-weight path between two nodes.
 
-**When to use:** Navigation, network routing, social distance ("degrees of separation").
+**When to use:** For navigation, network routing, or social distance ("degrees of separation").
 
 **Python:**
 
@@ -411,9 +411,9 @@ SELECT cypher('RETURN dijkstra(''alice'', ''frank'')');
 
 ### A* Search
 
-Shortest path with a heuristic to guide the search. When node latitude/longitude properties are available, uses haversine distance as the heuristic, which can dramatically reduce nodes explored.
+A* finds the shortest path with a heuristic that guides the search. When node latitude/longitude properties are available, it uses haversine distance as the heuristic. This can greatly reduce the number of nodes explored.
 
-**When to use:** Geographic routing, maps, spatial graphs where coordinates are available.
+**When to use:** For geographic routing, maps, and spatial graphs where coordinates are available.
 
 **Python:**
 
@@ -445,9 +445,9 @@ SELECT cypher('RETURN astar(''city_a'', ''city_b'', ''latitude'', ''longitude'')
 
 ### All-Pairs Shortest Path
 
-Computes shortest distances between every pair of nodes using Floyd-Warshall.
+This algorithm uses Floyd-Warshall to compute the shortest distances between every pair of nodes.
 
-**When to use:** Building distance matrices, computing graph diameter, small dense graphs.
+**When to use:** To build distance matrices, to compute the graph diameter, or for small dense graphs.
 
 **Python:**
 
@@ -487,7 +487,7 @@ FROM json_each(cypher('RETURN apsp()'), '$[0].column_0')
 ORDER BY dist;
 ```
 
-> All-pairs shortest path is O(n²) in space and time. Avoid on graphs with more than a few thousand nodes.
+> All-pairs shortest path is O(n²) in space and time. Do not use it on graphs with more than a few thousand nodes.
 
 ---
 
@@ -495,9 +495,9 @@ ORDER BY dist;
 
 ### Weakly Connected Components
 
-Groups nodes that are reachable from each other when edge direction is ignored.
+This algorithm groups nodes that are reachable from each other when edge direction is ignored.
 
-**When to use:** Finding isolated subgraphs, checking overall graph connectivity, data quality checks.
+**When to use:** To find isolated subgraphs, to check overall graph connectivity, or to check data quality.
 
 **Python:**
 
@@ -537,9 +537,9 @@ ORDER BY size DESC;
 
 ### Strongly Connected Components
 
-Groups nodes where every node can reach every other node following edge direction.
+This algorithm groups nodes where every node can reach every other node along the edge direction.
 
-**When to use:** Detecting cycles, finding strongly coupled subsystems, directed network analysis.
+**When to use:** To detect cycles, to find strongly coupled subsystems, or to analyze directed networks.
 
 **Python:**
 
@@ -576,9 +576,9 @@ ORDER BY size DESC;
 
 ### Breadth-First Search (BFS)
 
-Explores nodes level by level outward from a starting node.
+BFS explores nodes level by level from a start node.
 
-**When to use:** Finding all nodes within N hops, shortest-hop paths, social network analysis.
+**When to use:** To find all nodes within N hops, to find shortest-hop paths, or to analyze social networks.
 
 **Python:**
 
@@ -616,9 +616,9 @@ ORDER BY depth, json_extract(value, '$.order');
 
 ### Depth-First Search (DFS)
 
-Explores as deep as possible along each branch before backtracking.
+DFS explores each branch as deep as possible before it goes back.
 
-**When to use:** Cycle detection, topological ordering exploration, tree-like structures.
+**When to use:** To detect cycles, to explore topological ordering, or for tree-like structures.
 
 **Python:**
 
@@ -657,9 +657,9 @@ ORDER BY visit_order;
 
 ### Node Similarity (Jaccard)
 
-Computes Jaccard similarity between the neighborhoods of nodes: `|intersection| / |union|`.
+This algorithm computes the Jaccard similarity between the neighborhoods of nodes: `|intersection| / |union|`.
 
-**When to use:** Collaborative filtering, finding structurally similar entities, de-duplication.
+**When to use:** For collaborative filtering, to find structurally similar entities, or for de-duplication.
 
 **Python:**
 
@@ -704,9 +704,9 @@ ORDER BY sim DESC;
 
 ### K-Nearest Neighbors (KNN)
 
-Finds the k most similar nodes to a given node based on Jaccard neighborhood similarity.
+KNN finds the k nodes most similar to a given node, based on Jaccard neighborhood similarity.
 
-**When to use:** Recommendation systems ("users like you also connected to..."), suggestion features.
+**When to use:** For recommendation systems ("users like you also connected to...") and suggestion features.
 
 **Python:**
 
@@ -744,9 +744,9 @@ ORDER BY rank;
 
 ### Triangle Count
 
-Counts the number of triangles each node participates in and computes the local clustering coefficient.
+This algorithm counts the triangles that each node is part of, and computes the local clustering coefficient.
 
-**When to use:** Measuring graph density and cliquishness; social network cohesion analysis.
+**When to use:** To measure graph density and cliquishness, or to analyze social network cohesion.
 
 **Python:**
 
@@ -806,14 +806,14 @@ ORDER BY triangles DESC;
 
 ## Performance Tips
 
-1. **Load the cache first.** Call `g.load_graph()` before running multiple algorithms. This populates an in-memory representation that avoids re-reading the database for each algorithm call.
+1. **Load the cache first.** Call `g.load_graph()` before you run multiple algorithms. This fills an in-memory representation, so that each algorithm call does not read the database again.
 
-2. **Reload after writes.** After inserting or updating nodes and edges, call `g.reload_graph()` so algorithms see the new data.
+2. **Reload after writes.** After you insert or update nodes and edges, call `g.reload_graph()` so that algorithms see the new data.
 
-3. **Avoid APSP on large graphs.** `all_pairs_shortest_path()` is O(n²) in both time and memory. It is practical up to roughly 5 000 nodes; beyond that, use `shortest_path()` for specific pairs.
+3. **Avoid APSP on large graphs.** `all_pairs_shortest_path()` is O(n²) in both time and memory. It is practical up to roughly 5 000 nodes. For larger graphs, use `shortest_path()` for specific pairs.
 
-4. **Use `max_depth` for BFS/DFS.** Without a depth limit, traversal may visit the entire graph. Always pass a `max_depth` when you only need local neighborhood information.
+4. **Use `max_depth` for BFS/DFS.** Without a depth limit, a traversal may visit the entire graph. If you only need local neighborhood information, always pass a `max_depth`.
 
-5. **Betweenness scales as O(n * m).** On graphs with millions of edges this can take minutes. For approximate betweenness, consider sampling a subset of source nodes.
+5. **Betweenness scales as O(n * m).** On graphs with millions of edges this can take minutes. For approximate betweenness, consider a sample of the source nodes.
 
 6. **Leiden requires graspologic.** Install it with `pip install graphqlite[leiden]`. If graspologic is not installed, `leiden_communities()` raises an `ImportError`.

@@ -2,7 +2,7 @@
 -- Test 51: id() of variables carried through WITH / UNWIND (GQLITE-T-0375)
 -- ========================================================================
 -- PURPOSE: After a WITH (or an UNWIND of a collected list) a node or edge
---          variable's alias IS its id column; id() must emit that alias and
+--          variable's alias IS its id column. id() must emit that alias and
 --          not `<alias>.id` (which produced "no such column: _with_0.n.id").
 -- COVERS:  GQLITE-T-0375.
 -- NOTE:    Assertions are hard: _assert has CHECK (ok = 1), so under

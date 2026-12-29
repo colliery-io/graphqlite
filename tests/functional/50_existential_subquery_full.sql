@@ -2,13 +2,13 @@
 -- Test 50: full existential subquery EXISTS { MATCH ... RETURN ... } (GQLITE-T-0139)
 -- ========================================================================
 -- PURPOSE: CIP2015-05-13-EXISTS level 3. The body is a read-only query
---          (MATCH / WITH / UNWIND / RETURN) correlated to the outer scope;
---          nested EXISTS { } and the brace pattern form inside it work.
+--          (MATCH / WITH / UNWIND / RETURN) correlated to the outer scope.
+--          Nested EXISTS { } and the brace pattern form inside it work.
 --          Updating clauses inside the body raise
 --          SyntaxError: InvalidClauseComposition (not asserted here: an
---          error aborts sqlite3 -bail; covered by the TCK and bindings).
+--          error aborts sqlite3 -bail, so the TCK and bindings cover it).
 -- COVERS:  openCypher TCK ExistentialSubquery2 [1]/[2], ExistentialSubquery3
---          [1]/[2]/[3]; GQLITE-T-0139 (Clotho report).
+--          [1]/[2]/[3], GQLITE-T-0139 (Clotho report).
 -- NOTE:    Assertions are hard: _assert has CHECK (ok = 1), so under
 --          `sqlite3 -bail` any failed expectation aborts the run.
 -- ========================================================================

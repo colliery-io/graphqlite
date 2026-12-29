@@ -15,7 +15,7 @@
 static sqlite3 *test_db = NULL;
 static cypher_executor *executor = NULL;
 
-/* Setup function - create test database with sample data */
+/* Setup function: create test database with sample data */
 static int setup_executor_patterns_suite(void)
 {
     /* Create in-memory database for testing */
@@ -329,7 +329,7 @@ static void test_path_relationships_function(void)
         if (!result->success) {
             printf("\nrelationships() on path: %s (known limitation)\n", result->error_message);
         }
-        /* Not asserting success - relationships() on varlen paths may have issues */
+        /* Not asserting success: relationships() on varlen paths may have issues */
         cypher_result_free(result);
     }
 }

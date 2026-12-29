@@ -15,7 +15,7 @@
 static sqlite3 *test_db = NULL;
 static cypher_executor *executor = NULL;
 
-/* Setup function - create test database with sample data */
+/* Setup function: create test database with sample data */
 static int setup_executor_clauses_suite(void)
 {
     /* Create in-memory database for testing */
@@ -178,7 +178,7 @@ static void test_union_distinct(void)
 }
 
 /* ============================================================
- * WITH Clause Tests (beyond basic - testing chaining)
+ * WITH Clause Tests (beyond basic: testing chaining)
  * ============================================================ */
 
 /* Test WITH chained with filter */
@@ -266,7 +266,7 @@ static void test_optional_match_found(void)
             printf("\nOPTIONAL MATCH found failed: %s\n", result->error_message);
         }
         CU_ASSERT_TRUE(result->success);
-        /* Don't assert row count - OPTIONAL MATCH may have different behavior */
+        /* Do not assert row count: OPTIONAL MATCH may have different behavior */
         cypher_result_free(result);
     }
 }
@@ -287,7 +287,7 @@ static void test_optional_match_not_found(void)
             printf("\nOPTIONAL MATCH not found failed: %s\n", result->error_message);
         }
         CU_ASSERT_TRUE(result->success);
-        /* Don't assert row count - OPTIONAL MATCH behavior may vary */
+        /* Do not assert row count: OPTIONAL MATCH behavior may vary */
         cypher_result_free(result);
     }
 }
@@ -394,7 +394,7 @@ static void test_unwind_with_match(void)
             printf("\nUNWIND with MATCH failed: %s\n", result->error_message);
         }
         CU_ASSERT_TRUE(result->success);
-        /* Don't assert exact row count - UNWIND+MATCH behavior may vary */
+        /* Do not assert exact row count: UNWIND+MATCH behavior may vary */
         cypher_result_free(result);
     }
 }
@@ -435,7 +435,7 @@ static void test_foreach_create(void)
     }
 }
 
-/* Test FOREACH with SET - using literal list since collect() not yet supported in FOREACH */
+/* Test FOREACH with SET, using a literal list since collect() is not yet supported in FOREACH */
 static void test_foreach_set(void)
 {
     /* FOREACH currently only supports list literals, not expressions like collect() */
@@ -784,7 +784,7 @@ static void test_call_subquery_merge_scoping(void)
                 CU_ASSERT_STRING_EQUAL(verify->data[0][0], "acme");
             }
             if (verify->data[0][2]) {
-                /* This is the key assertion - b.id must be "eng", not "acme" */
+                /* This is the key assertion: b.id must be "eng", not "acme" */
                 CU_ASSERT_STRING_EQUAL(verify->data[0][2], "eng");
                 if (strcmp(verify->data[0][2], "acme") == 0) {
                     printf("\nIssue #51: MERGE created self-loop (b.id=acme) instead of linking to Dep51 (b.id=eng)\n");

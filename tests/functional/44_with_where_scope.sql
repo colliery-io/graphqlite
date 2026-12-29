@@ -4,7 +4,7 @@
 -- PURPOSE: The WHERE that belongs to a WITH clause sees BOTH the variables
 --          bound before the WITH and the aliases the WITH projects. Clauses
 --          after the WITH see only the projected aliases.
--- COVERS:  openCypher TCK WithWhere7 [3]; GQLITE-T-0324.
+-- COVERS:  openCypher TCK WithWhere7 [3], GQLITE-T-0324.
 -- NOTE:    Assertions are hard: _assert has CHECK (ok = 1), so under
 --          `sqlite3 -bail` any failed expectation aborts the run.
 -- ========================================================================
@@ -37,8 +37,8 @@ INSERT INTO _assert SELECT 'T-0324 2.3 aggregate alias filter',
     json(cypher('MATCH (a:W44) WITH count(a) AS n WHERE n = 3 RETURN n')) = json('[{"n":3}]');
 
 -- Strict scope after the WITH (`a` not visible to RETURN) is a runtime
--- error, which sqlite3 -bail would abort on; it is covered by the TCK
--- With*/WithWhere* UndefinedVariable scenarios instead.
+-- error, which sqlite3 -bail would abort on. The TCK
+-- With*/WithWhere* UndefinedVariable scenarios cover it instead.
 
 SELECT name, ok FROM _assert;
 SELECT '=== Test 44 Complete ===' as test_section;

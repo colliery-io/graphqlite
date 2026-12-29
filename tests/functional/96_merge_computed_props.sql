@@ -2,11 +2,11 @@
 -- Test 96: MERGE with a computed property value (GQLITE-T-0461)
 -- ========================================================================
 -- PURPOSE: the MERGE fast paths (a lone MERGE, UNWIND + MERGE, with or
---          without RETURN) wrote no property for a computed value:
+--          without RETURN) wrote no property for a computed value.
 --          `UNWIND [1, 2] AS i MERGE (:N {k: i * 2})` merged every row into
 --          one empty node. Such a MERGE now runs in the row pipeline, as
 --          CREATE does (GQLITE-T-0438). The row pipeline also stored a
---          boolean inside coalesce() as 1; it now reads the value's type
+--          boolean inside coalesce() as 1. It now reads the value's type
 --          tag, and evaluates a list comprehension, list predicate, reduce
 --          or subscript over a matched node. Found by the metamorphic
 --          harness (relation merge_direct).

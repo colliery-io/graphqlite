@@ -148,8 +148,8 @@ class CentralityMixin(BaseMixin):
         Eigenvector centrality measures node importance based on connections
         to other important nodes. Uses power iteration method.
 
-        Unlike PageRank, eigenvector centrality has no damping factor and
-        simply measures influence based on neighbor centrality scores.
+        Unlike PageRank, eigenvector centrality has no damping factor. It
+        measures influence based on neighbor centrality scores.
 
         Args:
             iterations: Maximum iterations for power iteration (default 100)

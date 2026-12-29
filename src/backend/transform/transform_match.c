@@ -37,7 +37,7 @@ static void transform_ctx_append_pending_optional_on(cypher_transform_context *c
 static int transform_match_pattern(cypher_transform_context *ctx, ast_node *pattern, bool optional);
 
 /* GQLITE-T-0411: an inline property whose value is a list or map literal
- * (`(n {l: [3]})`) filters by JSON value; it was ignored, so the pattern
+ * (`(n {l: [3]})`) filters by JSON value. It was ignored, so the pattern
  * matched every node. `id_ref` is the entity id SQL. Returns 0, or -1. */
 static int append_json_prop_filter(cypher_transform_context *ctx, bool is_edge,
                                    const char *id_ref, const char *key, ast_node *value)
@@ -66,7 +66,7 @@ static int append_json_prop_filter(cypher_transform_context *ctx, bool is_edge,
  * (`(n {id: i})` with i from UNWIND or WITH, `{k: x + 1}`, `{k: toUpper(s)}`)
  * filters by the value. It was dropped, so the pattern matched every node.
  * The value is compared with the property table of its own type
- * (_gql_typetag; text has no tag); a null value matches nothing. */
+ * (_gql_typetag, where text has no tag). A null value matches nothing. */
 static int append_expr_prop_filter(cypher_transform_context *ctx, bool is_edge,
                                    const char *id_ref, const char *key, ast_node *value)
 {
@@ -77,7 +77,7 @@ static int append_expr_prop_filter(cypher_transform_context *ctx, bool is_edge,
     if (!v) return -1;
     if (ast_yields_boolean(value)) {
         /* `{x: (NOT n:A)}`: a boolean by its shape is 1 / 0 with no tag in
-         * SQL, so it never reached the boolean table (GQLITE-T-0519). */
+         * SQL. It thus never reached the boolean table (GQLITE-T-0519). */
         size_t n = strlen(v) + 32;
         char *tagged = malloc(n);
         if (!tagged) { free(v); return -1; }
@@ -124,7 +124,7 @@ static void anchor_where_lookups(cypher_transform_context *ctx, const ast_node *
                                  dynamic_buffer *out, int *emitted);
 
 /* An inline property pair that generate_node_match used as the driving JOIN.
- * The pair is recorded in the context, not removed from the AST: the same
+ * The pair is recorded in the context, not removed from the AST. The same
  * MATCH is transformed again for RETURN after SET, REMOVE and DELETE, and
  * that transform must still filter on it (GQLITE-T-0393, GQLITE-T-0400). */
 static void mark_pair_consumed(cypher_transform_context *ctx, const cypher_map_pair *pair)
@@ -172,7 +172,7 @@ static inline int generate_relationship_match_with_defer(
  * For regular nodes: returns "alias.id"
  * For projected variables (from WITH): returns just the alias (which IS the id)
  *
- * Returns a static buffer - not thread-safe, must be used immediately.
+ * Returns a static buffer. It is not thread-safe and must be used immediately.
  * If var_name is NULL, falls back to using alias.id.
  */
 static const char *get_node_id_ref(cypher_transform_context *ctx,
@@ -187,9 +187,9 @@ static const char *get_node_id_ref(cypher_transform_context *ctx,
          transform_var_alias_is_id(ctx->var_ctx, var_name));
 
     if (skip_id_suffix && var_name && !transform_var_alias_is_id(ctx->var_ctx, var_name)) {
-        /* A projected value: an id, or a node as JSON (`WITH {k: a} AS m
-         * WITH m.k AS nd MATCH (x)<--(nd)` compared the edge with the JSON
-         * text, GQLITE-T-0519). */
+        /* A projected value: an id, or a node as JSON.
+         * `WITH {k: a} AS m WITH m.k AS nd MATCH (x)<--(nd)` compared the
+         * edge with the JSON text (GQLITE-T-0519). */
         snprintf(id_ref_buf, sizeof(id_ref_buf),
                  "(CASE WHEN typeof(%s) = 'integer' THEN %s WHEN json_valid(%s) THEN json_extract(%s, '$.id') END)",
                  alias, alias, alias, alias);
@@ -204,9 +204,10 @@ static const char *get_node_id_ref(cypher_transform_context *ctx,
     return id_ref_buf;
 }
 
-/* Is this node of an OPTIONAL path already in scope: a variable bound by an
- * earlier clause (including a node carried through WITH / UNWIND, whose
- * alias is its id column, GQLITE-T-0436), or an alias already joined? */
+/* Is this node of an OPTIONAL path already in scope? It is when it is an
+ * alias already joined, or a variable bound by an earlier clause. The second
+ * case includes a node carried through WITH / UNWIND, whose alias is its id
+ * column (GQLITE-T-0436). */
 static bool optional_path_node_is_bound(cypher_transform_context *ctx,
                                         cypher_node_pattern *np, const char *alias)
 {
@@ -223,7 +224,7 @@ static bool optional_path_node_is_bound(cypher_transform_context *ctx,
     return (fs && strstr(fs, needle)) || (js && strstr(js, needle));
 }
 
-/* " AND EXISTS (... label IN (...))" for a node written `(n:A|B)`, owned;
+/* " AND EXISTS (... label IN (...))" for a node written `(n:A|B)`, owned.
  * NULL when the node has no alternatives (GQLITE-T-0125). */
 char *label_alternatives_cond(cypher_transform_context *ctx, cypher_node_pattern *node,
                               const char *id_expr)
@@ -248,12 +249,13 @@ char *label_alternatives_cond(cypher_transform_context *ctx, cypher_node_pattern
 /* Transform a MATCH clause into SQL */
 /* OPTIONAL MATCH (a)-[:R]->(b {k: v}): the inline properties of an optional
  * pattern with a relationship were not applied at all. The new node was
- * joined on the relationship only, so every neighbour came back (1.0.0:
- * `MATCH (r) OPTIONAL MATCH (r)-[:OUT]->(t {name: 'o1'})` gave o1 and o2;
- * GQLITE-T-0554). `(b {k: v})` means `(b) WHERE b.k = v`, and the WHERE of
- * an OPTIONAL MATCH is applied where it belongs (the ON of the optional
- * joins), so each inline property moves there. An anonymous element gets
- * a hidden name. Variable-length relationships keep their map. */
+ * joined on the relationship only, so every neighbour came back. In 1.0.0,
+ * `MATCH (r) OPTIONAL MATCH (r)-[:OUT]->(t {name: 'o1'})` gave o1 and o2
+ * (GQLITE-T-0554).
+ * `(b {k: v})` means `(b) WHERE b.k = v`. The WHERE of an OPTIONAL MATCH is
+ * applied where it belongs (the ON of the optional joins), so each inline
+ * property moves there. An anonymous element gets a hidden name.
+ * Variable-length relationships keep their map. */
 static void optional_lift_inline_properties(cypher_transform_context *ctx, cypher_match *match)
 {
     ast_node *lifted = NULL;
@@ -262,10 +264,10 @@ static void optional_lift_inline_properties(cypher_transform_context *ctx, cyphe
         if (!pn || pn->type != AST_NODE_PATH) continue;
         cypher_path *path = (cypher_path*)pn;
         if (!path->elements || path->elements->count < 3) continue;
-        /* An anonymous node between two relationships gets a hidden name:
-         * the emission that joins the whole pattern as one unit needs a
-         * name for it, and without one a pattern whose last node failed
-         * its label gave a null row for each first hop (GQLITE-T-0555). */
+        /* An anonymous node between two relationships gets a hidden name. The
+         * emission that joins the whole pattern as one unit needs a name for
+         * it. Without one, a pattern whose last node failed its label gave a
+         * null row for each first hop (GQLITE-T-0555). */
         for (int ei = 2; ei < path->elements->count - 2; ei += 2) {
             ast_node *el = path->elements->items[ei];
             if (!el || el->type != AST_NODE_NODE_PATTERN) continue;
@@ -344,8 +346,8 @@ static bool is_lookup_value(const ast_node *e)
 }
 
 /* An AND-ed condition of the WHERE that pins `var`. `strict`: only
- * `var.k = <literal or parameter>`, which an index answers. Otherwise any
- * `=` or IN that reads the variable. */
+ * `var.k = <literal or parameter>`, which an index answers. Otherwise any `=`
+ * or IN that reads the variable. */
 static bool where_pins_var(const ast_node *w, const char *var, bool strict)
 {
     if (!w || !var || w->type != AST_NODE_BINARY_OP) return false;
@@ -379,13 +381,15 @@ static bool path_end_is_pinned(cypher_transform_context *ctx, const cypher_node_
     return where_pins_var(where, np->variable, strict);
 }
 
-/* The joins of a pattern are CROSS JOINs, so SQLite walks it as written:
- * `(a:P)-[:R]->(b:P {i: 500})` read every P and its relationships to find
- * one b (2.6 s on 100,000 nodes; 0.03 ms written from b). When only the
- * right end is pinned, turn the pattern round: `(b)<-[:R]-(a)` is the same
- * pattern. Not for a named path (the order of its elements is its value),
- * a named variable-length relationship (the order of its list), a shortest path,
- * or a relationship bound before (GQLITE-T-0560). */
+/* The joins of a pattern are CROSS JOINs, so SQLite walks it as written.
+ * `(a:P)-[:R]->(b:P {i: 500})` read every P and its relationships to find one b
+ * (2.6 s on 100,000 nodes, against 0.03 ms written from b). When only the right
+ * end is pinned, turn the pattern round: `(b)<-[:R]-(a)` is the same pattern.
+ * This does not apply to the following (GQLITE-T-0560):
+ * - a named path (the order of its elements is its value)
+ * - a named variable-length relationship (the order of its list)
+ * - a shortest path
+ * - a relationship bound before */
 static void start_paths_at_pinned_end(cypher_transform_context *ctx, cypher_match *match)
 {
     for (int pi = 0; match->pattern && pi < match->pattern->count; pi++) {
@@ -445,7 +449,8 @@ int transform_match_clause(cypher_transform_context *ctx, cypher_match *match)
 
     /* SQL builder mode is now determined at query level */
 
-    /* Unified builder handles SELECT in RETURN clause - no need to start SELECT here */
+    /* Unified builder handles SELECT in RETURN clause, so there is no need to start
+     * SELECT here */
 
     /* Multi-graph support: set current graph for table prefixing */
     ctx->current_graph = match->from_graph;
@@ -453,14 +458,14 @@ int transform_match_clause(cypher_transform_context *ctx, cypher_match *match)
     /* Save variable count before processing patterns (for multi-graph support) */
     int var_count_before = transform_var_count(ctx->var_ctx);
 
-    /* Each pattern's base for its anonymous `n_<j>` aliases is the
-     * counter here plus the elements of the patterns before it
-     * (transform_match_pattern), so the constraint pass below can name the
-     * same tables. It used the last pattern's base for every pattern:
-     * `MATCH ()-[r]->(), (c)` gave "no such column: n_3.id" (GQLITE-T-0516). */
+    /* Each pattern's base for its anonymous `n_<j>` aliases is the counter here
+     * plus the elements of the patterns before it (transform_match_pattern).
+     * The constraint pass below can then name the same tables. It used the last
+     * pattern's base for every pattern: `MATCH ()-[r]->(), (c)` gave "no such
+     * column: n_3.id" (GQLITE-T-0516). */
     int anon_run = ctx->anon_node_counter;
 
-    /* Process each pattern in the MATCH - this only adds table joins */
+    /* Process each pattern in the MATCH. This only adds table joins */
     const ast_node *outer_where = ctx->match_where;
     ctx->match_where = match->optional ? NULL : match->where;
     for (int i = 0; i < match->pattern->count; i++) {
@@ -480,9 +485,9 @@ int transform_match_clause(cypher_transform_context *ctx, cypher_match *match)
     }
     ctx->match_where = outer_where;
 
-    /* A walk of a later clause can start at a node this WHERE pins. Only for
-     * a variable that this clause made: in a subquery, a WHERE on a variable
-     * from outside must not reach the clauses after the subquery. */
+    /* A walk of a later clause can start at a node this WHERE pins. This is
+     * only for a variable that this clause made. In a subquery, a WHERE on a
+     * variable from outside must not reach the clauses after the subquery. */
     if (!match->optional && match->where) {
         int n_vars = transform_var_count(ctx->var_ctx);
         for (int i = var_count_before; i < n_vars; i++) {
@@ -525,10 +530,10 @@ int transform_match_clause(cypher_transform_context *ctx, cypher_match *match)
                 
                 /* Use unified variable system for node variables */
                 const char *alias;
-                /* The alias of an anonymous node. At this scope: `alias` is read
-                 * after the else block below, and an -O2 build reused the stack
-                 * of a block-local buffer (garbage table alias in release
-                 * builds, GQLITE-T-0430). */
+                /* The alias of an anonymous node. It is declared at this scope
+                 * because `alias` is read after the else block below. With a
+                 * block-local buffer, an -O2 build reused its stack (garbage
+                 * table alias in release builds, GQLITE-T-0430). */
                 char temp_alias[32];
                 if (node->variable) {
                     transform_var *var = transform_var_lookup(ctx->var_ctx, node->variable);
@@ -543,7 +548,7 @@ int transform_match_clause(cypher_transform_context *ctx, cypher_match *match)
                         return -1;
                     }
                     if (!var) {
-                        /* New variable - register it */
+                        /* New variable: register it */
                         char *gen_alias = get_next_default_alias(ctx);
                         if (!gen_alias) {
                             ctx->has_error = true;
@@ -566,12 +571,13 @@ int transform_match_clause(cypher_transform_context *ctx, cypher_match *match)
                         return -1;
                     }
                 } else {
-                    /* Anonymous node - use legacy approach for now */
+                    /* Anonymous node: use legacy approach for now */
                     snprintf(temp_alias, sizeof(temp_alias), "n_%d", ctx->anon_node_base + j);
                     alias = temp_alias;
                 }
                 
-                /* Labels are now handled via JOIN in generate_node_match - skip EXISTS */
+                /* Labels are now handled via JOIN in generate_node_match, so skip
+                 * EXISTS */
 
                 /* Add property VALUE constraints (the JOINs are in generate_node_match) */
                 if (node->properties && node->properties->type == AST_NODE_MAP) {
@@ -582,19 +588,20 @@ int transform_match_clause(cypher_transform_context *ctx, cypher_match *match)
                             /* Skip the pair used as the driving JOIN */
                             if (!pair->key || pair_consumed(ctx, pair)) continue;
                             if (pair->value && pair->value->type == AST_NODE_LITERAL) {
-                                /* Emit a per-property EXISTS subquery keyed by the pair's key
-                                 * instead of reusing the first-pair join's _prop_<alias>.value.
-                                 * Fixes GQLITE-T-0191: {k1:v1, k2:v2, ...} previously generated
+                                /* Emit a per-property EXISTS subquery keyed by the
+                                 * pair's key instead of reusing the first-pair
+                                 * join's _prop_<alias>.value. Fixes GQLITE-T-0191:
+                                 * {k1:v1, k2:v2, ...} previously generated
                                  * `_prop_<alias>.value = v1 AND _prop_<alias>.value = v2 ...`
                                  * which is impossible. */
                                 cypher_literal *lit = (cypher_literal*)pair->value;
                                 dynamic_buffer cond;
                                 dbuf_init(&cond);
 
-                                /* T-0307 follow-on: use get_node_id_ref so a
+                                /* T-0307 follow-on: use get_node_id_ref, so a
                                  * WITH-bound node's alias (a column reference
-                                 * like _with_0.a) is used directly instead of
-                                 * appending an invalid `.id` suffix. */
+                                 * like _with_0.a) is used directly. This
+                                 * avoids an invalid `.id` suffix. */
                                 char node_id_ref[256];
                                 snprintf(node_id_ref, sizeof(node_id_ref), "%s",
                                          get_node_id_ref(ctx, alias, node->variable));
@@ -666,14 +673,16 @@ int transform_match_clause(cypher_transform_context *ctx, cypher_match *match)
                                 snprintf(node_id_ref, sizeof(node_id_ref), "%s",
                                          get_node_id_ref(ctx, alias, node->variable));
 
-                                /* Perf review F1: an index-driven semi-join over the four
-                                 * typed tables. The previous OR of four correlated EXISTS
-                                 * subqueries forced SQLite to SCAN nodes and probe per row
-                                 * (~100x slower than a literal at 10K nodes). Each UNION ALL
-                                 * branch is a (key_id, value) lookup on the typed table's
-                                 * covering index; whichever type the parameter binds to at
-                                 * run time finds its rows, so string, int, real, and bool
-                                 * params all still match and the SQL text stays independent
+                                /* Perf review F1: an index-driven semi-join over
+                                 * the four typed tables. The previous OR of four
+                                 * correlated EXISTS subqueries forced SQLite to
+                                 * SCAN nodes and probe per row (~100x slower than a
+                                 * literal at 10K nodes).
+                                 * Each UNION ALL branch is a (key_id, value) lookup
+                                 * on the typed table's covering index. Whichever
+                                 * type the parameter binds to at run time finds its
+                                 * rows. String, int, real, and bool params thus all
+                                 * still match, and the SQL text stays independent
                                  * of parameter values. */
                                 char *esc_key = escape_sql_string(pair->key);
                                 const char *key_sql = esc_key ? esc_key : pair->key;
@@ -713,11 +722,12 @@ int transform_match_clause(cypher_transform_context *ctx, cypher_match *match)
                                         get_node_id_ref(ctx, alias, node->variable),
                                         pair->key, pair->value) < 0) return -1;
                             } else if (pair->value && pair->value->type == AST_NODE_PROPERTY) {
-                                /* Handle property access RHS like `item.id` where
-                                 * `item` is an UNWIND-projected variable (GQLITE-T-0185).
-                                 * Resolve the base through var_ctx to its SQL alias
-                                 * (e.g. `_unwind_0.value`), then emit
-                                 * json_extract(<alias>, '$.<field>') as the comparison RHS. */
+                                /* Handle a property access RHS like `item.id` where
+                                 * `item` is an UNWIND-projected variable
+                                 * (GQLITE-T-0185). Resolve the base through var_ctx
+                                 * to its SQL alias (for example `_unwind_0.value`).
+                                 * Then emit json_extract(<alias>, '$.<field>') as
+                                 * the comparison RHS. */
                                 cypher_property *prop = (cypher_property*)pair->value;
                                 if (prop->expr && prop->expr->type == AST_NODE_IDENTIFIER && prop->property_name) {
                                     cypher_identifier *base_id = (cypher_identifier*)prop->expr;
@@ -765,7 +775,7 @@ int transform_match_clause(cypher_transform_context *ctx, cypher_match *match)
                     }
                 }
             } else if (element->type == AST_NODE_REL_PATTERN) {
-                /* Handle relationship patterns - need surrounding nodes */
+                /* Handle relationship patterns, which need surrounding nodes */
                 if (j == 0 || j + 1 >= path->elements->count) {
                     continue; /* Skip invalid relationship positions */
                 }
@@ -781,7 +791,8 @@ int transform_match_clause(cypher_transform_context *ctx, cypher_match *match)
                 cypher_node_pattern *source_node = (cypher_node_pattern*)prev_element;
                 cypher_node_pattern *target_node = (cypher_node_pattern*)next_element;
 
-                /* Skip variable-length relationships - they're handled in generate_relationship_match */
+                /* Skip variable-length relationships. They are handled in
+                 * generate_relationship_match */
                 if (rel->varlen) {
                     continue;
                 }
@@ -841,16 +852,17 @@ int transform_match_clause(cypher_transform_context *ctx, cypher_match *match)
                     }
                     if (!edge_alias) continue;
                 } else {
-                    /* This shouldn't happen with AGE pattern - anonymous rels get names assigned */
+                    /* This should not happen with AGE pattern, because anonymous
+                     * rels get names assigned */
                     ctx->has_error = true;
                     ctx->error_message = strdup("Internal error: anonymous relationship without assigned name");
                     return -1;
                 }
 
-                /* Bound relationship from WITH: endpoint/edge constraints already
-                 * emitted by generate_relationship_match via subqueries; skip the
-                 * legacy edge_alias.source_id constraint that would produce
-                 * invalid SQL like `_with_0.r.source_id`. */
+                /* Bound relationship from WITH: generate_relationship_match
+                 * already emitted the endpoint/edge constraints via subqueries.
+                 * Skip the legacy edge_alias.source_id constraint, which would
+                 * produce invalid SQL like `_with_0.r.source_id`. */
                 if (rel->variable &&
                     transform_var_alias_is_id(ctx->var_ctx, rel->variable)) {
                     continue;
@@ -890,7 +902,7 @@ int transform_match_clause(cypher_transform_context *ctx, cypher_match *match)
                     dbuf_appendf(&rel_cond, " AND %s.type = '%s'", edge_alias, escaped ? escaped : rel->type);
                     free(escaped);
                 } else if (rel->types && rel->types->count > 0) {
-                    /* Multiple types - generate OR conditions */
+                    /* Multiple types: generate OR conditions */
                     dbuf_appendf(&rel_cond, " AND (");
                     for (int t = 0; t < rel->types->count; t++) {
                         if (t > 0) {
@@ -918,24 +930,27 @@ int transform_match_clause(cypher_transform_context *ctx, cypher_match *match)
                             cypher_map_pair *pair = (cypher_map_pair*)m->pairs->items[pi];
                             if (!pair->key || !pair->value) continue;
                             if (pair->value->type == AST_NODE_PARAMETER) {
-                                /* Parameter in relationship property filter, e.g.
-                                 * ()-[r:KNOWS {tag: $t}]->(). Mirror the node-pattern
-                                 * parameter handling: OR conditions across each edge
-                                 * property type table so string, int, real, and bool
-                                 * params all match correctly (GitHub #96 — previously
-                                 * parameters here were silently skipped, so the
-                                 * filter matched every edge of the type). */
+                                /* Parameter in a relationship property filter, for
+                                 * example ()-[r:KNOWS {tag: $t}]->(). Mirror the
+                                 * node-pattern parameter handling: OR conditions
+                                 * across each edge property type table, so string,
+                                 * int, real, and bool params all match correctly.
+                                 * (GitHub #96: previously parameters here were
+                                 * silently skipped, so the filter matched every
+                                 * edge of the type.) */
                                 cypher_parameter *param = (cypher_parameter*)pair->value;
                                 char *esc_key = escape_sql_string(pair->key);
                                 const char *key_sql = esc_key ? esc_key : pair->key;
                                 dynamic_buffer cond;
                                 dbuf_init(&cond);
-                                /* Perf review F1: same semi-join shape as the node case.
-                                 * The unary `+` stops SQLite from using the IN-list as an
-                                 * inner rowid term: an edge pattern is usually probed via
-                                 * idx_edges_source from a scanned node, and without `+`
-                                 * the planner looped over every matching edge id per outer
-                                 * node (125 ms vs 3 ms at 10K nodes). As a filter the list
+                                /* Perf review F1: same semi-join shape as the node
+                                 * case.
+                                 * The unary `+` stops SQLite from using the IN-list
+                                 * as an inner rowid term. An edge pattern is
+                                 * usually probed via idx_edges_source from a
+                                 * scanned node. Without `+`, the planner looped
+                                 * over every matching edge id per outer node (125
+                                 * ms vs 3 ms at 10K nodes). As a filter, the list
                                  * is materialised once and checked per row. */
                                 dbuf_appendf(&cond,
                                     "+%s.id IN ("
@@ -1015,7 +1030,8 @@ int transform_match_clause(cypher_transform_context *ctx, cypher_match *match)
     }
 
 handle_where_clause:
-    /* Handle WHERE clause if present - capture expression to unified builder */
+    /* Handle the WHERE clause if present: capture the expression to unified
+     * builder */
     if (match->where) {
         /* Save current sql_buffer state (transform_expression uses it temporarily) */
         char *saved_buffer = NULL;
@@ -1035,8 +1051,8 @@ handle_where_clause:
             ctx->sql_buffer[0] = '\0';
         }
 
-        /* Transform the WHERE expression - appends to sql_buffer.
-         * Perf review F7: the root is a top-level conjunct. */
+        /* Transform the WHERE expression, which appends to sql_buffer. Perf
+         * review F7: the root is a top-level conjunct. */
         ctx->where_conjunct = true;
         int where_rc = transform_expression(ctx, match->where);
         ctx->where_conjunct = false;
@@ -1052,31 +1068,30 @@ handle_where_clause:
             if (match->optional && sql_builder_joins_len(ctx->unified_builder) == joins_at_start) {
                 /* OPTIONAL MATCH of variables that are all bound, with a
                  * WHERE: `MATCH (p) OPTIONAL MATCH (p) WHERE p.x IS NULL`
-                 * (GQLITE-T-0540). The pattern added no join, so the WHERE
+                 * (GQLITE-T-0540). The pattern added no join. The WHERE thus
                  * went onto the last join of an earlier clause (it filtered
                  * the rows of that clause) or after the FROM ("near AND").
                  * An OPTIONAL MATCH keeps each row, and nulls only the
-                 * variables it brings in; it brings in none here, so it
-                 * and its WHERE change nothing. */
+                 * variables it brings in. It brings in none here, so it and
+                 * its WHERE change nothing. */
             } else if (match->optional) {
                 sql_join_append_on(ctx->unified_builder, ctx->sql_buffer);
 
-                /* T-0320: for each defer pair recorded by the rel
-                 * handler, produce a rewritten copy of the WHERE
-                 * (replacing `<deferred_alias>.id` with
-                 * `<edge_alias>.<endpoint_col>`) and inject it
-                 * into the edge JOIN's ON clause. This pushes the
-                 * predicate filter PRE-LEFT-JOIN so non-matching
-                 * inner rows don't multiply outer rows.
-                 * MatchWhere6 [1]/[2]/[3] family. */
+                /* T-0320: for each defer pair recorded by the rel handler,
+                 * produce a rewritten copy of the WHERE and inject it into
+                 * the edge JOIN's ON clause. The copy has
+                 * `<edge_alias>.<endpoint_col>` in place of
+                 * `<deferred_alias>.id`. This pushes the predicate filter
+                 * PRE-LEFT-JOIN, so non-matching inner rows do not multiply
+                 * outer rows. MatchWhere6 [1]/[2]/[3] family. */
                 for (int dp = 0; dp < ctx->optional_defer_pairs_count; dp++) {
                     const char *edge_a = ctx->optional_defer_pairs[dp].edge_alias;
                     /* One rewritten copy per join: every deferred alias of
-                     * that join is replaced in the same copy, so a WHERE over
-                     * two of them (`q.n = 'q' AND o.n = 'o'`, or a node and a
-                     * relationship) does not name a table joined later
-                     * ("ON clause references tables to its right",
-                     * GQLITE-T-0463). */
+                     * that join is replaced in the same copy. A WHERE can
+                     * read two of them (`q.n = 'q' AND o.n = 'o'`, or a node
+                     * and a relationship). It then does not name a table
+                     * joined later ("ON clause references tables to its
+                     * right", GQLITE-T-0463). */
                     bool seen = false;
                     for (int dq = 0; dq < dp && !seen; dq++)
                         seen = strcmp(ctx->optional_defer_pairs[dq].edge_alias, edge_a) == 0;
@@ -1124,11 +1139,11 @@ handle_where_clause:
                         free(rewritten);
                         rewritten = out;
                     }
-                    /* Inject into the edge JOIN's ON. Find ` AS
-                     * <edge_a> ` in the joins buffer; the end of
-                     * that JOIN's ON is the position of the next
-                     * " LEFT JOIN" / " JOIN" / " CROSS JOIN" or
-                     * end-of-buffer. Insert " AND <rewritten>" there. */
+                    /* Inject into the edge JOIN's ON. Find ` AS <edge_a> ` in
+                     * the joins buffer. The end of that JOIN's ON is the
+                     * position of the next " LEFT JOIN" / " JOIN" / " CROSS
+                     * JOIN" or end-of-buffer. Insert " AND <rewritten>"
+                     * there. */
                     sql_builder *b = ctx->unified_builder;
                     const char *jbuf = dbuf_get(&b->joins);
                     if (!jbuf) { free(rewritten); continue; }
@@ -1151,13 +1166,14 @@ handle_where_clause:
                     if (next_inner && (!insertion || next_inner < insertion)) insertion = next_inner;
                     if (next_cross && (!insertion || next_cross < insertion)) insertion = next_cross;
                     if (n_occ == 0) {
-                        /* A WHERE on the relationship itself (`r <> r2`)
-                         * must filter the edge join too, or a rejected edge
+                        /* A WHERE on the relationship itself (`r <> r2`) must
+                         * filter the edge join too. Otherwise a rejected edge
                          * leaves a null row (Match7 [11], GQLITE-T-0449).
-                         * So must a WHERE on outer variables only: else each
-                         * edge gave its own null row, and a named
-                         * relationship stayed bound (GQLITE-T-0470). It
-                         * cannot name a table joined after this one. */
+                         * A WHERE on outer variables only must do so too.
+                         * Otherwise each edge gave its own null row, and a
+                         * named relationship stayed bound (GQLITE-T-0470).
+                         * The WHERE cannot name a table joined after this
+                         * one. */
                         char edge_ref[96];
                         snprintf(edge_ref, sizeof(edge_ref), "%s.", edge_a);
                         bool later_ref = false;
@@ -1176,7 +1192,7 @@ handle_where_clause:
                         if (later_ref && !strstr(rewritten, edge_ref)) { free(rewritten); continue; }
                     }
                     if (!insertion) {
-                        /* End of buffer — just append. */
+                        /* End of buffer: just append. */
                         dbuf_appendf(&b->joins, " AND %s", rewritten);
                     } else {
                         /* Build replacement: prefix + " AND <rewritten>" + suffix. */
@@ -1204,8 +1220,8 @@ handle_where_clause:
             }
         }
 
-        /* T-0320: clear defer-pair tracking after WHERE is processed
-         * so subsequent MATCH clauses don't see stale pairs. */
+        /* T-0320: clear defer-pair tracking after WHERE is processed, so
+         * subsequent MATCH clauses do not see stale pairs. */
         cypher_transform_clear_defer_pairs(ctx);
 
         /* Restore sql_buffer */
@@ -1255,14 +1271,15 @@ static int varlen_cte_free_name(cypher_transform_context *ctx, int no, char *out
     }
 }
 
-/* A variable that holds a relationship as a value (out of a list or a map:
- * `WITH last(relationships(p)) AS e MATCH (a)-[e]->(b)`, `UNWIND rels AS e`)
- * binds the pattern to that relationship (GQLITE-T-0552; it was refused as
- * a value). Before the path is transformed, the relationship's row is
- * joined by the id of the value, and the variable becomes the id column of
- * that row, as a relationship carried by `WITH r` is (`_with_0.r`). A value
- * that is not a relationship, or null, has no row: a MATCH finds nothing
- * for it, an OPTIONAL MATCH gives nulls. A literal stays a
+/* A variable can hold a relationship as a value, out of a list or a map:
+ * `WITH last(relationships(p)) AS e MATCH (a)-[e]->(b)`, `UNWIND rels AS e`.
+ * It binds the pattern to that relationship (GQLITE-T-0552: it was refused as
+ * a value).
+ * Before the path is transformed, the relationship's row is joined by the id
+ * of the value. The variable becomes the id column of that row, as a
+ * relationship carried by `WITH r` is (`_with_0.r`).
+ * A value that is not a relationship, or null, has no row: a MATCH finds
+ * nothing for it, and an OPTIONAL MATCH gives nulls. A literal stays a
  * VariableTypeConflict (Match2 [13]). */
 static void bind_relationship_values(cypher_transform_context *ctx, cypher_path *path, bool optional)
 {
@@ -1275,9 +1292,9 @@ static void bind_relationship_values(cypher_transform_context *ctx, cypher_path 
         /* A relationship bound by an earlier MATCH, in an OPTIONAL MATCH:
          * `MATCH (a)-[e]->(b) OPTIONAL MATCH (x)-[e]->(y)`. Its alias is a
          * table of the earlier clause, and the optional pattern joined its
-         * new nodes ON 1=1: x was every node (GQLITE-T-0552). As an id
-         * column it takes the path of a relationship carried by WITH,
-         * which joins the pattern as one unit on the id. */
+         * new nodes ON 1=1, so x was every node (GQLITE-T-0552). As an id
+         * column it takes the path of a relationship carried by WITH, which
+         * joins the pattern as one unit on the id. */
         /* (a variable that exists before its pattern is transformed was
          * bound by an earlier clause) */
         if (optional && rv && rv->kind == VAR_KIND_EDGE && !rv->alias_is_id &&
@@ -1354,19 +1371,19 @@ static int transform_match_pattern(cypher_transform_context *ctx, ast_node *patt
 
     bind_relationship_values(ctx, path, optional);
 
-    /* Allocate a fresh range of anon-node alias indices for this pattern
-     * so anonymous `n_<j>` aliases don't collide with anon nodes from
+    /* Allocate a fresh range of anon-node alias indices for this pattern.
+     * Anonymous `n_<j>` aliases then do not collide with anon nodes from
      * sibling patterns / preceding MATCH clauses. */
     ctx->anon_node_base = ctx->anon_node_counter;
     ctx->anon_node_counter += path->elements->count;
     
-    /* If path has a variable name, register it as a path variable.
-     * T-0333 (Match6 [5]/[7]/[9]): if the path has a name (e.g.
-     * `MATCH p = (a:L)<--(:M)`), the path projection needs to reference
-     * every element by alias to build the hydrated path. Anonymous
-     * nodes/rels would emit `null` and produce broken `[id,null,null]`
-     * strings. Synthesize names here so the subsequent MATCH-emission
-     * pass registers each one and the path projection can resolve them. */
+    /* If the path has a variable name, register it as a path variable.
+     * T-0333 (Match6 [5]/[7]/[9]): if the path has a name (for example
+     * `MATCH p = (a:L)<--(:M)`), the path projection needs to reference every
+     * element by alias to build the hydrated path. Anonymous nodes/rels would
+     * emit `null` and produce broken `[id,null,null]` strings. Synthesize
+     * names here, so the subsequent MATCH-emission pass registers each one
+     * and the path projection can resolve them. */
     if (path->var_name) {
         for (int j = 0; j < path->elements->count; j++) {
             ast_node *el = path->elements->items[j];
@@ -1389,7 +1406,7 @@ static int transform_match_pattern(cypher_transform_context *ctx, ast_node *patt
         CYPHER_DEBUG("Registering path variable: %s with %d elements", path->var_name, path->elements->count);
         if (register_path_variable(ctx, path->var_name, path) < 0) {
             /* register_path_variable already set a specific message if it
-             * detected a conflict; only fall back to a generic message if
+             * detected a conflict. Only fall back to a generic message if
              * none is present. */
             if (!ctx->error_message) {
                 ctx->has_error = true;
@@ -1405,18 +1422,18 @@ static int transform_match_pattern(cypher_transform_context *ctx, ast_node *patt
     /* For now, handle simple node patterns */
     /* TODO: Handle relationship patterns */
 
-    /* T-0320: for OPTIONAL MATCH paths, compute per-element "defer to
-     * rel handler" flags. A node element is deferred when:
+    /* T-0320: for OPTIONAL MATCH paths, compute per-element "defer to rel
+     * handler" flags. A node element is deferred when:
      *   - this MATCH is OPTIONAL,
      *   - the node is NEW in this MATCH (not bound by prior clause),
      *   - the node is adjacent to a non-varlen relationship pattern,
      *   - AT LEAST ONE other endpoint of that rel IS bound.
      *
-     * Deferred nodes are NOT emitted by the path-element loop —
-     * the rel handler emits them as `LEFT JOIN nodes AS X ON X.id
-     * = edge.<src|tgt>_id` AFTER the edge LEFT JOIN, so X is
-     * correlated through the edge (preserves OPTIONAL semantics:
-     * X is null when no edge match). The varlen path uses a
+     * Deferred nodes are NOT emitted by the path-element loop. The rel
+     * handler emits them as
+     * `LEFT JOIN nodes AS X ON X.id = edge.<src|tgt>_id` AFTER the edge LEFT
+     * JOIN. X is then correlated through the edge. This preserves OPTIONAL
+     * semantics: X is null when no edge matches. The varlen path uses a
      * separate code path (already restructured for some shapes). */
     /* T-0330: detect multi-rel OPTIONAL paths eligible for the
      * combined-EXISTS collapse. Eligibility:
@@ -1427,19 +1444,18 @@ static int transform_match_pattern(cypher_transform_context *ctx, ast_node *patt
      *  - No named path captures this rel.
      *  - At least one unbound intermediate node.
      *
-     * When eligible, emit ONE `LEFT JOIN nodes AS X ON EXISTS(...)`
-     * encoding the FULL chain (and skip all per-rel emissions).
-     * Without this, the intermediate b gets populated by rel1's
-     * EXISTS even when rel2 doesn't match — wrong per Cypher
-     * 'all-or-none' OPTIONAL semantics. */
+     * When eligible, emit ONE `LEFT JOIN nodes AS X ON EXISTS(...)` that
+     * encodes the FULL chain, and skip all per-rel emissions. Without this,
+     * rel1's EXISTS populates the intermediate b even when rel2 does not
+     * match. That is wrong per Cypher 'all-or-none' OPTIONAL semantics. */
     bool path_combined_exists = false;
     bool path_has_user_rel_var = false;
     /* GQLITE-T-0556: a variable-length relationship next to other
      * relationships. Each relationship had its own LEFT JOIN, so a later hop
-     * that failed left the row of the walk: `OPTIONAL MATCH
-     * (a)-[:R*]->(b)-[:S]->(c)` gave b with a null c. The walk goes into the
-     * derived table below with the other hops; a walk with a variable is
-     * joined back to its row after it. */
+     * that failed left the row of the walk:
+     * `OPTIONAL MATCH (a)-[:R*]->(b)-[:S]->(c)` gave b with a null c. The
+     * walk goes into the derived table below with the other hops. A walk with
+     * a variable is joined back to its row after it. */
     bool path_has_varlen = false;
     if (optional && path->elements && path->elements->count >= 5) {
         int n_rels = 0;
@@ -1457,8 +1473,8 @@ static int transform_match_pattern(cypher_transform_context *ctx, ast_node *patt
                 n_rels++;
                 continue;
             }
-            /* A named relationship is bound back from the derived table
-             * below (GQLITE-T-0463); the legacy EXISTS form cannot, and
+            /* A named relationship is bound back from the derived table below
+             * (GQLITE-T-0463). The legacy EXISTS form cannot do this, and
              * falls back to per-relationship emission. */
             if (r->variable &&
                 strncmp(r->variable, "_gql_default_alias_", 19) != 0) {
@@ -1473,12 +1489,11 @@ static int transform_match_pattern(cypher_transform_context *ctx, ast_node *patt
                 break;
             }
         }
-        /* Restrict to paths where every INTERMEDIATE node (between
-         * two rels) has a user variable. Anonymous intermediates
-         * can't be referenced as `<alias>.id` inside the EXISTS
-         * subquery, and the existing per-rel emission handles
-         * them correctly via edge.target_id = edge2.source_id
-         * implicit chains. */
+        /* Restrict to paths where every INTERMEDIATE node (between two rels)
+         * has a user variable. Anonymous intermediates cannot be referenced
+         * as `<alias>.id` inside the EXISTS subquery. The existing per-rel
+         * emission handles them correctly via edge.target_id =
+         * edge2.source_id implicit chains. */
         bool intermediates_named = true;
         for (int j = 2; j < path->elements->count - 2; j += 2) {
             ast_node *el = path->elements->items[j];
@@ -1490,8 +1505,8 @@ static int transform_match_pattern(cypher_transform_context *ctx, ast_node *patt
             }
         }
         /* The derived table joins to the rows of the clauses before. An
-         * OPTIONAL MATCH that starts the query has none: this emission gave
-         * a SELECT with no FROM ("no such column"), for any leading
+         * OPTIONAL MATCH that starts the query has none. This emission then
+         * gave a SELECT with no FROM ("no such column"), for any leading
          * `OPTIONAL MATCH (a)-->(b)-->(c)` with a named middle node
          * (GQLITE-T-0555). The per-relationship emission groups a leading
          * optional pattern as one unit. */
@@ -1529,7 +1544,7 @@ static int transform_match_pattern(cypher_transform_context *ctx, ast_node *patt
             !s0->properties && !s2->properties) {
             path_combined_exists = true;
         }
-        /* A relationship with both endpoints fresh and nothing bound: no
+        /* A relationship with both endpoints fresh and nothing bound. No
          * outer row anchors the path, so each start node that failed the
          * WHERE gave its own null row. The derived table matches the whole
          * path, then joins it to the outer row (GQLITE-T-0470). */
@@ -1548,11 +1563,13 @@ static int transform_match_pattern(cypher_transform_context *ctx, ast_node *patt
 
     bool *defer_to_rel = NULL;
     if (optional && path->elements && path->elements->count > 0) {
-        /* [0, n): the node at i is deferred to a rel next to it; [n, 2n):
-         * rel i emits its deferred source; [2n, 3n): rel i emits its
-         * deferred target. A node deferred to the previous rel is in scope
-         * for the next one, which must not emit it again (Match7 [19]:
-         * `(a)-->(b)-[*]->(c)` lost the varlen start = b condition). */
+        /* Three ranges of flags:
+         * - [0, n): the node at i is deferred to a rel next to it.
+         * - [n, 2n): rel i emits its deferred source.
+         * - [2n, 3n): rel i emits its deferred target.
+         * A node deferred to the previous rel is in scope for the next one,
+         * which must not emit it again (Match7 [19]: `(a)-->(b)-[*]->(c)`
+         * lost the varlen start = b condition). */
         defer_to_rel = calloc((size_t)path->elements->count * 3, sizeof(bool));
         if (!defer_to_rel) {
             ctx->has_error = true;
@@ -1564,10 +1581,11 @@ static int transform_match_pattern(cypher_transform_context *ctx, ast_node *patt
             if (el->type != AST_NODE_REL_PATTERN) continue;
             if (j == 0 || j + 1 >= path->elements->count) continue;
             cypher_rel_pattern *r = (cypher_rel_pattern *)el;
-            /* Bound rels (e.g. `WITH r ... OPTIONAL MATCH ...-[r]-...`)
-             * use a WHERE-based constraint emission, not a fresh edge
-             * JOIN. The endpoint node JOINs must come from the path
-             * loop's generate_node_match — don't defer them. */
+            /* Bound rels (for example
+             * `WITH r ... OPTIONAL MATCH ...-[r]-...`) use a WHERE-based
+             * constraint emission, not a fresh edge JOIN. The endpoint node
+             * JOINs must come from the path loop's generate_node_match, so do
+             * not defer them. */
             if (r->variable &&
                 transform_var_alias_is_id(ctx->var_ctx, r->variable)) {
                 continue;
@@ -1579,10 +1597,10 @@ static int transform_match_pattern(cypher_transform_context *ctx, ast_node *patt
             cypher_node_pattern *src = (cypher_node_pattern *)prev;
             cypher_node_pattern *tgt = (cypher_node_pattern *)next;
 
-            /* An endpoint is "available" for the edge JOIN's ON if it
-             * is either (a) bound by a prior clause OR (b) has been
-             * deferred by an earlier rel in THIS path (which will be
-             * in scope by the time this rel handler runs). */
+            /* An endpoint is "available" for the edge JOIN's ON in two cases:
+             * (a) a prior clause bound it, OR (b) an earlier rel in THIS path
+             * deferred it. In case (b) it will be in scope by the time this
+             * rel handler runs. */
             bool src_avail = false, tgt_avail = false;
             if (src->variable) {
                 transform_var *v = transform_var_lookup(ctx->var_ctx, src->variable);
@@ -1592,9 +1610,9 @@ static int transform_match_pattern(cypher_transform_context *ctx, ast_node *patt
                 transform_var *v = transform_var_lookup(ctx->var_ctx, tgt->variable);
                 tgt_avail = (v != NULL);
             }
-            /* Pre-deferred from an earlier rel in this same path:
-             * a deferred node is emitted by the previous rel
-             * handler, so it's in scope for the next rel. */
+            /* Pre-deferred from an earlier rel in this same path. The
+             * previous rel handler emits a deferred node, so it is in scope
+             * for the next rel. */
             if (!src_avail && defer_to_rel[j - 1]) src_avail = true;
             if (!tgt_avail && defer_to_rel[j + 1]) tgt_avail = true;
 
@@ -1625,9 +1643,9 @@ static int transform_match_pattern(cypher_transform_context *ctx, ast_node *patt
             free(defer_to_rel);
             return -1;
         }
-        /* Assign aliases to all node positions in the path
-         * (bound vars already have aliases; new vars get registered;
-         * anonymous get synthetic n_<index>). */
+        /* Assign aliases to all node positions in the path. Bound vars
+         * already have aliases, new vars get registered, and anonymous nodes
+         * get synthetic n_<index>. */
         const char *node_alias[64] = {0};
         int n_count = path->elements->count;
         if (n_count > 64) n_count = 64;
@@ -1656,14 +1674,15 @@ static int transform_match_pattern(cypher_transform_context *ctx, ast_node *patt
 
         /* GQLITE-T-0336 (P3): when TWO OR MORE nodes of the chain are
          * unbound, one `LEFT JOIN nodes AS X ON EXISTS(...)` per node cannot
-         * work — the EXISTS for the first node references the alias of a
-         * node joined later ("ON clause references tables to its right",
-         * MatchWhere6 [7]). Materialise the whole chain once as a derived
-         * table that yields the node id of every position, LEFT JOIN it on
-         * the bound positions, then LEFT JOIN each unbound node on its id
-         * column. A WHERE on the OPTIONAL MATCH is pushed into the derived
-         * table's ON through the T-0320 defer-pair rewrite
-         * (`<alias>.id` -> `<derived>.p<j>`), so the chain is all-or-none. */
+         * work. The EXISTS for the first node references the alias of a node
+         * joined later ("ON clause references tables to its right",
+         * MatchWhere6 [7]).
+         * Materialise the whole chain once as a derived table that yields the
+         * node id of every position. LEFT JOIN it on the bound positions,
+         * then LEFT JOIN each unbound node on its id column. A WHERE on the
+         * OPTIONAL MATCH is pushed into the derived table's ON through the
+         * T-0320 defer-pair rewrite (`<alias>.id` -> `<derived>.p<j>`), so
+         * the chain is all-or-none. */
         {
             int unbound_count = 0;
             bool derived_ok = true;
@@ -1677,7 +1696,7 @@ static int transform_match_pattern(cypher_transform_context *ctx, ast_node *patt
                 if (!bound) {
                     unbound_count++;
                     /* Inline properties on an unbound chain node are not
-                     * folded into the derived table; keep the legacy path. */
+                     * folded into the derived table. Keep the legacy path. */
                     if (np->properties) derived_ok = false;
                 }
             }
@@ -1928,9 +1947,9 @@ static int transform_match_pattern(cypher_transform_context *ctx, ast_node *patt
                 dbuf_free(&bound_rel_on);
                 dbuf_free(&dt_extra_sel);
 
-                /* Each unbound node hangs off its id column; record the
-                 * defer pair so the OPTIONAL WHERE is rewritten into the
-                 * derived table's ON (all-or-none). */
+                /* Each unbound node hangs off its id column. Record the defer
+                 * pair, so the OPTIONAL WHERE is rewritten into the derived
+                 * table's ON (all-or-none). */
                 for (int j = 0; j < n_count; j++) {
                     ast_node *el = path->elements->items[j];
                     if (el->type != AST_NODE_NODE_PATTERN) continue;
@@ -1990,11 +2009,11 @@ static int transform_match_pattern(cypher_transform_context *ctx, ast_node *patt
                 path_combined_exists = false;
                 goto skip_combined_exists;
             }
-            /* get_node_id_ref returns a static buffer — copy each
-             * result into a local before calling again, otherwise
-             * both src_id and tgt_id alias the same memory. */
+            /* get_node_id_ref returns a static buffer. Copy each result into
+             * a local before the next call. Otherwise both src_id and tgt_id
+             * alias the same memory. */
             /* Pass the variable: a node carried through WITH is its own id
-             * (`_with_0.a`, not `_with_0.a.id`; GQLITE-T-0436). */
+             * (`_with_0.a`, not `_with_0.a.id`, GQLITE-T-0436). */
             char src_id[256], tgt_id[256];
             snprintf(src_id, sizeof(src_id), "%s",
                      get_node_id_ref(ctx, src_a,
@@ -2120,23 +2139,25 @@ skip_combined_exists:
                     return -1;
                 }
                 if (var) {
-                    /* Variable exists - check if it's from WITH (projected or alias_is_id) */
+                    /* Variable exists: check if it is from WITH (projected or
+                     * alias_is_id) */
                     bool is_from_with = (var->kind == VAR_KIND_PROJECTED) ||
                                        transform_var_alias_is_id(ctx->var_ctx, node->variable);
                     if (is_from_with) {
-                        /* Variable from WITH - use the CTE, don't add nodes table */
+                        /* Variable from WITH: use the CTE and do not add the nodes
+                         * table */
                         alias = transform_var_get_alias(ctx->var_ctx, node->variable);
                         if (!alias) {
                             ctx->has_error = true;
                             ctx->error_message = strdup("Failed to get alias for projected variable");
                             return -1;
                         }
-                        /* Extract CTE name from source_expr (e.g., "_with_0.p" -> "_with_0").
-                         * The alias may be a function-wrapped id reference
-                         * (e.g. "json_extract(_unwind_0.value, '$.id')" for a
-                         * node unwound from collect()); in that case the CTE
-                         * token is the identifier ending at the first '.', so
-                         * scan back from the dot to the start of that token. */
+                        /* Extract the CTE name from source_expr ("_with_0.p" gives
+                         * "_with_0"). The alias may be a function-wrapped id
+                         * reference, such as "json_extract(_unwind_0.value,
+                         * '$.id')" for a node unwound from collect(). In that case
+                         * the CTE token is the identifier that ends at the first
+                         * '.'. Scan back from the dot to the start of that token. */
                         char cte_name[64];
                         const char *dot = strchr(alias, '.');
                         if (dot) {
@@ -2177,18 +2198,19 @@ skip_combined_exists:
                                 sql_from(ctx->unified_builder, cte_name, NULL);
                             }
                         }
-                        need_from_clause = false; /* Don't add nodes table */
+                            need_from_clause = false; /* Do not add nodes table */
 
-                        /* T-0307: when re-binding a WITH-bound variable with
-                         * additional label predicates (e.g. `WITH a1 MATCH
-                         * (a1:X)`), the label check must still be enforced.
-                         * Previously the entire node attach was skipped,
-                         * silently dropping the predicate. Emit each label
-                         * as an EXISTS WHERE condition against node_labels. */
+                        /* T-0307: a WITH-bound variable can be re-bound with
+                         * additional label predicates (for example
+                         * `WITH a1 MATCH (a1:X)`). The label check must still
+                         * be enforced. Previously the entire node attach was
+                         * skipped, which silently dropped the predicate. Emit
+                         * each label as an EXISTS WHERE condition against
+                         * node_labels. */
                         /* The variable holds the node's id (`WITH a`) or the
                          * node as a value (`WITH {k: a} AS m WITH m.k AS a`,
                          * `UNWIND [a] AS a`). The label check compared the
-                         * value with node_id, so `MATCH (a:L)` had no rows
+                         * value with node_id. `MATCH (a:L)` thus had no rows
                          * for a node that came out of a list or a map
                          * (GQLITE-T-0540). */
                         char *label_id = sqlite3_mprintf(
@@ -2215,7 +2237,8 @@ skip_combined_exists:
                         }
                         sqlite3_free(label_id);
                     } else {
-                        /* Regular variable - reuse alias, check if we need FROM clause */
+                        /* Regular variable: reuse alias, check if we need FROM
+                         * clause */
                         alias = transform_var_get_alias(ctx->var_ctx, node->variable);
                         if (!alias) {
                             ctx->has_error = true;
@@ -2232,7 +2255,7 @@ skip_combined_exists:
                         }
                     }
                 } else {
-                    /* New variable - register it */
+                    /* New variable: register it */
                     char *gen_alias = get_next_default_alias(ctx);
                     if (!gen_alias) {
                         ctx->has_error = true;
@@ -2256,7 +2279,7 @@ skip_combined_exists:
                     need_from_clause = true;
                 }
             } else {
-                /* Anonymous node - use generated alias */
+                /* Anonymous node: use generated alias */
                 static GQL_THREAD_LOCAL char temp_alias[32];
                 snprintf(temp_alias, sizeof(temp_alias), "n_%d", ctx->anon_node_base + i);
                 alias = temp_alias;
@@ -2271,7 +2294,7 @@ skip_combined_exists:
             }
             
         } else if (element->type == AST_NODE_REL_PATTERN) {
-            /* Handle relationship patterns - need surrounding nodes */
+            /* Handle relationship patterns, which need surrounding nodes */
             if (i == 0 || i + 1 >= path->elements->count) {
                 ctx->has_error = true;
                 ctx->error_message = strdup("Relationship pattern must be between nodes");
@@ -2312,19 +2335,19 @@ skip_combined_exists:
         }
     }
 
-    /* T-0327: enforce Cypher relationship uniqueness — within a single
-     * MATCH path, each physical edge can appear at most once across
-     * all rel patterns. Collect the edge aliases used by this path
-     * and emit pairwise `e_i.id <> e_j.id` constraints. Without this,
-     * patterns like `(n)-->(k)<--(n)` over a 2-edge graph produced
-     * extra rows by reusing the same edge in both rel slots, and
-     * undirected patterns like `(a)--(b)--(c)` over symmetric data
-     * gave double-count rows. Match6 [10]/[11]/[12]/[13] family.
+    /* T-0327: enforce Cypher relationship uniqueness. Within a single MATCH
+     * path, each physical edge can appear at most once across all rel
+     * patterns. Collect the edge aliases used by this path and emit pairwise
+     * `e_i.id <> e_j.id` constraints.
+     * Without this, patterns like `(n)-->(k)<--(n)` over a 2-edge graph
+     * reused the same edge in both rel slots and produced extra rows.
+     * Undirected patterns like `(a)--(b)--(c)` over symmetric data gave
+     * double-count rows. Match6 [10]/[11]/[12]/[13] family.
      *
-     * Skip rels whose edge alias isn't actually emitted as a table
-     * (varlen CTE, bound-rel column-ref, or T-0320 EXISTS collapse
-     * where the edge is hidden inside an EXISTS subquery — the
-     * alias wouldn't be present in the joins buffer). */
+     * Skip rels whose edge alias is not actually emitted as a table: a varlen
+     * CTE, a bound-rel column-ref, or a T-0320 EXISTS collapse. In the last
+     * case the edge is hidden inside an EXISTS subquery, so the alias would
+     * not be present in the joins buffer. */
     {
         const char *edge_aliases[16];  /* Plenty for any sane path. */
         int n_edges = 0;
@@ -2338,11 +2361,10 @@ skip_combined_exists:
             if (!r->variable) continue;
             const char *ea = transform_var_get_alias(ctx->var_ctx, r->variable);
             if (!ea) continue;
-            /* Confirm the edge is actually emitted as a table in
-             * the joins buffer — `edges AS <alias>` substring. If
-             * not, the edge is implicit (e.g. inside an EXISTS
-             * subquery from the T-0320 collapse) and has no `id`
-             * column to reference. */
+            /* Confirm the edge is actually emitted as a table in the joins
+             * buffer (`edges AS <alias>` substring). If not, the edge is
+             * implicit (for example inside an EXISTS subquery from the T-0320
+             * collapse) and has no `id` column to reference. */
             char needle[80];
             snprintf(needle, sizeof(needle), "edges AS %s", ea);
             if (!js || !strstr(js, needle)) continue;
@@ -2365,11 +2387,11 @@ skip_combined_exists:
         }
 
         /* T-0339 follow-up: extend path-wide rel-uniqueness across varlen
-         * segments — each varlen's `visited` (the comma-separated edge ids
-         * it traversed) must not include any non-varlen rel id used by the
-         * same path. Without this, `MATCH …()-[r]-()-[*0..1]-(m)` would
-         * count varlen paths that re-use the bound r (Match4 [7]: 84 → 32).
-         * Cross-varlen disjointness is a further refinement; not yet
+         * segments. Each varlen's `visited` (the comma-separated edge ids it
+         * traversed) must not include any non-varlen rel id used by the same
+         * path. Without this, `MATCH …()-[r]-()-[*0..1]-(m)` would count
+         * varlen paths that re-use the bound r (Match4 [7]: 84, not 32).
+         * Cross-varlen disjointness is a further refinement. It is not yet
          * implemented (no current TCK scenario depends on it). */
         const char *varlen_aliases[16];
         int n_varlen = 0;
@@ -2397,9 +2419,9 @@ skip_combined_exists:
             }
         }
         /* Emit as a WHERE constraint, ONLY when the current path is NOT
-         * optional. For OPTIONAL MATCH a WHERE constraint on the varlen
+         * optional. For OPTIONAL MATCH, a WHERE constraint on the varlen
          * filters the preserved-anchor row when the varlen unexpectedly
-         * matched something (Match7 [19]); a proper ON-level filter requires
+         * matched something (Match7 [19]). A proper ON-level filter requires
          * deeper join-builder work and is deferred. */
         if (!optional) {
             for (int vi = 0; vi < n_varlen; vi++) {
@@ -2456,17 +2478,17 @@ static int generate_node_match(cypher_transform_context *ctx, cypher_node_patter
                  first_label ? first_label : "<no label>",
                  node->labels ? node->labels->count : 0);
 
-    /* If this alias has already been added to FROM/joins by an earlier
-     * generate_relationship_match call (OPTIONAL MATCH joins the target
-     * node through the edge), skip re-adding it to avoid duplicate-alias
-     * SQL errors.
+    /* An earlier generate_relationship_match call may have added this alias
+     * to FROM/joins already (OPTIONAL MATCH joins the target node through the
+     * edge). In that case, skip re-adding it to avoid duplicate-alias SQL
+     * errors.
      *
-     * T-0261: also catch the case where the alias is at the END of the
-     * joins buffer (no trailing space/newline). The varlen rel handler
-     * emits `CROSS JOIN nodes AS n_3` via sql_join which doesn't add a
-     * trailing separator; the path loop then runs generate_node_match
-     * for the same anon node and previously emitted a duplicate join.
-     * Match4 [6] / Match5 [19]/[21]/[23]/[28]/[29] family. */
+     * T-0261: also catch the case where the alias is at the END of the joins
+     * buffer (no trailing space/newline). The varlen rel handler emits
+     * `CROSS JOIN nodes AS n_3` via sql_join, which does not add a trailing
+     * separator. The path loop then runs generate_node_match for the same
+     * anon node, and previously emitted a duplicate join. Match4 [6] / Match5
+     * [19]/[21]/[23]/[28]/[29] family. */
     {
         const char *from_str = dbuf_get(&ctx->unified_builder->from);
         const char *joins_str = dbuf_get(&ctx->unified_builder->joins);
@@ -2498,11 +2520,12 @@ static int generate_node_match(cypher_transform_context *ctx, cypher_node_patter
         }
     }
 
-    /* Check if there's already a FROM clause using the unified builder */
+    /* Check if there is already a FROM clause using the unified builder */
     bool has_from = !dbuf_is_empty(&ctx->unified_builder->from);
     sql_join_type jtype = optional ? SQL_JOIN_LEFT : SQL_JOIN_INNER;
 
-    /* Check if node has properties - if so, start from property table for better selectivity */
+    /* Check if node has properties. If so, start from property table for better
+     * selectivity */
     bool has_properties = (node->properties && node->properties->type == AST_NODE_MAP);
     cypher_map *prop_map = has_properties ? (cypher_map*)node->properties : NULL;
     bool has_prop_pairs = has_properties && prop_map->pairs && prop_map->pairs->count > 0;
@@ -2512,10 +2535,10 @@ static int generate_node_match(cypher_transform_context *ctx, cypher_node_patter
     char prop_alias[64], pk_alias[64], node_alias_buf[64];
 
     if (!has_from) {
-        /* First table in query - use FROM. An OPTIONAL MATCH takes the
-         * anchored LEFT JOIN below: starting from the property table gave
-         * no row at all when nothing matched, not one null row
-         * (OPTIONAL MATCH (n {name: 'Charlie'}), GQLITE-T-0513). */
+        /* First table in query: use FROM. An OPTIONAL MATCH takes the
+         * anchored LEFT JOIN below. For OPTIONAL MATCH (n {name: 'Charlie'}),
+         * a start from the property table gave no row at all when nothing
+         * matched, not one null row (GQLITE-T-0513). */
         if (has_prop_pairs && !optional) {
             /* Start with property table for better selectivity */
             cypher_map_pair *first_pair = (cypher_map_pair*)prop_map->pairs->items[0];
@@ -2586,12 +2609,12 @@ static int generate_node_match(cypher_transform_context *ctx, cypher_node_patter
         } else {
             if (optional) {
                 sql_from(ctx->unified_builder, "(SELECT 1)", "_gql_anchor");
-                /* Inline the label check into the LEFT JOIN's ON condition
+                /* Inline the label check into the LEFT JOIN's ON condition,
                  * so the anchor row produces NULL bindings when no node
-                 * matches the label. The post-JOIN label JOINs below are
-                 * then skipped (they'd inner-join away the anchor). */
-                /* Literal inline properties go in the ON with the labels, so
-                 * a node that does not match leaves the one null row
+                 * matches the label. The post-JOIN label JOINs below are then
+                 * skipped (they would inner-join away the anchor). */
+                /* Literal inline properties go in the ON with the labels. A
+                 * node that does not match then leaves the one null row
                  * (OPTIONAL MATCH (n {name: 'Charlie'}), GQLITE-T-0513). */
                 dynamic_buffer on_buf;
                 dbuf_init(&on_buf);
@@ -2641,7 +2664,7 @@ static int generate_node_match(cypher_transform_context *ctx, cypher_node_patter
             }
         }
     } else {
-        /* Subsequent tables - use JOIN */
+        /* Subsequent tables: use JOIN */
         if (has_prop_pairs) {
             /* Join via property table for better selectivity */
             cypher_map_pair *first_pair = (cypher_map_pair*)prop_map->pairs->items[0];
@@ -2708,7 +2731,7 @@ static int generate_node_match(cypher_transform_context *ctx, cypher_node_patter
         }
     }
 
-    /* Add label JOINs if specified - one JOIN per label for multi-label support.
+    /* Add label JOINs if specified, one JOIN per label for multi-label support.
      * Skip when we already inlined the label check into the LEFT JOIN's ON
      * condition (OPTIONAL MATCH first-node-no-FROM-no-props path above). */
     if (has_labels(node) && !(optional && !has_from && !has_prop_pairs)) {
@@ -2717,12 +2740,13 @@ static int generate_node_match(cypher_transform_context *ctx, cypher_node_patter
 
         if (optional) {
             /* I-0047 P3: an OPTIONAL node's label constraint must be inlined
-             * into the node's own LEFT JOIN ON (as a correlated EXISTS), not
-             * emitted as a separate INNER node_labels join. An INNER join
-             * drops the preserved anchor row whenever the optional pattern
-             * doesn't match (e.g. a second `OPTIONAL MATCH (b:Missing)` after
-             * a null-seeded first optional). The first-node-no-FROM path above
-             * already inlines; this covers every other optional node. */
+             * into the node's own LEFT JOIN ON (as a correlated EXISTS). It
+             * must not be emitted as a separate INNER node_labels join. An
+             * INNER join drops the preserved anchor row whenever the optional
+             * pattern does not match (for example a second
+             * `OPTIONAL MATCH (b:Missing)` after a null-seeded first
+             * optional). The first-node-no-FROM path above already inlines.
+             * This covers every other optional node. */
             for (int i = 0; i < node->labels->count; i++) {
                 const char *label = get_label_string(node->labels->items[i]);
                 if (!label) continue;
@@ -2770,23 +2794,25 @@ static int generate_node_match(cypher_transform_context *ctx, cypher_node_patter
 
 /* Generate SQL for matching a relationship pattern.
  *
- * T-0320: src_deferred / tgt_deferred indicate that the corresponding
- * endpoint node was NOT emitted by the path-element loop (because
- * the pattern is OPTIONAL MATCH with one bound + one new endpoint,
- * and the path-loop chose to defer the new endpoint to be emitted
- * VIA the edge join here). When set, this handler:
+ * T-0320: src_deferred / tgt_deferred indicate that the path-element loop did
+ * NOT emit the corresponding endpoint node. This occurs when the pattern is
+ * OPTIONAL MATCH with one bound + one new endpoint. The path loop then defers
+ * the new endpoint, to be emitted VIA the edge join here. When set, this
+ * handler:
  *   1. Builds the edge JOIN's ON referencing ONLY the bound endpoint(s).
- *   2. After the edge JOIN, emits `LEFT JOIN nodes AS X ON X.id =
- *      edge.<src|tgt>_id` so X correlates through the edge —
- *      preserves OPTIONAL semantics (X is null when no edge matched).
+ *   2. After the edge JOIN, emits
+ *      `LEFT JOIN nodes AS X ON X.id = edge.<src|tgt>_id`, so X correlates
+ *      through the edge. This preserves OPTIONAL semantics (X is null when no
+ *      edge matched).
  *
  * Both flags are zero on the non-OPTIONAL / non-deferred path. */
-/* Perf review F2: build a `SELECT node_id ...` set of the nodes matching a
- * pattern node's inline property map (literals and parameters), so the
- * varlen CTE can anchor its base case at the bound start node instead of
- * seeding a walk from every edge in the graph. Multiple pairs are
- * ANDed: the first drives the set, the others and the labels filter it.
- * Returns true if at least one usable pair or label was emitted into `out`. */
+/* Perf review F2: build a `SELECT node_id ...` set of the nodes that match a
+ * pattern node's inline property map (literals and parameters). The varlen CTE
+ * can then anchor its base case at the bound start node, instead of seeding a
+ * walk from every edge in the graph.
+ * Multiple pairs are ANDed: the first drives the set, and the others and the
+ * labels filter it. Returns true if at least one usable pair or label was
+ * emitted into `out`. */
 static bool literal_anchor_fragment(const char *key, cypher_literal *lit, dynamic_buffer *out)
 {
     const char *tbl = NULL;
@@ -2877,7 +2903,7 @@ static void append_anchor_set(dynamic_buffer *out, int *emitted, const char *ids
 
 /* Each AND-ed condition of `w` that an index answers for the node variable
  * `var`: `var.k <op> <literal>` and `var.k = $p`. The set holds every node
- * that can pass the condition; the WHERE still checks it. Appends to the
+ * that can pass the condition. The WHERE still checks it. Appends to the
  * anchor `out`, or with out == NULL remembers it for the later clauses. */
 static void anchor_where_lookups(cypher_transform_context *ctx, const ast_node *w, const char *var,
                                  dynamic_buffer *out, int *emitted)
@@ -2939,7 +2965,7 @@ static bool build_anchor_ids_sql(cypher_transform_context *ctx, const char *alia
     }
 
     /* Pairs already consumed into the node's driving JOIN (see
-     * stash_consumed_anchor); the pair loop below skips them. */
+     * stash_consumed_anchor). The pair loop below skips them. */
     if (ctx && alias) {
         for (int i = 0; i < ctx->anchor_count; i++) {
             if (strcmp(ctx->anchor_aliases[i], alias) != 0) continue;
@@ -2979,7 +3005,7 @@ static bool build_anchor_ids_sql(cypher_transform_context *ctx, const char *alia
         anchor_where_lookups(ctx, ctx->match_where, node->variable, out, &emitted);
 
     /* The labels of the start node, written in this pattern or where the
-     * variable was matched: the walk starts only at nodes that have them
+     * variable was matched. The walk starts only at nodes that have them
      * (GQLITE-T-0558). The join on the start node checks them again. */
     if (ctx && node) {
         const char *one_label = NULL;
@@ -3096,7 +3122,7 @@ static int generate_relationship_match(cypher_transform_context *ctx, cypher_rel
             ctx->error_message = strdup(msg);
             return -1;
         }
-        /* `WITH true AS r MATCH ()-[r]-()` (Match2 [13]); a list may name the
+        /* `WITH true AS r MATCH ()-[r]-()` (Match2 [13]). A list may name the
          * relationships of a variable-length pattern (`[rs*]`). */
         if (rel_var && !rel->varlen && (rel_var->is_scalar_value || rel_var->kind == VAR_KIND_PROJECTED)) {
             ctx->has_error = true;
@@ -3118,7 +3144,7 @@ static int generate_relationship_match(cypher_transform_context *ctx, cypher_rel
         }
         if (!edge_alias) return -1;
     } else {
-        /* Anonymous relationship - generate name and register */
+        /* Anonymous relationship: generate name and register */
         char *default_name = get_next_default_alias(ctx);
         char *gen_alias = get_next_default_alias(ctx);
         if (!default_name || !gen_alias) {
@@ -3133,24 +3159,24 @@ static int generate_relationship_match(cypher_transform_context *ctx, cypher_rel
         if (!edge_alias) return -1;
     }
     
-    /* Handle variable-length relationships differently - use recursive CTE */
+    /* Handle variable-length relationships differently: use recursive CTE */
     if (rel->varlen) {
         CYPHER_DEBUG("Handling variable-length relationship");
 
-        /* Generate unique CTE name. The number was the position of the
-         * relationship in its pattern, so two MATCH clauses with a
-         * variable-length relationship at the same position made two CTEs
-         * of one name: `MATCH (a)-[:R*]->(b) MATCH (a)-[:S*]->(c)` was
-         * "duplicate WITH table name: _varlen_path_1" (GQLITE-T-0554). A
-         * name that the query has already gets the next free number. */
+        /* Generate a unique CTE name. The number was the position of the
+         * relationship in its pattern. Two MATCH clauses with a
+         * variable-length relationship at the same position thus made two
+         * CTEs of one name. `MATCH (a)-[:R*]->(b) MATCH (a)-[:S*]->(c)` was
+         * "duplicate WITH table name: _varlen_path_1" (GQLITE-T-0554). A name
+         * that the query has already gets the next free number. */
         char cte_name[64];
         int vl_no = varlen_cte_free_name(ctx, rel_index, cte_name, sizeof(cte_name));
 
         /* T-0309: mark this rel variable as varlen-bound so the RETURN
          * projector emits a list-of-edges JSON array (and the result
          * builder skips single-edge re-fetch). */
-        /* A relationship list bound by an earlier WITH (`[rs*]`, Match4
-         * [8]): its alias is a column ref; the path must use exactly those
+        /* A relationship list bound by an earlier WITH (`[rs*]`, Match4 [8]).
+         * Its alias is a column ref. The path must use exactly those
          * relationships, in order. It keeps its binding. */
         char bound_rels[256] = "";
         if (rel->variable && edge_alias && strchr(edge_alias, '.')) {
@@ -3161,8 +3187,8 @@ static int generate_relationship_match(cypher_transform_context *ctx, cypher_rel
 
         /* Generate the recursive CTE (added to unified builder). When the
          * pattern's start node carries an inline property map, pass the
-         * matching-node-id set so the CTE base case is anchored there
-         * (perf review F2: 1.5 s -> sub-millisecond at 10K nodes). */
+         * matching-node-id set. The CTE base case is then anchored there
+         * (perf review F2: from 1.5 s to sub-millisecond at 10K nodes). */
         dynamic_buffer anchor_ids;
         dbuf_init(&anchor_ids);
         bool have_anchor = build_anchor_ids_sql(ctx, source_alias, source_node, &anchor_ids);
@@ -3175,27 +3201,27 @@ static int generate_relationship_match(cypher_transform_context *ctx, cypher_rel
             return -1;
         }
 
-        /* Get min/max hops for filtering. min_hops == -1 → unspecified
-         * (default to 1); explicit 0 must be preserved so zero-hop matches
-         * include the start node. */
+        /* Get min/max hops for filtering. min_hops == -1 means unspecified
+         * (default to 1). An explicit 0 must be preserved, so zero-hop
+         * matches include the start node. */
         cypher_varlen_range *range = (cypher_varlen_range*)rel->varlen;
         int min_hops = range->min_hops >= 0 ? range->min_hops : 1;
-        int max_hops = range->max_hops;  /* -1 → unbounded */
+        int max_hops = range->max_hops;  /* -1 means unbounded */
         /* Empty interval `*M..N` with M > N must return zero rows. */
         bool empty_interval = (max_hops >= 0 && min_hops > max_hops);
 
         /* T-0306 follow-on: when the rel/target variables came from a prior
          * WITH (alias_is_id), their "alias" is actually a column reference
-         * like `_with_0.rs` — using that as a SQL table alias produces
-         * `CROSS JOIN _varlen_path_1 AS _with_0.rs` which doesn't parse
+         * like `_with_0.rs`. As a SQL table alias it produces
+         * `CROSS JOIN _varlen_path_1 AS _with_0.rs`, which does not parse
          * (SQLite sees `.` as a column accessor). Generate fresh internal
-         * aliases for the JOIN and constrain via WHERE using the column
-         * refs. */
-        /* A bound variable (via WITH) has an alias that's a column ref
-         * like `_with_0.rs` — either alias_is_id=true (node/edge id from
-         * WITH) or kind=VAR_KIND_PROJECTED (scalar projection). Either
-         * way, the alias contains a dot and can't be used as a SQL
-         * table alias. The simplest reliable detection: substring `.`. */
+         * aliases for the JOIN and constrain via WHERE using the column refs.
+         */
+        /* A bound variable (via WITH) has an alias that is a column ref like
+         * `_with_0.rs`. It has either alias_is_id=true (node/edge id from
+         * WITH) or kind=VAR_KIND_PROJECTED (scalar projection). In both
+         * cases, the alias contains a dot and cannot be used as a SQL table
+         * alias. The simplest reliable detection is the substring `.`. */
         bool edge_alias_is_colref = (edge_alias && strchr(edge_alias, '.') != NULL);
         bool target_alias_is_colref = (target_alias && strchr(target_alias, '.') != NULL);
         char fresh_cte_alias[64];
@@ -3211,12 +3237,12 @@ static int generate_relationship_match(cypher_transform_context *ctx, cypher_rel
         }
 
         /* Join the main query with the CTE result using unified builder.
-         * T-0261: for OPTIONAL MATCH, use LEFT JOIN with a placeholder
-         * ON `1=1` so that (1) the no-match outer row is preserved and
-         * (2) subsequent constraint emission can use sql_join_append_on
-         * to attach to this JOIN's ON clause (CROSS JOIN has no ON, so
-         * append_on previously produced malformed SQL like
-         * `CROSS JOIN ... AS alias AND (...)`). */
+         * T-0261: for OPTIONAL MATCH, use LEFT JOIN with a placeholder ON
+         * `1=1`. This has two results. (1) The no-match outer row is
+         * preserved. (2) Subsequent constraint emission can use
+         * sql_join_append_on to attach to this JOIN's ON clause. CROSS JOIN
+         * has no ON, so append_on previously produced malformed SQL like
+         * `CROSS JOIN ... AS alias AND (...)`. */
         if (optional) {
             sql_join(ctx->unified_builder, SQL_JOIN_LEFT, cte_name, edge_alias, "1=1");
         } else {
@@ -3224,29 +3250,28 @@ static int generate_relationship_match(cypher_transform_context *ctx, cypher_rel
         }
 
         /* T-0306 follow-on: skip the target-node JOIN entirely when the
-         * target var is bound via WITH (its column-ref IS the id; no
-         * fresh `nodes AS _with_0.x` is needed and would be invalid SQL
-         * anyway). The WHERE constraint downstream uses the column-ref
-         * directly. */
+         * target var is bound via WITH. Its column-ref IS the id. No fresh
+         * `nodes AS _with_0.x` is needed, and it would be invalid SQL anyway.
+         * The WHERE constraint downstream uses the column-ref directly. */
         if (target_alias_is_colref) {
             goto skip_target_node_join;
         }
 
-        /* T-0320: when the path-loop deferred the target endpoint to
-         * this handler (OPTIONAL+varlen with unbound target), the
-         * target-node LEFT JOIN is emitted AFTER constraints below
-         * via `LEFT JOIN nodes AS target ON target.id = cte.end_id`.
-         * Skip the existing in-handler target-node JOIN to avoid
-         * a duplicate `CROSS JOIN nodes AS target` (with no ON). */
+        /* T-0320: the path loop can defer the target endpoint to this handler
+         * (OPTIONAL+varlen with unbound target). The target-node LEFT JOIN is
+         * then emitted AFTER the constraints below via
+         * `LEFT JOIN nodes AS target ON target.id = cte.end_id`. Skip the
+         * existing in-handler target-node JOIN to avoid a duplicate
+         * `CROSS JOIN nodes AS target` (with no ON). */
         if (tgt_deferred) {
             goto skip_target_node_join;
         }
 
-        /* T-0261: also skip when the target alias is already in FROM/
-         * joins (e.g. previously bound by a sibling MATCH clause). The
-         * varlen path otherwise emits a duplicate `CROSS JOIN nodes
-         * AS <alias>` that SQLite rejects with `ambiguous column name`.
-         * Match7 [13]/[20] family. */
+        /* T-0261: also skip when the target alias is already in FROM/joins
+         * (for example previously bound by a sibling MATCH clause). The
+         * varlen path otherwise emits a duplicate
+         * `CROSS JOIN nodes AS <alias>` that SQLite rejects with
+         * `ambiguous column name`. Match7 [13]/[20] family. */
         {
             const char *from_str = dbuf_get(&ctx->unified_builder->from);
             const char *joins_str = dbuf_get(&ctx->unified_builder->joins);
@@ -3271,7 +3296,7 @@ static int generate_relationship_match(cypher_transform_context *ctx, cypher_rel
             if (target_in_scope) goto skip_target_node_join;
         }
 
-        /* Add target node to FROM clause - needed for the CTE join */
+        /* Add target node to FROM clause, needed for the CTE join */
         bool target_has_properties = (target_node->properties && target_node->properties->type == AST_NODE_MAP);
         cypher_map *target_prop_map = target_has_properties ? (cypher_map*)target_node->properties : NULL;
         bool target_has_prop_pairs = target_has_properties && target_prop_map->pairs && target_prop_map->pairs->count > 0;
@@ -3280,7 +3305,7 @@ static int generate_relationship_match(cypher_transform_context *ctx, cypher_rel
         char prop_alias[64], pk_alias[64];
 
         if (target_has_prop_pairs) {
-            /* Target node has properties - need to join via property table */
+            /* Target node has properties: it needs a join via property table */
             cypher_map_pair *first_pair = (cypher_map_pair*)target_prop_map->pairs->items[0];
             if (first_pair->key && first_pair->value && first_pair->value->type == AST_NODE_LITERAL) {
                 cypher_literal *lit = (cypher_literal*)first_pair->value;
@@ -3341,24 +3366,25 @@ static int generate_relationship_match(cypher_transform_context *ctx, cypher_rel
         }
 
 skip_target_node_join: ;  /* null statement: a label may not precede a
-        * declaration in C17 and earlier — Apple clang rejects
+        * declaration in C17 and earlier. Apple clang rejects
         * `label: char x[..]` outright (the release macos build). */
         /* Add label constraints for target node if specified.
          *
          * I-0047 P3: for OPTIONAL + varlen with a DEFERRED target
          * (`OPTIONAL MATCH (a)-[:T*]->(c:Label)` where c is unbound), the
-         * target is LEFT-joined later via `c.id = cte.end_id`. Emitting the
-         * label as a separate INNER node_labels join here (a) references the
-         * not-yet-joined target alias and (b) drops the anchor row when the
-         * optional doesn't match. Instead, fold the label into the deferred
-         * target's LEFT JOIN ON as a correlated EXISTS (built below). */
+         * target is LEFT-joined later via `c.id = cte.end_id`. A separate
+         * INNER node_labels join for the label here would have two faults.
+         * (a) It references the not-yet-joined target alias. (b) It drops the
+         * anchor row when the optional does not match. Instead, fold the
+         * label into the deferred target's LEFT JOIN ON as a correlated
+         * EXISTS (built below). */
         char deferred_tgt_label_cond[512] = "";
         /* The same label conditions on the end of the walk itself
-         * (`<walk>.end_id`), for the ON of the walk's LEFT JOIN. On the end
-         * node's join alone, a walk that ends at a node without the label
-         * kept its row, with a null end node: `OPTIONAL MATCH
-         * (a)-[:T*1..2]->(c:L)` gave a null row next to its matches
-         * (GQLITE-T-0555). */
+         * (`<walk>.end_id`), for the ON of the walk's LEFT JOIN. With the
+         * conditions on the end node's join alone, a walk that ends at a node
+         * without the label kept its row, with a null end node.
+         * `OPTIONAL MATCH (a)-[:T*1..2]->(c:L)` gave a null row next to its
+         * matches (GQLITE-T-0555). */
         dynamic_buffer walk_end_cond;
         dbuf_init(&walk_end_cond);
         char walk_end_id[160];
@@ -3421,12 +3447,11 @@ skip_target_node_join: ;  /* null statement: a label may not precede a
                      cte_name, source_alias, target_alias);
 
         /* Add WHERE constraints for the CTE join using unified builder.
-         * T-0320: when the target is deferred (OPTIONAL+varlen with
-         * unbound target), the target alias isn't yet in scope —
-         * skip the end_id constraint here, and emit a target-node
-         * LEFT JOIN tied via CTE.end_id AFTER the CTE join (below).
-         * Same applies to src_deferred for OPTIONAL+varlen with
-         * unbound source. */
+         * T-0320: when the target is deferred (OPTIONAL+varlen with unbound
+         * target), the target alias is not yet in scope. Skip the end_id
+         * constraint here, and emit a target-node LEFT JOIN tied via
+         * CTE.end_id AFTER the CTE join (below). The same applies to
+         * src_deferred for OPTIONAL+varlen with unbound source. */
         char src_id_ref[256], tgt_id_ref[256];
         snprintf(src_id_ref, sizeof(src_id_ref), "%s",
                  get_node_id_ref(ctx, source_alias, source_node->variable));
@@ -3451,8 +3476,8 @@ skip_target_node_join: ;  /* null statement: a label may not precede a
             dbuf_append(&on_cond, "1=1");
         }
 
-        /* Always honor min_hops (zero-hop rows come from the CTE base case
-         * we just added; bound-1 paths are excluded if min > 1). */
+        /* Always honor min_hops. Zero-hop rows come from the CTE base case we
+         * just added. Bound-1 paths are excluded if min > 1. */
         if (min_hops >= 0) {
             dbuf_appendf(&on_cond, " AND %s.depth >= %d", edge_alias, min_hops);
         }
@@ -3461,7 +3486,7 @@ skip_target_node_join: ;  /* null statement: a label may not precede a
         if (max_hops >= 0) {
             dbuf_appendf(&on_cond, " AND %s.depth <= %d", edge_alias, max_hops);
         }
-        /* Empty interval (min > max) → unconditionally false. */
+        /* Empty interval (min > max): unconditionally false. */
         if (empty_interval) {
             dbuf_appendf(&on_cond, " AND 0");
         }
@@ -3474,7 +3499,7 @@ skip_target_node_join: ;  /* null statement: a label may not precede a
             dbuf_append(&on_cond, dbuf_get(&walk_end_cond));
         dbuf_free(&walk_end_cond);
         /* The labels of a start node that this pattern brings in
-         * (`OPTIONAL MATCH (x:L)<-[:T*]-(t)` with t bound): on the start of
+         * (`OPTIONAL MATCH (x:L)<-[:T*]-(t)` with t bound) go on the start of
          * the walk. They were not applied at all (GQLITE-T-0555). */
         if (optional && src_deferred) {
             char walk_start_id[160];
@@ -3509,10 +3534,10 @@ skip_target_node_join: ;  /* null statement: a label may not precede a
         }
         dbuf_free(&on_cond);
 
-        /* T-0320: emit deferred endpoint-node LEFT JOINs tied via the
-         * CTE row's start_id / end_id. Preserves OPTIONAL semantics:
-         * when no path matches, CTE row is NULL → endpoint node is
-         * NULL too. */
+        /* T-0320: emit deferred endpoint-node LEFT JOINs tied via the CTE
+         * row's start_id / end_id. This preserves OPTIONAL semantics: when no
+         * path matches, the CTE row is NULL, so the endpoint node is NULL
+         * too. */
         if (optional && src_deferred) {
             const char *fs0 = dbuf_get(&ctx->unified_builder->from);
             const char *js0 = dbuf_get(&ctx->unified_builder->joins);
@@ -3553,9 +3578,9 @@ skip_target_node_join: ;  /* null statement: a label may not precede a
                          strcmp(js0 + strlen(js0) - slen, suffix) == 0))) already = true;
             if (!already) {
                 /* A WHERE on the end node filters the walk, not only the end
-                 * node's join: `OPTIONAL MATCH (a)-[:T*]->(c) WHERE c.k = 1`
-                 * gave a null row for each walk that ends elsewhere
-                 * (GQLITE-T-0555). */
+                 * node's join. Before,
+                 * `OPTIONAL MATCH (a)-[:T*]->(c) WHERE c.k = 1` gave a null
+                 * row for each walk that ends elsewhere (GQLITE-T-0555). */
                 cypher_transform_record_defer_pair(ctx, edge_alias, target_alias, "end_id");
                 char tgt_cond[768];
                 snprintf(tgt_cond, sizeof(tgt_cond),
@@ -3568,22 +3593,22 @@ skip_target_node_join: ;  /* null statement: a label may not precede a
 
         return 0; /* Skip the rest of the relationship handling */
     }
-    /* Add edges table - use LEFT JOIN for optional relationships */
+    /* Add edges table, with LEFT JOIN for optional relationships */
     else {
-        /* Check if rel variable is bound from a prior WITH (alias_is_id means
-         * its "alias" is actually a column expression like _with_0.r, not a
-         * table alias). When bound, we must NOT add a new edges JOIN with that
-         * column as alias — instead, constrain endpoints to match the bound
-         * edge's source/target via subqueries. */
+        /* Check if the rel variable is bound from a prior WITH. alias_is_id
+         * means its "alias" is actually a column expression like _with_0.r,
+         * not a table alias. When it is bound, we must NOT add a new edges
+         * JOIN with that column as alias. Instead, constrain endpoints to
+         * match the bound edge's source/target via subqueries. */
         bool rel_is_bound = rel->variable &&
                             transform_var_alias_is_id(ctx->var_ctx, rel->variable);
 
         if (rel_is_bound) {
             /* Bound relationship: the edge expression edge_alias is the id of
-             * an already-selected edge. Skip the edges JOIN; node JOINs are
-             * added separately by generate_node_match. Just emit WHERE
-             * constraints that tie the endpoint node aliases to the bound
-             * edge's source/target. */
+             * an already-selected edge. Skip the edges JOIN.
+             * generate_node_match adds the node JOINs separately. Just emit
+             * WHERE constraints that tie the endpoint node aliases to the
+             * bound edge's source/target. */
             const char *graph = ctx->current_graph ? ctx->current_graph : "";
             char src_subq[256], tgt_subq[256];
             snprintf(src_subq, sizeof(src_subq),
@@ -3611,14 +3636,14 @@ skip_target_node_join: ;  /* null statement: a label may not precede a
                          src_id_ref, src_subq, tgt_id_ref, tgt_subq);
             }
             /* I-0047 P3: for OPTIONAL MATCH the bound-rel endpoint constraints
-             * are part of the optional pattern; emitting them as WHERE filters
-             * the preserved anchor row (Match7 [4], MatchWhere6 [5]: a bound
-             * rel reused in the reverse direction). Stash them to flush onto
-             * the target node's LEFT JOIN ON after the path loop. Guard: this
-             * only works when exactly *one* endpoint is fresh (the other in
-             * outer scope from a prior clause). If both are fresh, the first
-             * is CROSS-joined and over-produces (Match7 [5]); if both are
-             * bound, there's no fresh LEFT JOIN to attach to. */
+             * are part of the optional pattern. If they are emitted as WHERE,
+             * they filter the preserved anchor row (Match7 [4], MatchWhere6
+             * [5]: a bound rel reused in the reverse direction). Stash them to
+             * flush onto the target node's LEFT JOIN ON after the path loop.
+             * Guard: this only works when exactly *one* endpoint is fresh (the
+             * other in outer scope from a prior clause). If both are fresh,
+             * the first is CROSS-joined and over-produces (Match7 [5]). If
+             * both are bound, there is no fresh LEFT JOIN to attach to. */
             bool src_in_scope = source_node->variable && (
                 transform_var_is_bound(ctx->var_ctx, source_node->variable) ||
                 transform_var_alias_is_id(ctx->var_ctx, source_node->variable));
@@ -3627,10 +3652,10 @@ skip_target_node_join: ;  /* null statement: a label may not precede a
                 transform_var_alias_is_id(ctx->var_ctx, target_node->variable));
             bool exactly_one_fresh = (src_in_scope != tgt_in_scope);
             if (optional && src_in_scope && tgt_in_scope) {
-                /* Every variable of the optional pattern is bound: it brings
-                 * in nothing, so it keeps each row as it is, match or not
-                 * (`MATCH (a)-[e]->(b) OPTIONAL MATCH (a)<-[e]-(b)` dropped
-                 * the row; GQLITE-T-0552). */
+                /* Every variable of the optional pattern is bound. It brings
+                 * in nothing, so it keeps each row as it is, match or not.
+                 * `MATCH (a)-[e]->(b) OPTIONAL MATCH (a)<-[e]-(b)` dropped
+                 * the row (GQLITE-T-0552). */
             } else if (optional && exactly_one_fresh) {
                 transform_ctx_append_pending_optional_on(ctx, cond);
             } else {
@@ -3683,8 +3708,8 @@ skip_target_node_join: ;  /* null statement: a label may not precede a
                 bool td = src_deferred; src_deferred = tgt_deferred; tgt_deferred = td;
             } else if (!rel->left_arrow && !rel->right_arrow && src_deferred && !tgt_deferred) {
                 /* An undirected relationship written with its bound end on
-                 * the right: read it from that end, so both edge directions
-                 * are tried (GQLITE-T-0462; it was read as `(d)-->(a)`). */
+                 * the right. Read it from that end, so both edge directions
+                 * are tried (GQLITE-T-0462: it was read as `(d)-->(a)`). */
                 cypher_node_pattern *tn = source_node; source_node = target_node; target_node = tn;
                 const char *ta = source_alias; source_alias = target_alias; target_alias = ta;
                 src_deferred = false; tgt_deferred = true;
@@ -3698,22 +3723,22 @@ skip_target_node_join: ;  /* null statement: a label may not precede a
             /* Get proper source id reference (handles projected variables from WITH) */
             const char *source_id = get_node_id_ref(ctx, source_alias, source_node->variable);
 
-            /* Check if target node is already added (was bound by a prior MATCH).
-             * When it is, fold target_id = bound_target.id into the edge JOIN's
-             * ON clause so the OPTIONAL pattern actually constrains on the
-             * bound endpoint. Without this, the edge can match ANY target. */
+            /* Check if the target node is already added (was bound by a prior
+             * MATCH). When it is, fold target_id = bound_target.id into the edge
+             * JOIN's ON clause, so the OPTIONAL pattern actually constrains on
+             * the bound endpoint. Without this, the edge can match ANY target. */
             bool target_already_added = false;
             const char *from_str_pre = dbuf_get(&ctx->unified_builder->from);
             const char *joins_str_pre = dbuf_get(&ctx->unified_builder->joins);
             if (from_str_pre && strstr(from_str_pre, target_alias)) target_already_added = true;
             if (!target_already_added && joins_str_pre && strstr(joins_str_pre, target_alias))
                 target_already_added = true;
-            /* T-0306: when the target's alias is a cross-clause column ref
-             * (e.g. "_with_0.a" from a prior WITH projection), the substring
-             * search above misses it because FROM/JOIN holds only the CTE
+            /* T-0306: the target's alias can be a cross-clause column ref (for
+             * example "_with_0.a" from a prior WITH projection). The substring
+             * search above then misses it, because FROM/JOIN holds only the CTE
              * name ("_with_0"). Detect WITH-bound variables (VAR_KIND_PROJECTED
-             * or alias_is_id) and treat the target as already-attached so we
-             * don't emit `LEFT JOIN nodes AS _with_0.a ON _with_0.a.id = ...`. */
+             * or alias_is_id) and treat the target as already attached. We then
+             * do not emit `LEFT JOIN nodes AS _with_0.a ON _with_0.a.id = ...`. */
             if (!target_already_added && target_node->variable) {
                 transform_var *tv = transform_var_lookup(ctx->var_ctx, target_node->variable);
                 if (tv && (tv->kind == VAR_KIND_PROJECTED ||
@@ -3723,13 +3748,12 @@ skip_target_node_join: ;  /* null statement: a label may not precede a
             }
 
             /* Build the edge JOIN condition.
-             * T-0320: when src_deferred AND source-alias is NOT yet
-             * in scope, the edge JOIN's ON can't reference source_id_ref.
-             * We'll emit the source node LEFT JOIN AFTER this edge
-             * JOIN. But if a PRIOR rel handler already emitted the
-             * source's alias (as its target), then source IS in scope
-             * — emit the source constraint normally so the multi-rel
-             * chain stays connected. */
+             * T-0320: when src_deferred AND the source alias is NOT yet in
+             * scope, the edge JOIN's ON cannot reference source_id_ref. We
+             * emit the source node LEFT JOIN AFTER this edge JOIN. But a
+             * PRIOR rel handler may already have emitted the source's alias
+             * (as its target). The source then IS in scope. Emit the source
+             * constraint normally, so the multi-rel chain stays connected. */
             bool src_alias_already_in_scope = false;
             {
                 const char *fs0 = dbuf_get(&ctx->unified_builder->from);
@@ -3753,21 +3777,21 @@ skip_target_node_join: ;  /* null statement: a label may not precede a
                 }
             }
             bool effective_src_defer = src_deferred && !src_alias_already_in_scope;
-            /* A source node that is a table of this pattern and is not
-             * joined yet cannot be named in the edge's ON: join it after the
-             * edge, on the edge's source. A leading `OPTIONAL MATCH
-             * (a)<-[:R]-(b)` puts `b` here (the left arrow makes it the
-             * source), and it was "no such column" (GQLITE-T-0555). */
+            /* A source node that is a table of this pattern and is not joined
+             * yet cannot be named in the edge's ON. Join it after the edge,
+             * on the edge's source. A leading `OPTIONAL MATCH (a)<-[:R]-(b)`
+             * puts `b` here (the left arrow makes it the source), and it was
+             * "no such column" (GQLITE-T-0555). */
             if (!effective_src_defer && !src_alias_already_in_scope && !strchr(source_alias, '.') &&
                 !(source_node->variable &&
                   (transform_var_is_projected(ctx->var_ctx, source_node->variable) ||
                    transform_var_alias_is_id(ctx->var_ctx, source_node->variable))))
                 effective_src_defer = true;
-            /* An undirected relationship from a bound source to a new
-             * target matches an edge either way round: the far end is
-             * whichever end is not the source (GQLITE-T-0449; the target
-             * was always read as target_id, so only outgoing edges were
-             * found). `far_end` stands for `<edge>.target_id` below. */
+            /* An undirected relationship from a bound source to a new target
+             * matches an edge either way round. The far end is whichever end
+             * is not the source. (GQLITE-T-0449: the target was always read
+             * as target_id, so only outgoing edges were found.) `far_end`
+             * stands for `<edge>.target_id` below. */
             bool undirected_far = !rel->left_arrow && !rel->right_arrow &&
                                   !effective_src_defer && !target_already_added;
             char far_end[512];
@@ -3804,8 +3828,8 @@ skip_target_node_join: ;  /* null statement: a label may not precede a
                 }
             }
             if (first_cond) {
-                /* No bound endpoint at all (both deferred) — anchor with
-                 * a vacuous condition so subsequent AND's stay valid. */
+                /* No bound endpoint at all (both deferred). Anchor with a
+                 * vacuous condition so subsequent ANDs stay valid. */
                 dbuf_append(&edge_cond, "1=1");
             }
 
@@ -3816,7 +3840,7 @@ skip_target_node_join: ;  /* null statement: a label may not precede a
                   dbuf_appendf(&edge_cond, " AND %s.type = '%s'", edge_alias, esc ? esc : rel->type);
                   free(esc); }
             } else if (rel->types && rel->types->count > 0) {
-                /* Multiple types - generate OR conditions */
+                /* Multiple types: generate OR conditions */
                 dbuf_append(&edge_cond, " AND (");
                 for (int t = 0; t < rel->types->count; t++) {
                     if (t > 0) {
@@ -3831,10 +3855,10 @@ skip_target_node_join: ;  /* null statement: a label may not precede a
             }
 
             /* If the target node has labels, fold them into the edge JOIN
-             * condition so the edge is only matched when its target
+             * condition. The edge is then only matched when its target
              * actually has the required label(s). Otherwise the edge can
-             * match and the target node's LEFT JOIN produces NULL, leaving
-             * r non-null when the pattern shouldn't match. */
+             * match and the target node's LEFT JOIN produces NULL, which
+             * leaves r non-null when the pattern should not match. */
             const char *graph_prefix = ctx->current_graph ? ctx->current_graph : "";
             if (!target_already_added) {
                 char *alt = label_alternatives_cond(ctx, target_node, far_end);
@@ -3852,8 +3876,9 @@ skip_target_node_join: ;  /* null statement: a label may not precede a
                 }
             }
             /* Likewise for a new source node (a left arrow puts the new node
-             * there): an edge from a node without the label must not match,
-             * or each such edge leaves its own null row (GQLITE-T-0463). */
+             * there). An edge from a node without the label must not match.
+             * Otherwise each such edge leaves its own null row
+             * (GQLITE-T-0463). */
             if (effective_src_defer) {
                 char sidx[160]; snprintf(sidx, sizeof(sidx), "%s.source_id", edge_alias);
                 char *salt = label_alternatives_cond(ctx, source_node, sidx);
@@ -3888,19 +3913,18 @@ skip_target_node_join: ;  /* null statement: a label may not precede a
             }
             dbuf_free(&edge_cond);
 
-            /* T-0320: emit deferred source-node LEFT JOIN tied through
-             * the edge. Preserves OPTIONAL semantics — when the edge
-             * doesn't match, edge.source_id is NULL → source row is
-             * NULL too. Skip if the source alias is already in
-             * FROM/joins (e.g. a previous rel handler joined this
-             * node as its own target — happens in multi-rel paths
-             * like (a)-[:R]->(x)-[:R]->(y) where x's anon alias
-             * serves as both target of the first rel and source of
-             * the second). */
+            /* T-0320: emit deferred source-node LEFT JOIN tied through the
+             * edge. This preserves OPTIONAL semantics: when the edge does not
+             * match, edge.source_id is NULL, so the source row is NULL too.
+             * Skip if the source alias is already in FROM/joins, for example
+             * when a previous rel handler joined this node as its own target.
+             * This happens in multi-rel paths like (a)-[:R]->(x)-[:R]->(y),
+             * where x's anon alias serves as both target of the first rel and
+             * source of the second. */
             if (effective_src_defer) {
-                /* T-0320: record this defer pair so the WHERE handler
-                 * can push predicates into the edge JOIN's ON via a
-                 * rewritten copy (source_alias.id → edge.source_id). */
+                /* T-0320: record this defer pair, so the WHERE handler can
+                 * push predicates into the edge JOIN's ON via a rewritten
+                 * copy (source_alias.id becomes edge.source_id). */
                 cypher_transform_record_defer_pair(ctx, edge_alias, source_alias, "source_id");
                 dynamic_buffer src_cond; dbuf_init(&src_cond);
                 dbuf_appendf(&src_cond, "%s.id = %s.source_id",
@@ -3928,16 +3952,16 @@ skip_target_node_join: ;  /* null statement: a label may not precede a
             /* target_already_added still applies to the block below. */
 
             if (!target_already_added) {
-                /* T-0320: record this defer pair so the WHERE handler
-                 * can push predicates into the edge JOIN's ON via a
-                 * rewritten copy (target_alias.id → edge.target_id). */
+                /* T-0320: record this defer pair, so the WHERE handler can
+                 * push predicates into the edge JOIN's ON via a rewritten
+                 * copy (target_alias.id becomes edge.target_id). */
                 if (tgt_deferred) {
                     cypher_transform_record_defer_pair(ctx, edge_alias, target_alias,
                                                        undirected_far ? far_end : "target_id");
                 }
                 /* For OPTIONAL MATCH with labels on the target, fold the label
-                 * condition into the target node's LEFT JOIN ON clause so that
-                 * nodes without the required label produce NULLs. */
+                 * condition into the target node's LEFT JOIN ON clause. Nodes
+                 * without the required label then produce NULLs. */
                 if (has_labels(target_node)) {
                     dynamic_buffer target_cond;
                     dbuf_init(&target_cond);
@@ -4024,7 +4048,7 @@ int transform_where_clause(cypher_transform_context *ctx, ast_node *where)
                      binop->right ? ast_node_type_name(binop->right->type) : "NULL");
     }
     
-    /* Transform the WHERE expression - caller handles WHERE/AND keywords.
+    /* Transform the WHERE expression. The caller handles WHERE/AND keywords.
      * Perf review F7: the root is a top-level conjunct. */
     ctx->where_conjunct = true;
     int result = transform_expression(ctx, where);

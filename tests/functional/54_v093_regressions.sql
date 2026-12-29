@@ -2,9 +2,9 @@
 -- Test 54: regressions fixed in 0.9.3 and 0.9.4
 -- ========================================================================
 -- PURPOSE: GitHub #122-#125 and the bugs found with them (GQLITE-T-0377 to
---          GQLITE-T-0388), plus two Linux-only faults: the row-wise
+--          GQLITE-T-0388), plus two Linux-only faults. The row-wise
 --          pipeline freed strdup memory with sqlite3_free ("free(): invalid
---          pointer" with glibc), and SQLite 3.45 drops the JSON subtype
+--          pointer" with glibc). SQLite 3.45 drops the JSON subtype
 --          through CASE (nested lists in slices came back as strings).
 -- NOTE:    Assertions are hard: _assert has CHECK (ok = 1), so under
 --          `sqlite3 -bail` any failed expectation aborts the run.
@@ -16,7 +16,7 @@ SELECT '=== Test 54: 0.9.3 / 0.9.4 regressions ===' as test_section;
 
 CREATE TEMP TABLE _assert(name TEXT, ok INTEGER CHECK (ok = 1));
 
--- #122: Dijkstra reads integer weights; parallel edges keep their weights.
+-- #122: Dijkstra reads integer weights, and parallel edges keep their weights.
 SELECT cypher('CREATE (:W54 {id: "a"}), (:W54 {id: "b"}), (:W54 {id: "c"})') as setup1;
 SELECT cypher('MATCH (a:W54 {id: "a"}), (b:W54 {id: "b"}) CREATE (a)-[:L {cost: 1}]->(b)') as setup2;
 SELECT cypher('MATCH (b:W54 {id: "b"}), (c:W54 {id: "c"}) CREATE (b)-[:L {cost: 2}]->(c)') as setup3;

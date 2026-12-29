@@ -37,7 +37,7 @@ def test_extension_backend_smoke(feature_file: Path):
     outcomes = run_feature(feat, backend)
     backend.close()
     assert len(outcomes) == 1
-    # We accept pass OR fail here — the contract for v1 is that the harness
+    # We accept pass OR fail here. The contract for v1 is that the harness
     # completes without crashing and produces a verdict. Triage of the
     # extension's actual return-value semantics is GQLITE-T-0210/0211.
     assert outcomes[0].status in {"pass", "fail", "error"}, outcomes[0]

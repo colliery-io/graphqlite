@@ -3,7 +3,7 @@
  *
  * Triangle Count Algorithm Implementation
  *
- * Counts triangles each node participates in and computes local clustering coefficients.
+ * Counts the triangles of each node and computes local clustering coefficients.
  * A triangle is a set of 3 nodes that are all connected to each other.
  *
  * Algorithm: Node-iterator approach (treats graph as undirected)
@@ -90,7 +90,7 @@ graph_algo_result* execute_triangle_count(sqlite3 *db, csr_graph *cached) {
     }
 
     if (!graph) {
-        /* Empty graph - return empty result */
+        /* Empty graph: return an empty result */
         result->success = true;
         result->json_result = strdup("[]");
         return result;
@@ -142,8 +142,8 @@ graph_algo_result* execute_triangle_count(sqlite3 *db, csr_graph *cached) {
 
                 /* Check if v and w are connected (forming a triangle) */
                 if (edge_exists(graph, v, w)) {
-                    /* Found triangle (u, v, w) - count for u only here
-                     * Each triangle will be counted once per participating node */
+                    /* Found triangle (u, v, w): count it for u only here. Each
+                     * triangle will be counted once per participating node. */
                     triangles[u]++;
                 }
             }

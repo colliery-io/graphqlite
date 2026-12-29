@@ -2,8 +2,8 @@
 //!
 //! [`Connection::validate`](crate::Connection::validate) runs the scanner, the
 //! grammar and the extension's compile-time semantic checks over a query
-//! without touching the graph, and returns the outcome as data instead of an
-//! error, so a client can pre-check Cypher it is about to run.
+//! without touching the graph. It returns the outcome as data instead of an
+//! error, so a client can check Cypher before it runs it.
 
 use serde::Deserialize;
 use std::fmt;
@@ -41,7 +41,7 @@ impl fmt::Display for Diagnostic {
 pub struct ValidationResult {
     /// `true` when the query parsed and passed static validation.
     pub valid: bool,
-    /// The diagnostic that rejected the query; `None` when `valid`.
+    /// The diagnostic that rejected the query. `None` when `valid`.
     pub diagnostic: Option<Diagnostic>,
 }
 

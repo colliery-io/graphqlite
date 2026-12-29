@@ -1,9 +1,9 @@
 -- ========================================================================
 -- Test 61: map projection selectors, \u escapes, octal (GQLITE-T-0136)
 -- ========================================================================
--- PURPOSE: `n {.*}` with other items gave {"*": null, ...}; a map value's
---          `m {.*}` gave {}; the variable selector `m {x}` did not parse;
---          a boolean value came out as 1 / 0; a null base gave a map.
+-- PURPOSE: `n {.*}` with other items gave {"*": null, ...}. A map value's
+--          `m {.*}` gave {}. The variable selector `m {x}` did not parse.
+--          A boolean value came out as 1 / 0. A null base gave a map.
 -- NOTE:    Assertions are hard: _assert has CHECK (ok = 1), so under
 --          `sqlite3 -bail` any failed expectation aborts the run.
 -- ========================================================================

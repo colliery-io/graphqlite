@@ -14,7 +14,7 @@
 /* Test database handle */
 static sqlite3 *test_db = NULL;
 
-/* Setup function - create test database */
+/* Setup function: create test database */
 static int setup_set_suite(void)
 {
     /* Create in-memory database */
@@ -153,13 +153,13 @@ static void test_set_with_where(void)
 /* Test SET error conditions */
 static void test_set_error_conditions(void)
 {
-    /* Test SET without MATCH - should fail */
+    /* Test SET without MATCH: should fail */
     const char *query1 = "SET n.age = 30";
     cypher_query_result *result1 = parse_and_transform(query1);
     CU_ASSERT_PTR_NOT_NULL(result1);
     
     if (result1) {
-        /* This should fail because there's no MATCH clause */
+        /* This should fail because there is no MATCH clause */
         CU_ASSERT_TRUE(result1->has_error);
         printf("SET without MATCH correctly failed: %s\n", 
                result1->error_message ? result1->error_message : "Parse error");
@@ -266,7 +266,7 @@ static void test_set_multiple_labels(void)
     
     cypher_query_result *result = parse_and_transform(query);
     
-    /* Multiple labels in single operation not implemented yet - expect parse failure */
+    /* Multiple labels in single operation not implemented yet: expect parse failure */
     if (result == NULL) {
         printf("SET multiple labels correctly failed at parse stage (not implemented)\n");
     } else if (result->has_error) {
@@ -306,7 +306,7 @@ static void test_set_label_without_match(void)
     CU_ASSERT_PTR_NOT_NULL(result);
     
     if (result) {
-        /* This should fail - no variable binding */
+        /* This should fail: no variable binding */
         CU_ASSERT_TRUE(result->has_error);
         printf("SET label without MATCH correctly failed: %s\n", 
                result->error_message ? result->error_message : "Unknown error");

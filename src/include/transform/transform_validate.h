@@ -1,8 +1,8 @@
 /* Compile-time argument-type validation pass.
  *
  * Catches openCypher's compile-time SyntaxError/TypeError class of errors
- * that the grammar accepts but the spec rejects — e.g. `RETURN NOT 1`,
- * `RETURN 'a' AND true`, etc.
+ * that the grammar accepts but the spec rejects. Examples are `RETURN NOT 1`
+ * and `RETURN 'a' AND true`.
  *
  * Run AFTER the AST is built and BEFORE transform/SQL generation. If the
  * query contains a static type violation, returns -1 and sets

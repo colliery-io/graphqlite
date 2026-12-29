@@ -28,7 +28,7 @@
 #define EMIT_MM(s) do { append_sql(ctx, "substr("); EMIT_TIME_BASE(s); append_sql(ctx, ", 4, 2)"); } while(0)
 #define EMIT_SS(s) do { append_sql(ctx, "substr("); EMIT_TIME_BASE(s); append_sql(ctx, ", 7, 2)"); } while(0)
 
-/* Transform timestamp() function - current Unix timestamp in milliseconds */
+/* Transform timestamp() function: current Unix timestamp in milliseconds */
 int transform_timestamp_function(cypher_transform_context *ctx, cypher_function_call *func_call)
 {
     CYPHER_DEBUG("Transforming timestamp() function");
@@ -48,9 +48,9 @@ int transform_timestamp_function(cypher_transform_context *ctx, cypher_function_
 }
 
 /* Transform date() function
- * date() - current date
- * date(string) - parse ISO date string
- * date({year, month, day}) - construct from map components
+ * date(): current date
+ * date(string): parse ISO date string
+ * date({year, month, day}): construct from map components
  */
 int transform_date_function(cypher_transform_context *ctx, cypher_function_call *func_call)
 {
@@ -59,7 +59,7 @@ int transform_date_function(cypher_transform_context *ctx, cypher_function_call 
     if (func_call->args && func_call->args->count > 0) {
         ast_node *arg = func_call->args->items[0];
         if (arg->type == AST_NODE_MAP) {
-            /* date({...}) — openCypher supports several map shapes:
+            /* date({...}): openCypher supports several map shapes:
              *   {year, month, day}
              *   {year, month}            (defaults day=1)
              *   {year}                   (defaults month=1, day=1)
@@ -70,9 +70,9 @@ int transform_date_function(cypher_transform_context *ctx, cypher_function_call 
              *   {year, quarter}          (defaults dayOfQuarter=1)
              *
              * We emit one SQL expression that handles all of these by
-             * inspecting which keys are present in the JSON. The expression
-             * is the body of a CASE: precedence is week > ordinalDay >
-             * quarter > month/day (since each precludes the others). */
+             * inspecting which keys are present in the JSON. The expression is
+             * the body of a CASE. Precedence is week > ordinalDay > quarter >
+             * month/day (since each precludes the others). */
             cypher_map *map = (cypher_map *)arg;
             bool has_week = false, has_ordinal = false, has_quarter = false;
             bool has_date_key = false, has_datetime_key = false;
@@ -89,8 +89,8 @@ int transform_date_function(cypher_transform_context *ctx, cypher_function_call 
             }
 
             /* When the map carries a `date` / `datetime` base value (used to
-             * project from another temporal), delegate to the C composer
-             * which inherits unspecified components from the base. */
+             * project from another temporal), delegate to the C composer, which
+             * inherits unspecified components from the base. */
             if (has_date_key || has_datetime_key) {
                 append_sql(ctx, "_gql_date_compose(");
                 const char *keys[] = {"year","month","day","week","dayOfWeek",
@@ -195,9 +195,9 @@ int transform_date_function(cypher_transform_context *ctx, cypher_function_call 
 }
 
 /* Transform time() function
- * time() - current time
- * time(string) - parse ISO time string
- * time({hour, minute, second}) - construct from map
+ * time(): current time
+ * time(string): parse ISO time string
+ * time({hour, minute, second}): construct from map
  */
 static int transform_time_function_inner(cypher_transform_context *ctx, cypher_function_call *func_call)
 {
@@ -209,12 +209,12 @@ static int transform_time_function_inner(cypher_transform_context *ctx, cypher_f
     if (func_call->args && func_call->args->count > 0) {
         ast_node *arg = func_call->args->items[0];
         if (arg->type == AST_NODE_MAP) {
-            /* localtime/time({hour, minute, second?, [ns/us/ms]}) → emit the
-             * right-precision format string. The fractional value is the
-             * TOTAL nanosecond count summed across millisecond + microsecond
-             * + nanosecond fields, then truncated to the highest precision
-             * the input declared. time() (not localtime) appends a Z suffix
-             * or explicit timezone. */
+            /* localtime/time({hour, minute, second?, [ns/us/ms]}): emit the
+             * format string with the right precision. The fractional value is
+             * the TOTAL nanosecond count summed across the millisecond +
+             * microsecond + nanosecond fields. It is then truncated to the
+             * highest precision that the input declared. time() (not localtime)
+             * appends a Z suffix or explicit timezone. */
             cypher_map *map = (cypher_map *)arg;
             bool has_second=false, has_ms=false, has_us=false, has_ns=false;
             bool has_time_key=false, has_dt_key=false, has_ldt_key=false, has_lt_key=false;
@@ -232,8 +232,9 @@ static int transform_time_function_inner(cypher_transform_context *ctx, cypher_f
                     else if (strcasecmp(p->key, "localtime") == 0) has_lt_key = true;
                 }
             }
-            /* Base-value projection: time({time: t, …}) / localtime({…}) — delegate
-             * to _gql_time_compose which inherits unspecified components. */
+            /* Base-value projection: time({time: t, …}) / localtime({…}).
+             * Delegate to _gql_time_compose, which inherits unspecified
+             * components. */
             if (has_time_key || has_dt_key || has_ldt_key || has_lt_key) {
                 append_sql(ctx, "_gql_time_compose(");
                 const char *keys[] = {"hour","minute","second","millisecond","microsecond","nanosecond","timezone"};
@@ -252,7 +253,7 @@ static int transform_time_function_inner(cypher_transform_context *ctx, cypher_f
                     append_sql(ctx, "), '$.%s')", base_keys[i]);
                 }
                 /* drop_region=1: a Cypher time/localtime never carries a named
-                 * zone — keep only the offset (Temporal3 [3]). */
+                 * zone, so keep only the offset (Temporal3 [3]). */
                 append_sql(ctx, ", 1)");
                 return 0;
             }
@@ -290,7 +291,7 @@ static int transform_time_function_inner(cypher_transform_context *ctx, cypher_f
             }
             append_sql(ctx, ")");
             if (!is_localtime) {
-                /* time() with no timezone → 'Z'; else verbatim or [Name]. */
+                /* time() with no timezone gets 'Z', else verbatim or [Name]. */
                 append_sql(ctx, " || (CASE "
                                  "WHEN json_extract(json(");
                 if (transform_expression(ctx, arg) < 0) return -1;
@@ -312,10 +313,10 @@ static int transform_time_function_inner(cypher_transform_context *ctx, cypher_f
             }
             append_sql(ctx, ")");
         } else {
-            /* time(string) / localtime(string): preserve verbatim so tz +
-             * sub-second precision survive (SQLite's time() drops both).
-             * For time() (not localtime), the value is tz-aware — if the
-             * source string has no tz suffix, append 'Z' (UTC default) so
+            /* time(string) / localtime(string): preserve verbatim so that tz +
+             * sub-second precision survive (SQLite's time() drops both). For
+             * time() (not localtime), the value is tz-aware. If the source
+             * string has no tz suffix, append 'Z' (UTC default), so that
              * downstream temporal-diff code applies tz consistently. */
             if (!is_localtime) {
                 /* Normalize to canonical form and append 'Z' if no tz. */
@@ -339,32 +340,31 @@ static int transform_time_function_inner(cypher_transform_context *ctx, cypher_f
 }
 
 /* Transform datetime() / localdatetime() function
- * datetime() - current datetime
- * datetime(string) - parse ISO datetime string
- * datetime({year, month, day, hour, minute, second}) - construct from map
+ * datetime(): current datetime
+ * datetime(string): parse ISO datetime string
+ * datetime({year, month, day, hour, minute, second}): construct from map
  */
 static int transform_datetime_function_inner(cypher_transform_context *ctx, cypher_function_call *func_call)
 {
     CYPHER_DEBUG("Transforming datetime() function");
 
-    /* datetime() emits a `Z` (UTC) suffix or explicit timezone; localdatetime()
-     * never does. We pick the right behavior based on the original function
-     * name. */
+    /* datetime() emits a `Z` (UTC) suffix or explicit timezone. localdatetime()
+     * never does. We pick the right behavior from the original function name. */
     bool is_local = (func_call->function_name &&
                      strcasecmp(func_call->function_name, "localdatetime") == 0);
 
     if (func_call->args && func_call->args->count > 0) {
         ast_node *arg = func_call->args->items[0];
         if (arg->type == AST_NODE_MAP) {
-            /* localdatetime/datetime({...}): emit the precise format TCK
-             * expects, which depends on the highest-precision sub-second
-             * field present (nanosecond > microsecond > millisecond > none)
-             * and whether second is present at all (else format ends at
-             * "HH:MM"). Date portion uses the same calendar variants the
-             * `date()` map constructor supports.
+            /* localdatetime/datetime({...}): emit the precise format that the
+             * TCK expects. It depends on the highest-precision sub-second field
+             * present (nanosecond > microsecond > millisecond > none). It also
+             * depends on whether second is present at all (else the format ends
+             * at "HH:MM"). The date portion uses the same calendar variants
+             * that the `date()` map constructor supports.
              *
-             * We do this by inspecting the map AST keys at compile time so
-             * the generated SQL has a fixed printf format. This avoids
+             * We do this by inspecting the map AST keys at compile time, so
+             * that the generated SQL has a fixed printf format. This avoids
              * deep CASE expressions at runtime. */
             cypher_map *map = (cypher_map *)arg;
             /* datetime({epochMillis: ms}) and datetime({epochSeconds: s [,
@@ -421,8 +421,9 @@ static int transform_datetime_function_inner(cypher_transform_context *ctx, cyph
                 }
             }
 
-            /* Map carries projection from another temporal — combine via
-             * date+time composers. The C helpers handle inherited components. */
+            /* The map carries a projection from another temporal. Combine with
+             * the date+time composers. The C helpers handle inherited
+             * components. */
             if (has_date_key || has_time_key || has_dt_key || has_ldt_key) {
                 append_sql(ctx, "(");
                 size_t date_sql_start = ctx->sql_size;
@@ -466,8 +467,8 @@ static int transform_datetime_function_inner(cypher_transform_context *ctx, cyph
                     if (transform_expression(ctx, arg) < 0) { free(date_sql); return -1; }
                     append_sql(ctx, "), '$.%s')", base_keys[i]);
                 }
-                /* drop_region=0: datetime keeps the named-zone suffix; then
-                 * the date, so a named zone resolves at it. */
+                /* drop_region=0: datetime keeps the named-zone suffix. The date
+                 * follows, so that a named zone resolves at it. */
                 append_sql(ctx, ", 0, %s))", (date_sql && !is_local) ? date_sql : "NULL");
                 free(date_sql);
                 return 0;
@@ -479,11 +480,11 @@ static int transform_datetime_function_inner(cypher_transform_context *ctx, cyph
              * format. */
             const char *time_fmt_in_sql;
             int frac_divisor = 0;
-            /* These are inserted into the SQL via append_sql's `%s` arg, so
-             * the `%`s here are taken literally and end up in the SQL where
-             * SQLite's `printf()` will interpret them. The fractional value
-             * is the total nanosecond count across ns/us/ms, then divided
-             * to the chosen precision. */
+            /* These are inserted into the SQL through the `%s` arg of
+             * append_sql. The `%`s here are thus taken literally and appear in
+             * the SQL, where SQLite's `printf()` interprets them. The
+             * fractional value is the total nanosecond count across ns/us/ms,
+             * then divided to the chosen precision. */
             if (has_ns)        { time_fmt_in_sql = "'T%02d:%02d:%02d.%09d'"; frac_divisor = 1; }
             else if (has_us)   { time_fmt_in_sql = "'T%02d:%02d:%02d.%06d'"; frac_divisor = 1000; }
             else if (has_ms)   { time_fmt_in_sql = "'T%02d:%02d:%02d.%03d'"; frac_divisor = 1000000; }
@@ -566,11 +567,12 @@ static int transform_datetime_function_inner(cypher_transform_context *ctx, cyph
              *     verbatim, named like 'Europe/Stockholm' wrapped in [...])
              *   - else 'Z' for UTC. */
             if (!is_local) {
-                /* tz suffix: explicit offset verbatim; named zone gets
-                 * '<offset>[Name]' with DST-aware offset via C helper. The
-                 * date passed to _gql_tz_offset_for is composed from the
-                 * full map so ordinalDay/week/quarter inputs resolve to
-                 * the right calendar month before DST lookup. */
+                /* tz suffix: an explicit offset stays verbatim. A named zone
+                 * gets '<offset>[Name]', and the C helper computes the
+                 * DST-aware offset. The date passed to _gql_tz_offset_for is
+                 * composed from the full map, so that ordinalDay/week/quarter
+                 * inputs resolve to the right calendar month before the DST
+                 * lookup. */
                 append_sql(ctx, " || (CASE "
                                  "WHEN json_extract(json(");
                 if (transform_expression(ctx, arg) < 0) return -1;
@@ -597,9 +599,9 @@ static int transform_datetime_function_inner(cypher_transform_context *ctx, cyph
                     if (transform_expression(ctx, arg) < 0) return -1;
                     append_sql(ctx, "), '$.%s')", dkeys2[i]);
                 }
-                /* base_date / base_datetime — null here for the legacy path.
-                 * Then the wall-clock time: the offset on a daylight-saving
-                 * day depends on the hour (Temporal10 [8]). */
+                /* base_date / base_datetime: null here for the legacy path.
+                 * Then the wall-clock time: the offset on a daylight-saving day
+                 * depends on the hour (Temporal10 [8]). */
                 append_sql(ctx, ", NULL, NULL), COALESCE(json_extract(json(");
                 if (transform_expression(ctx, arg) < 0) return -1;
                 append_sql(ctx, "), '$.hour'), 0), COALESCE(json_extract(json(");
@@ -612,10 +614,10 @@ static int transform_datetime_function_inner(cypher_transform_context *ctx, cyph
             }
             append_sql(ctx, ")");
         } else {
-            /* datetime/localdatetime(string|value): normalize via the C helper
-             * which canonicalizes date and time portions (week date, ordinal,
-             * basic vs extended). Then for datetime() add 'Z' if no tz; for
-             * localdatetime() strip any tz. */
+            /* datetime/localdatetime(string|value): normalize with the C
+             * helper, which canonicalizes date and time portions (week date,
+             * ordinal, basic vs extended). Then for datetime() add 'Z' if there
+             * is no tz. For localdatetime() strip any tz. */
             if (is_local) {
                 append_sql(ctx, "_gql_strip_tz(_gql_normalize_datetime(");
                 if (transform_expression(ctx, arg) < 0) return -1;
@@ -636,8 +638,8 @@ static int transform_datetime_function_inner(cypher_transform_context *ctx, cyph
 }
 
 /* Transform duration() function
- * duration(string) - parse ISO 8601 duration string like 'P1Y2M3DT4H5M6S'
- * duration({years, months, days, hours, minutes, seconds}) - construct from map
+ * duration(string): parse ISO 8601 duration string like 'P1Y2M3DT4H5M6S'
+ * duration({years, months, days, hours, minutes, seconds}): construct from map
  *
  * Stored as SQLite modifier string for use with date/time arithmetic:
  * '+N years', '+N months', '+N days', '+N hours', '+N minutes', '+N seconds'
@@ -656,9 +658,9 @@ int transform_duration_function(cypher_transform_context *ctx, cypher_function_c
     ast_node *arg = func_call->args->items[0];
     if (arg->type == AST_NODE_MAP) {
         /* duration({years, months, weeks, days, hours, minutes, seconds,
-         *           milliseconds, microseconds, nanoseconds}) — delegate to
-         * the C composer which handles fractional cascade and produces the
-         * canonical Duration JSON with `_iso8601`. */
+         *           milliseconds, microseconds, nanoseconds}):
+         * delegate to the C composer, which handles fractional cascade and
+         * produces the canonical Duration JSON with `_iso8601`. */
         append_sql(ctx, "json(_gql_duration_compose(");
         const char *keys[] = {"years","months","weeks","days","hours",
                               "minutes","seconds","milliseconds",
@@ -671,7 +673,7 @@ int transform_duration_function(cypher_transform_context *ctx, cypher_function_c
         }
         append_sql(ctx, "))");
     } else {
-        /* duration('P…') — parse ISO 8601 string. */
+        /* duration('P…'): parse ISO 8601 string. */
         append_sql(ctx, "json(_gql_duration_parse_iso(");
         if (transform_expression(ctx, arg) < 0) return -1;
         append_sql(ctx, "))");
@@ -711,7 +713,7 @@ static int transform_datetime_from_epoch_function_inner(cypher_transform_context
         if (transform_expression(ctx, func_call->args->items[0]) < 0) return -1;
         append_sql(ctx, " AS INTEGER) %% 1000), -3) END || 'Z')");
     } else {
-        /* datetime.fromEpoch(seconds[, nanoseconds]) → ISO-8601 UTC. */
+        /* datetime.fromEpoch(seconds[, nanoseconds]) gives ISO-8601 UTC. */
         append_sql(ctx, "(strftime('%%Y-%%m-%%dT%%H:%%M:%%S', ");
         if (transform_expression(ctx, func_call->args->items[0]) < 0) return -1;
         append_sql(ctx, ", 'unixepoch')");
@@ -732,8 +734,8 @@ static int transform_datetime_from_epoch_function_inner(cypher_transform_context
 /* Transform date.truncate(unit, temporal)
  * Truncates a temporal value to the specified unit.
  */
-/* Forward declaration — implementation lives below with the datetime/time
- * truncate helpers so all units share one source of truth. */
+/* Forward declaration. The implementation is below with the datetime/time
+ * truncate helpers, so that all units share one source of truth. */
 static int emit_truncate_date_portion(cypher_transform_context *ctx,
                                        ast_node *unit, ast_node *src, ast_node *map);
 
@@ -762,7 +764,7 @@ static int emit_map_or_empty(cypher_transform_context *ctx, ast_node *map) {
     return 0;
 }
 
-/* Emit date portion (YYYY-MM-DD) — same logic as date.truncate. */
+/* Emit date portion (YYYY-MM-DD), with the same logic as date.truncate. */
 static int emit_truncate_date_portion(cypher_transform_context *ctx,
                                        ast_node *unit, ast_node *src, ast_node *map) {
     append_sql(ctx, "CASE "); EMIT(unit);
@@ -808,8 +810,8 @@ static int emit_truncate_date_portion(cypher_transform_context *ctx,
      * Let wy_start(d) = date(strftime('%Y-01-04', th(d)),
      *                        '-' || ((dow(strftime('%Y-01-04', th(d)))+6)%7) || ' days')
      */
-    /* weekYear with no day override → Monday of ISO week 1.
-     * weekYear with {day: N}    → <weekYear>-01-N (day-of-month). */
+    /* weekYear with no day override: Monday of ISO week 1.
+     * weekYear with {day: N}: <weekYear>-01-N (day-of-month). */
     append_sql(ctx, " WHEN 'weekYear' THEN CASE WHEN json_extract(");
     if (emit_map_or_empty(ctx, map)<0) return -1;
     append_sql(ctx, ", '$.day') IS NOT NULL THEN printf('%%04d-01-%%02d', "
@@ -824,7 +826,8 @@ static int emit_truncate_date_portion(cypher_transform_context *ctx,
     append_sql(ctx, ", '-' || ((CAST(strftime('%%w', "); EMIT(src);
     append_sql(ctx, ") AS INTEGER)+6)%%7) || ' days', '+3 days'))) AS INTEGER)+6)%%7) || ' days') END");
 
-    /* Other units (hour, minute, second, ms, us, ns, day) — preserve calendar date */
+    /* Other units (hour, minute, second, ms, us, ns, day): preserve the
+     * calendar date */
     append_sql(ctx, " ELSE date("); EMIT(src); append_sql(ctx, ") END");
     return 0;
 }
@@ -851,9 +854,9 @@ static int emit_truncate_date_portion(cypher_transform_context *ctx,
 #define EMIT_SS(s) do { append_sql(ctx, "substr("); EMIT_TIME_BASE(s); append_sql(ctx, ", 7, 2)"); } while(0)
 
 /* Emit the time portion (HH:MM[:SS[.fff]]).
- *  - For 'date'-like units when map has no 'nanosecond' override → '00:00'.
- *  - For sub-second units → include fractional part.
- *  - When ns_override present, always pad to 9 fractional digits.
+ *  - For 'date'-like units when map has no 'nanosecond' override: '00:00'.
+ *  - For sub-second units: include the fractional part.
+ *  - When ns_override is present, always pad to 9 fractional digits.
  * The output never includes the 'T' separator. */
 static int emit_truncate_time_portion(cypher_transform_context *ctx,
                                        ast_node *unit, ast_node *src, ast_node *map) {
@@ -863,7 +866,7 @@ static int emit_truncate_time_portion(cypher_transform_context *ctx,
     append_sql(ctx, "CASE "); EMIT(unit);
 
     /* DATELIKE units (millennium, century, decade, year, weekYear, quarter,
-     *                  month, week, day) → no time component. */
+     * month, week, day): no time component. */
     const char *date_units[] = {"millennium","century","decade","year","weekYear",
                                 "quarter","month","week","day", NULL};
     for (int i = 0; date_units[i]; i++) {
@@ -961,26 +964,28 @@ static int emit_truncate_time_portion(cypher_transform_context *ctx,
 }
 
 /* After emit_truncate_time_portion, normalize redundant fractional zeros so
+ * that
  *   '12:31:14.645000000' → '12:31:14.645'
  *   '12:31:14.645876000' → '12:31:14.645876'
  *   '12:31:14.000000000' → '12:31:14'
- * Only when sub-second is trailing-zero-padded (i.e., not for ns_override case
- * which we kept explicit). Implemented by rtrim('.0').
+ * Only when sub-second is trailing-zero-padded (that is, not for the
+ * ns_override case, which we kept explicit). Implemented by rtrim('.0').
  *
- * To preserve override outputs verbatim (e.g., '.000000002'), we only trim
- * when the unit is not 'second' and not paired with an override. Simpler
+ * To preserve override outputs verbatim (for example '.000000002'), we only
+ * trim when the unit is not 'second' and not paired with an override. Simpler
  * approach: trim trailing zeros, then trim a trailing '.'.
  */
 static int emit_trim_trailing_zeros(cypher_transform_context *ctx) {
-    /* wrap the previously-emitted time expression in:
+    /* To trim, wrap the previously emitted time expression in:
      *   CASE WHEN x LIKE '%.%' THEN rtrim(rtrim(x, '0'), '.') ELSE x END
-     * To do this, we need to refer to the expression twice — caller should
-     * have wrapped it in a CTE or repeated. We instead emit it as a noop here
-     * and rely on the explicit ns_override handling in emit_truncate_time_portion
-     * to avoid producing trailing zeros that need trimming.
+     * That form refers to the expression twice, so the caller should have
+     * wrapped it in a CTE or repeated it. This function emits nothing instead.
+     * It relies on the explicit ns_override handling in
+     * emit_truncate_time_portion to avoid producing trailing zeros that need
+     * trimming.
      *
-     * (See unit-specific cases above — they pad to exact ms/us/ns widths
-     *  intentionally; subsequent post-processing is a separate phase.)
+     * (See the unit-specific cases above. They intentionally pad to exact
+     * ms/us/ns widths. Subsequent post-processing is a separate phase.)
      */
     (void)ctx;
     return 0;
@@ -994,7 +999,7 @@ static int emit_trim_trailing_zeros(cypher_transform_context *ctx) {
  *  - Else preserve src tz (_gql_extract_tz(src)), defaulting to 'Z'.
  */
 static int emit_truncate_tz_portion(cypher_transform_context *ctx, ast_node *src, ast_node *map) {
-    /* Known named tz → offset (rough; ignores DST). */
+    /* Maps a known named tz to its offset (rough: ignores DST). */
     append_sql(ctx, "CASE WHEN json_extract(");
     if (emit_map_or_empty(ctx, map)<0) return -1;
     append_sql(ctx, ", '$.timezone') IS NOT NULL THEN CASE WHEN instr(json_extract(");
@@ -1115,8 +1120,8 @@ int transform_duration_in_function(cypher_transform_context *ctx, cypher_functio
         return -1;
     }
 
-    /* All variants delegate to a dedicated C helper that knows the
-     * mixed-type rules (e.g. inDays of a localtime returns PT0S). */
+    /* All variants delegate to a dedicated C helper that knows the mixed-type
+     * rules (for example, inDays of a localtime returns PT0S). */
     bool in_seconds = strcasecmp(func_call->function_name, "duration.inSeconds") == 0 ||
                       strcasecmp(func_call->function_name, "durationInSeconds") == 0;
     bool in_days    = strcasecmp(func_call->function_name, "duration.inDays") == 0 ||
@@ -1130,7 +1135,7 @@ int transform_duration_in_function(cypher_transform_context *ctx, cypher_functio
     if (transform_expression(ctx, func_call->args->items[1]) < 0) return -1;
     append_sql(ctx, "))");
     return 0;
-    /* Dead code below — old SQL-based variant kept for reference. */
+    /* Dead code below: old SQL-based variant kept for reference. */
     if (in_seconds) {
         /* Total elapsed nanoseconds as a PT-form Duration. The C helper
          * formats hours/minutes/seconds and populates accessor fields. */
@@ -1159,8 +1164,8 @@ int transform_duration_in_function(cypher_transform_context *ctx, cypher_functio
         if (transform_expression(ctx, func_call->args->items[1]) < 0) return -1;
         append_sql(ctx, ") / 86400000000000, 'seconds', 0, 'nanosecondsOfSecond', 0)");
     } else {
-        /* duration.inMonths — approximate: total_days / 30.44. Renders as
-         * PnYnM (or 'PT0S' when zero months). */
+        /* duration.inMonths, approximate: total_days / 30.44. Renders as PnYnM
+         * (or 'PT0S' when zero months). */
         append_sql(ctx, "json_object('_iso8601', "
             "(CASE WHEN CAST(_gql_temporal_diff_ns(");
         if (transform_expression(ctx, func_call->args->items[0]) < 0) return -1;
@@ -1201,14 +1206,14 @@ int transform_duration_in_function(cypher_transform_context *ctx, cypher_functio
 }
 
 /* Transform temporal arithmetic functions
- * dateAdd(temporal, duration_map) - add duration components to a date/datetime
- * dateSub(temporal, duration_map) - subtract duration components
+ * dateAdd(temporal, duration_map): add duration components to a date/datetime
+ * dateSub(temporal, duration_map): subtract duration components
  *
  * Example: dateAdd('2024-01-15', {days: 30, months: 2})
  * → datetime('2024-01-15', '+2 months', '+30 days')
  *
- * This is the functional form of `date + duration` since operator overloading
- * for temporal types is not feasible at transform time (can't detect types).
+ * This is the functional form of `date + duration`. Operator overloading for
+ * temporal types is not feasible at transform time (it cannot detect types).
  */
 int transform_date_add_function(cypher_transform_context *ctx, cypher_function_call *func_call)
 {

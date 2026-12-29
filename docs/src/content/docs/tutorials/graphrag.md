@@ -2,25 +2,25 @@
 title: Building a GraphRAG System
 ---
 
-This tutorial builds a complete Graph Retrieval-Augmented Generation (GraphRAG) system by combining GraphQLite with [sqlite-vec](https://github.com/asg017/sqlite-vec) for vector search and [sentence-transformers](https://www.sbert.net/) for text embeddings.
+In this tutorial you build a complete Graph Retrieval-Augmented Generation (GraphRAG) system. It combines GraphQLite with [sqlite-vec](https://github.com/asg017/sqlite-vec) for vector search and [sentence-transformers](https://www.sbert.net/) for text embeddings.
 
-GraphRAG enriches standard vector retrieval with graph traversal — finding not just semantically similar passages, but also the entities they mention and the graph neighbourhood around those entities. The result is richer, more contextual input for language models.
+GraphRAG adds graph traversal to standard vector retrieval. It finds semantically similar passages, the entities that they mention, and the graph neighbourhood around those entities. Thus the language model gets input with more context.
 
 > **Note**: This tutorial requires additional dependencies beyond GraphQLite itself. The complete working example with HotpotQA multi-hop reasoning is in `examples/llm-graphrag/`.
 
 ## What is GraphRAG?
 
-Traditional RAG:
+Traditional RAG has these steps:
 1. Embed the query
 2. Find the most similar document chunks by vector distance
 3. Send those chunks to the LLM
 
-GraphRAG adds:
+GraphRAG adds these steps:
 4. Extract entities mentioned in the retrieved chunks
 5. Traverse the knowledge graph to find related entities
 6. Include the graph neighbourhood as additional context
 
-This matters when answers require connecting information across multiple documents — "Who co-authored papers with the researcher who invented Word2Vec?" requires knowing both the entity graph (researchers, papers) and the text content of specific chunks.
+This is important when an answer needs information from multiple documents. For example, "Who co-authored papers with the researcher who invented Word2Vec?" needs both the entity graph (researchers, papers) and the text content of specific chunks.
 
 ```
 User query: "What work influenced the Transformer architecture?"
@@ -51,7 +51,7 @@ pip install graphqlite sentence-transformers sqlite-vec spacy
 python -m spacy download en_core_web_sm
 ```
 
-Verify:
+Make sure that all dependencies are available:
 
 ```python
 import graphqlite, sqlite_vec, spacy
@@ -61,7 +61,7 @@ print("All dependencies available")
 
 ## Step 1: Document Ingestion Helpers
 
-Define the data structures and chunking logic:
+Define the data structures and the code that splits documents into chunks:
 
 ```python
 from __future__ import annotations
@@ -279,7 +279,7 @@ Graph algorithms improve retrieval quality in several ways.
 
 ### PageRank for entity importance
 
-Entities that are heavily co-mentioned across documents are likely central to the corpus topics. Use PageRank to weight entity importance during retrieval.
+If many documents mention the same entities together, those entities are probably central to the topics of the corpus. Use PageRank to weight entity importance during retrieval.
 
 ```python
 def get_important_entities(g: Graph, top_k: int = 20) -> List[str]:
@@ -325,7 +325,7 @@ def graphrag_retrieve_ranked(
 
 ### Community detection for topic-aware retrieval
 
-Detect research clusters to route queries to the right part of the graph:
+Detect research clusters, so that you can send queries to the correct part of the graph:
 
 ```python
 def get_entity_communities(g: Graph) -> dict[str, int]:
@@ -440,7 +440,7 @@ The `examples/llm-graphrag/` directory contains a complete production-grade impl
 
 - Ingests the HotpotQA multi-hop reasoning dataset
 - Uses Ollama for local LLM inference (no API keys required)
-- Demonstrates multi-hop question answering where the answer requires connecting information across multiple documents
+- Shows multi-hop question answering, where the answer needs information from multiple documents
 
 ```bash
 cd examples/llm-graphrag
@@ -457,11 +457,11 @@ uv run python rag.py
 
 The ingest script builds a graph of ~10,000 Wikipedia article chunks with entity co-occurrence relationships. The rag script accepts questions and returns answers with citations.
 
-For a deeper discussion of when to use GraphRAG vs plain RAG, graph schema design trade-offs, and embedding model selection, see the [Architecture explanation](../../explanation/architecture/).
+For more about when to use GraphRAG or plain RAG, graph schema design trade-offs, and embedding model selection, see the [Architecture explanation](../../explanation/architecture/).
 
 ## Next Steps
 
-- [Graph Analytics](../graph-analytics/) — Deep dive into PageRank, community detection, and other algorithms used here
+- [Graph Analytics](../graph-analytics/) — PageRank, community detection, and other algorithms used here, in detail
 - [Graph Algorithms Reference](../../reference/algorithms/) — Full algorithm parameter documentation
 - [Python API Reference](../../reference/python-api/) — `Graph`, `Connection`, and `GraphManager` API
-- [Use with Other Extensions](../../how-to/other-extensions/) — Loading sqlite-vec alongside GraphQLite
+- [Use with Other Extensions](../../how-to/other-extensions/) — How to load sqlite-vec with GraphQLite

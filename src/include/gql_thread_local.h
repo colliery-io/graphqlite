@@ -1,9 +1,9 @@
 /*
- * gql_thread_local.h — thread-local storage qualifier.
+ * gql_thread_local.h: thread-local storage qualifier.
  *
- * A handful of transform/executor helpers return pointers into static
- * scratch buffers (alias names, temporary identifiers). Making those
- * buffers thread-local keeps two connections on different threads from
+ * Some transform/executor helpers return pointers into static scratch
+ * buffers (alias names, temporary identifiers). Making those buffers
+ * thread-local keeps two connections on different threads from
  * overwriting each other's scratch text (perf review, "shared static
  * buffers in the transform layer").
  */

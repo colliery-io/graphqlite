@@ -6,7 +6,7 @@ enum CypherTokens {
     /* Special tokens */
     END_OF_INPUT = 0,
     
-    /* Keywords - values from 258 onwards to avoid conflicts with single chars */
+    /* Keywords. Values start from 258 to avoid conflicts with single chars */
     ALL = 258,
     ALLSHORTESTPATHS,
     ANALYZE,

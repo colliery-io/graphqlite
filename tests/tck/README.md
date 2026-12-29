@@ -29,7 +29,7 @@ Each check is strict (GQLITE-T-0429):
 - "The result should be empty": no rows, and no error.
 - Errors: the class (`SyntaxError`, `TypeError`, ...) and the detail
   (`UndefinedVariable`, ...). The worker reads the class from the start of
-  the engine's message, or `SyntaxError` for a parse error; it does not guess
+  the engine's message, or `SyntaxError` for a parse error. It does not guess
   from words in the message.
 - Side effects: `+nodes`, `-nodes`, `+relationships`, `-relationships`,
   `+labels`, `-labels`, `+properties` and `-properties`, from the difference
@@ -55,9 +55,9 @@ JSON written to `build/tck-results.json` (one record per scenario):
 }
 ```
 
-`status` is `skipped` when the scenario uses a step the harness doesn't
-yet understand or a value form the comparator can't decode — never crash
-on unknown vocabulary.
+`status` is `skipped` when the scenario uses a step the harness does not
+yet understand or a value form the comparator cannot decode. The harness must
+never crash on unknown vocabulary.
 
 ## Debug noise
 

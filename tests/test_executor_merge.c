@@ -15,7 +15,7 @@
 /* Test database handle */
 static sqlite3 *test_db = NULL;
 
-/* Setup function - create test database */
+/* Setup function: create test database */
 static int setup_executor_merge_suite(void)
 {
     /* Create in-memory database for testing */
@@ -78,7 +78,7 @@ static void test_merge_create_node(void)
     CU_ASSERT_PTR_NOT_NULL(executor);
 
     if (executor) {
-        /* MERGE should create the node since it doesn't exist */
+        /* MERGE should create the node since it does not exist */
         const char *merge_query = "MERGE (n:MergeTest {name: 'Alice'})";
         cypher_result *result = cypher_executor_execute(executor, merge_query);
         CU_ASSERT_PTR_NOT_NULL(result);
@@ -163,7 +163,7 @@ static void test_merge_on_create_set(void)
     CU_ASSERT_PTR_NOT_NULL(executor);
 
     if (executor) {
-        /* MERGE with ON CREATE SET - node doesn't exist, should create and set property */
+        /* MERGE with ON CREATE SET: node does not exist, should create and set property */
         const char *merge_query = "MERGE (n:CreateSetTest {name: 'Carol'}) ON CREATE SET n.created = true";
         cypher_result *result = cypher_executor_execute(executor, merge_query);
         CU_ASSERT_PTR_NOT_NULL(result);
@@ -211,7 +211,7 @@ static void test_merge_on_match_set(void)
         /* First create a node */
         execute_and_verify(executor, "CREATE (n:MatchSetTest {name: 'David', visits: 0})", true, "CREATE for MERGE ON MATCH");
 
-        /* MERGE with ON MATCH SET - node exists, should match and set property */
+        /* MERGE with ON MATCH SET: node exists, should match and set property */
         const char *merge_query = "MERGE (n:MatchSetTest {name: 'David'}) ON MATCH SET n.visits = 1";
         cypher_result *result = cypher_executor_execute(executor, merge_query);
         CU_ASSERT_PTR_NOT_NULL(result);
@@ -249,14 +249,14 @@ static void test_merge_on_match_set(void)
     }
 }
 
-/* Test MERGE with both ON CREATE and ON MATCH SET - create case */
+/* Test MERGE with both ON CREATE and ON MATCH SET: create case */
 static void test_merge_on_create_and_match_create(void)
 {
     cypher_executor *executor = cypher_executor_create(test_db);
     CU_ASSERT_PTR_NOT_NULL(executor);
 
     if (executor) {
-        /* MERGE with both clauses - node doesn't exist, ON CREATE should run */
+        /* MERGE with both clauses: node does not exist, ON CREATE should run */
         const char *merge_query = "MERGE (n:BothTest {name: 'Eve'}) ON CREATE SET n.created = true ON MATCH SET n.matched = true";
         cypher_result *result = cypher_executor_execute(executor, merge_query);
         CU_ASSERT_PTR_NOT_NULL(result);
@@ -286,7 +286,7 @@ static void test_merge_on_create_and_match_create(void)
                        verify_result->data[0][2] ? verify_result->data[0][2] : "NULL");
                 CU_ASSERT_STRING_EQUAL(verify_result->data[0][0], "Eve");
                 CU_ASSERT_STRING_EQUAL(verify_result->data[0][1], "true");  /* ON CREATE ran */
-                /* ON MATCH should not have run - matched should be NULL */
+                /* ON MATCH should not have run: matched should be NULL */
             }
             cypher_result_free(verify_result);
         }
@@ -295,7 +295,7 @@ static void test_merge_on_create_and_match_create(void)
     }
 }
 
-/* Test MERGE with both ON CREATE and ON MATCH SET - match case */
+/* Test MERGE with both ON CREATE and ON MATCH SET: match case */
 static void test_merge_on_create_and_match_match(void)
 {
     cypher_executor *executor = cypher_executor_create(test_db);
@@ -305,7 +305,7 @@ static void test_merge_on_create_and_match_match(void)
         /* First create a node */
         execute_and_verify(executor, "CREATE (n:BothTest2 {name: 'Frank'})", true, "CREATE for both clauses match");
 
-        /* MERGE with both clauses - node exists, ON MATCH should run */
+        /* MERGE with both clauses: node exists, ON MATCH should run */
         const char *merge_query = "MERGE (n:BothTest2 {name: 'Frank'}) ON CREATE SET n.created = true ON MATCH SET n.matched = true";
         cypher_result *result = cypher_executor_execute(executor, merge_query);
         CU_ASSERT_PTR_NOT_NULL(result);
@@ -334,7 +334,7 @@ static void test_merge_on_create_and_match_match(void)
                        verify_result->data[0][1] ? verify_result->data[0][1] : "NULL",
                        verify_result->data[0][2] ? verify_result->data[0][2] : "NULL");
                 CU_ASSERT_STRING_EQUAL(verify_result->data[0][0], "Frank");
-                /* ON CREATE should not have run - created should be NULL */
+                /* ON CREATE should not have run: created should be NULL */
                 CU_ASSERT_STRING_EQUAL(verify_result->data[0][2], "true");  /* ON MATCH ran */
             }
             cypher_result_free(verify_result);
@@ -534,7 +534,7 @@ static void test_merge_create_relationship(void)
         execute_and_verify(executor, "CREATE (a:RelMergeTest {name: 'Alice'})", true, "Create source");
         execute_and_verify(executor, "CREATE (b:RelMergeTest {name: 'Bob'})", true, "Create target");
 
-        /* MERGE should create the relationship since it doesn't exist */
+        /* MERGE should create the relationship since it does not exist */
         const char *merge_query = "MATCH (a:RelMergeTest {name: 'Alice'}), (b:RelMergeTest {name: 'Bob'}) MERGE (a)-[r:KNOWS]->(b)";
         cypher_result *result = cypher_executor_execute(executor, merge_query);
         CU_ASSERT_PTR_NOT_NULL(result);
@@ -619,7 +619,7 @@ static void test_merge_full_path(void)
     CU_ASSERT_PTR_NOT_NULL(executor);
 
     if (executor) {
-        /* MERGE a complete path - should create nodes and relationship */
+        /* MERGE a complete path: should create nodes and relationship */
         const char *merge_query = "MERGE (a:FullPath {name: 'Eve'})-[r:LIKES]->(b:FullPath {name: 'Frank'})";
         cypher_result *result = cypher_executor_execute(executor, merge_query);
         CU_ASSERT_PTR_NOT_NULL(result);
@@ -883,9 +883,9 @@ static void test_merge_with_edge_variable_return(void)
 
 /* GitHub #97 prerequisite: MERGE must honor parameter-valued inline
  * properties both when matching and when creating. Previously they were
- * silently ignored: MERGE (n:L {id: $id}) matched any :L node and created
- * nodes without the property; MERGE (a)-[r:T {id: $eid}]->(b) matched any
- * existing edge on the triple, so parallel edges could not be addressed. */
+ * ignored without an error. MERGE (n:L {id: $id}) matched any :L node and
+ * created nodes without the property. MERGE (a)-[r:T {id: $eid}]->(b) matched
+ * any existing edge on the triple, so parallel edges could not be addressed. */
 static void test_merge_param_properties(void)
 {
     cypher_executor *executor = cypher_executor_create(test_db);
@@ -921,7 +921,7 @@ static void test_merge_param_properties(void)
     }
 
     /* Edge MERGE with a parameter property: distinct ids create parallel
-     * edges on the same (source, target, type) triple; repeats match. */
+     * edges on the same (source, target, type) triple, and repeats match. */
     r = cypher_executor_execute_params(executor,
         "MATCH (a:ParamMerge {pid: $s}), (b:ParamMerge {pid: $t}) "
         "MERGE (a)-[e:PM_REL {eid: $e}]->(b)",
@@ -961,9 +961,9 @@ static void test_merge_param_properties(void)
 
 /* GQLITE-T-0338: MATCH+MERGE+RETURN re-matches the combined pattern. The
  * first transform consumes each node's first inline property into the FROM
- * anchor by nulling its AST key, so the re-match used to lose the {id:..}
- * filters and an undirected MERGE returned every (a,b) assignment of the
- * single edge — 2 rows instead of 1 (Merge5 [12]/[13]). */
+ * anchor by nulling its AST key. So the re-match used to lose the {id:..}
+ * filters, and an undirected MERGE returned every (a,b) assignment of the
+ * single edge: 2 rows instead of 1 (Merge5 [12]/[13]). */
 static void test_merge_undirected_rematch_keeps_inline_props(void)
 {
     cypher_executor *executor = cypher_executor_create(test_db);
@@ -1103,7 +1103,7 @@ static void test_merge_path_return(void)
 }
 
 
-/* GQLITE-T-0371: row-wise write pipeline — DELETE then MERGE runs the
+/* GQLITE-T-0371: row-wise write pipeline. DELETE then MERGE runs the
  * deletes for every row first, then the MERGE per row (Merge1 [14]). */
 static void test_match_delete_merge_return_per_row(void)
 {

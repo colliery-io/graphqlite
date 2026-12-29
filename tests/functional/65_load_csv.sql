@@ -1,10 +1,10 @@
 -- ========================================================================
 -- Test 65: LOAD CSV (GQLITE-T-0134)
 -- ========================================================================
--- PURPOSE: LOAD CSV [WITH HEADERS] FROM a local file AS row: a map with
---          headers, a list without; quoted fields, "" and line breaks in
---          quotes; an empty field is null; FIELDTERMINATOR; linenumber()
---          and file(). Paths are relative to the working directory.
+-- PURPOSE: LOAD CSV [WITH HEADERS] FROM a local file AS row gives a map with
+--          headers and a list without. Also quoted fields, "" and line breaks
+--          in quotes, FIELDTERMINATOR, linenumber() and file(). An empty
+--          field is null. Paths are relative to the working directory.
 -- NOTE:    Assertions are hard: _assert has CHECK (ok = 1), so under
 --          `sqlite3 -bail` any failed expectation aborts the run.
 -- ========================================================================

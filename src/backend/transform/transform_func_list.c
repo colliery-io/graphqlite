@@ -86,10 +86,10 @@ int transform_list_function(cypher_transform_context *ctx, cypher_function_call 
         if (transform_expression(ctx, func_call->args->items[0]) < 0) return -1;
         append_sql(ctx, ", '$[#-1]')");
     } else if (strcasecmp(func_call->function_name, "tail") == 0) {
-        /* tail(list) - all elements except first. json_remove keeps maps,
-         * lists and entities as JSON; json_group_array over json_each.value
-         * stored them as strings on SQLite before 3.46 (json_each gave no
-         * JSON subtype there; Quantifier1-4 [8] on SQLite 3.45). */
+        /* tail(list): all elements except the first. json_remove keeps maps,
+         * lists and entities as JSON. json_group_array over json_each.value
+         * stored them as strings on SQLite before 3.46, where json_each gave no
+         * JSON subtype (Quantifier1-4 [8] on SQLite 3.45). */
         append_sql(ctx, "json_remove(");
         if (transform_expression(ctx, func_call->args->items[0]) < 0) return -1;
         append_sql(ctx, ", '$[0]')");
@@ -98,7 +98,7 @@ int transform_list_function(cypher_transform_context *ctx, cypher_function_call 
     return 0;
 }
 
-/* Transform range() function - generate list of integers */
+/* Transform range() function: generates a list of integers */
 static int transform_range_inner(cypher_transform_context *ctx, cypher_function_call *func_call);
 
 int transform_range_function(cypher_transform_context *ctx, cypher_function_call *func_call)
@@ -112,10 +112,10 @@ int transform_range_function(cypher_transform_context *ctx, cypher_function_call
         return -1;
     }
 
-    /* Static validation: reject obviously-wrong literal arguments at
-     * compile time. range() requires integer start/end/step; step must
-     * not be zero. Non-literal arguments are passed through to the
-     * recursive CTE below (best-effort runtime behavior). */
+    /* Static validation: reject clearly wrong literal arguments at compile
+     * time. range() requires integer start/end/step, and step must not be zero.
+     * Non-literal arguments pass through to the recursive CTE below
+     * (best-effort runtime behavior). */
     for (int i = 0; i < func_call->args->count; i++) {
         ast_node *a = func_call->args->items[i];
         if (!a) continue;
@@ -148,8 +148,8 @@ int transform_range_function(cypher_transform_context *ctx, cypher_function_call
         }
     }
 
-    /* A null start, end or step gives null, as other Cypher functions do
-     * with a null argument (GQLITE-T-0534; it gave []). Neo4j raises a
+    /* A null start, end or step gives null, as other Cypher functions do with a
+     * null argument (GQLITE-T-0534). Before, it gave []. Neo4j raises a
      * TypeError instead. */
     append_sql(ctx, "(CASE WHEN ");
     for (int i = 0; i < func_call->args->count; i++) {
@@ -168,12 +168,12 @@ static int transform_range_inner(cypher_transform_context *ctx, cypher_function_
 {
     /* Use a recursive CTE to generate the inclusive openCypher range.
      *
-     * openCypher's range is INCLUSIVE on both ends; the iteration direction
-     * follows the sign of step (default +1). `range(1, 0)` produces []
-     * because there are no valid values; `range(5, 1, -1)` produces
-     * [5,4,3,2,1]. We bake the step constant into the SQL twice (once for
-     * initial guard, once for recursion bound) so the result is correct for
-     * forward and backward ranges. */
+     * openCypher's range is INCLUSIVE on both ends. The iteration direction
+     * follows the sign of step (default +1). `range(1, 0)` produces [] because
+     * there are no valid values. `range(5, 1, -1)` produces [5,4,3,2,1]. We
+     * write the step constant into the SQL twice (once for the initial guard,
+     * once for the recursion bound), so that the result is correct for forward
+     * and backward ranges. */
     append_sql(ctx, "(WITH RECURSIVE _range(x) AS ("
                     "SELECT ");
     if (transform_expression(ctx, func_call->args->items[0]) < 0) return -1;
@@ -240,7 +240,7 @@ static int transform_range_inner(cypher_transform_context *ctx, cypher_function_
     return 0;
 }
 
-/* Transform collect() aggregate function - aggregate values into list */
+/* Transform collect() aggregate function: aggregates values into a list */
 int transform_collect_function(cypher_transform_context *ctx, cypher_function_call *func_call)
 {
     CYPHER_DEBUG("Transforming collect() function");
@@ -252,19 +252,19 @@ int transform_collect_function(cypher_transform_context *ctx, cypher_function_ca
         return -1;
     }
 
-    /* collect() filters out NULL values per Cypher spec. SQLite's
-     * FILTER clause does this cleanly without changing the aggregate.
-     * collect(DISTINCT x) keeps each value once: the element expression is
-     * compared as SQLite values (entities as their JSON text, by id), and
-     * json_group_array keeps the JSON subtype of each element (GQLITE-T-0435). */
+    /* collect() filters out NULL values per the Cypher spec. SQLite's FILTER
+     * clause does this without a change to the aggregate. collect(DISTINCT x)
+     * keeps each value once. The element expression is compared as SQLite
+     * values (entities as their JSON text, by id). json_group_array keeps the
+     * JSON subtype of each element (GQLITE-T-0435). */
     append_sql(ctx, func_call->distinct ? "json_group_array(DISTINCT " : "json_group_array(");
     if (func_call->args->items[0] == NULL) {
-        /* collect(*) - not really valid but handle gracefully */
+        /* collect(*) is not really valid, but accept it */
         append_sql(ctx, "*");
     } else {
         /* _gql_json_elem keeps a boolean a JSON boolean (GQLITE-T-0404). A
          * comparison or other boolean expression is 1 / 0 in SQL, with no
-         * boolean tag: give it one, so `collect(x = 1)` is [true, false],
+         * boolean tag. Give it one, so that `collect(x = 1)` is [true, false],
          * not [1, 0]. */
         ast_node *arg = func_call->args->items[0];
         transform_var *pv = arg->type == AST_NODE_IDENTIFIER
@@ -302,7 +302,7 @@ int transform_collect_function(cypher_transform_context *ctx, cypher_function_ca
     return 0;
 }
 
-/* Transform randomUUID() function - generate a UUID v4 */
+/* Transform randomUUID() function: generates a UUID v4 */
 int transform_randomuuid_function(cypher_transform_context *ctx, cypher_function_call *func_call)
 {
     CYPHER_DEBUG("Transforming randomUUID() function");
@@ -320,12 +320,12 @@ int transform_randomuuid_function(cypher_transform_context *ctx, cypher_function
     return 0;
 }
 
-/* Transform length() function - handles both paths and strings */
+/* Transform length() function: handles both paths and strings */
 int transform_length_function(cypher_transform_context *ctx, cypher_function_call *func_call)
 {
     CYPHER_DEBUG("Transforming length() function");
 
-    /* Check if argument is a path variable - use path length */
+    /* Check if the argument is a path variable. If so, use the path length. */
     if (func_call->args && func_call->args->count == 1 &&
         func_call->args->items[0] &&
         func_call->args->items[0]->type == AST_NODE_IDENTIFIER) {
@@ -354,9 +354,9 @@ int transform_length_function(cypher_transform_context *ctx, cypher_function_cal
         }
     }
 
-    /* A projected value can be a path ({nodes, rels} object, e.g. a path
-     * bound in a write pipeline): its length is the number of
-     * relationships. Otherwise the length of a string. */
+    /* A projected value can be a path ({nodes, rels} object, for example a path
+     * bound in a write pipeline). Its length is the number of relationships.
+     * Otherwise the result is the length of a string. */
     if (func_call->args && func_call->args->count == 1 && func_call->args->items[0] &&
         func_call->args->items[0]->type == AST_NODE_IDENTIFIER &&
         transform_var_is_projected(ctx->var_ctx,

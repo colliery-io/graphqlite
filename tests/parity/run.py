@@ -6,7 +6,7 @@ of the same types.
 
 It drives the three TCK backends (tests/tck/backends): extension (raw
 cypher() JSON), python (graphqlite.Connection) and rust (the tck_runner
-example; built here when missing). Each value is compared with its type:
+example, built here when missing). Each value is compared with its type:
 an integer is not a float, a boolean is not an integer, a string that
 looks like a number or JSON is still a string. Exit code 1 on a difference.
 """

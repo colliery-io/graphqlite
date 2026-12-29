@@ -15,7 +15,7 @@
 static sqlite3 *test_db = NULL;
 static cypher_executor *executor = NULL;
 
-/* Setup function - create test database with sample data */
+/* Setup function: create test database with sample data */
 static int setup_executor_expressions_suite(void)
 {
     /* Create in-memory database for testing */
@@ -503,7 +503,7 @@ static void test_list_comprehension_over_collected_nodes(void)
 }
 
 /* nodes()/relationships() on a path that is a comprehension element over
- * collect(path) — not a registered path variable (List12 [4]/[5]). */
+ * collect(path), not a registered path variable (List12 [4]/[5]). */
 static void test_list_comprehension_nodes_of_collected_paths(void)
 {
     cypher_result *setup = cypher_executor_execute(executor,
@@ -562,7 +562,7 @@ static void test_pattern_comprehension_inside_list_comprehension(void)
 
 /* SET after UNWIND over collect(n): the write applies, and a value
  * projected before the SET keeps its pre-write state (List12 [1]). Runs
- * last in this group — it rewrites LC370.k. */
+ * last in this group, because it rewrites LC370.k. */
 static void test_set_after_unwind_collected_reads_pre_write(void)
 {
     const char *query =
@@ -688,7 +688,7 @@ static void test_reduce_string_concat(void)
  * IN Operator Tests
  * ============================================================ */
 
-/* Test IN operator with list - match found */
+/* Test IN operator with list: match found */
 static void test_in_operator_list(void)
 {
     const char *query = "RETURN 2 IN [1, 2, 3] AS found";
@@ -705,7 +705,7 @@ static void test_in_operator_list(void)
     }
 }
 
-/* Test IN operator - no match */
+/* Test IN operator: no match */
 static void test_in_operator_no_match(void)
 {
     const char *query = "RETURN 5 IN [1, 2, 3] AS found";

@@ -246,7 +246,7 @@ static void test_scc_cycle(void)
     char *json = exec_get_json("RETURN scc()");
     CU_ASSERT_PTR_NOT_NULL(json);
     if (json) {
-        /* All nodes should be in the same SCC (it's a cycle) */
+        /* All nodes should be in the same SCC (it is a cycle) */
         int count_comp0 = 0;
         char *p = json;
         while ((p = strstr(p, "\"component\":0")) != NULL) {

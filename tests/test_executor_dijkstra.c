@@ -70,7 +70,7 @@ static void create_dijkstra_test_graph(cypher_executor *executor)
     if (result) cypher_result_free(result);
 }
 
-/* Setup function - create executor with test data */
+/* Setup function: create executor with test data */
 static int setup_dijkstra_suite(void)
 {
     int rc = sqlite3_open(":memory:", &test_db);
@@ -104,7 +104,7 @@ static int teardown_dijkstra_suite(void)
     return 0;
 }
 
-/* Test basic dijkstra() function - direct path */
+/* Test basic dijkstra() function: direct path */
 static void test_dijkstra_basic(void)
 {
     CU_ASSERT_PTR_NOT_NULL(shared_executor);
@@ -378,7 +378,7 @@ static void test_dijkstra_mixed_int_float_weights(void)
     free(json);
 }
 
-/* #122: parallel edges keep their own weights; the cheapest one wins,
+/* #122: parallel edges keep their own weights. The cheapest one wins,
  * whichever order the edges were created in. */
 static void test_dijkstra_parallel_edges(void)
 {

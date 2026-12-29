@@ -2,7 +2,7 @@
 -- Test 115: aggregates after CALL { } (GQLITE-T-0490)
 -- ========================================================================
 -- PURPOSE: after MATCH, CALL { } ran in its own handler, which projected
---          the RETURN one row at a time: count(*), sum() and collect()
+--          the RETURN one row at a time. count(*), sum() and collect()
 --          gave one row per outer row, and outer values lost their types.
 --          MATCH ... CALL { } now runs in the row pipeline, as UNWIND ...
 --          CALL { } did. A bound value is returned as it is (a string

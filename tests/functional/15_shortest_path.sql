@@ -21,7 +21,7 @@ SELECT '=== Setup: Creating test graph with multiple paths ===' as section;
 --
 -- Alice to Carol has two paths:
 -- - Short path: Alice -> Dave -> Carol (length 2)
--- - Long path: Alice -> Bob -> Carol (length 2) - same length but different route
+-- - Long path: Alice -> Bob -> Carol (length 2), the same length but a different route
 --
 -- And another path through Eve:
 --       Alice -> Eve -> Frank -> Carol (length 3)
@@ -69,7 +69,7 @@ SELECT '=== Test 2: shortestPath() Returns Minimum Length ===' as section;
 .echo on
 
 -- The shortest path should be length 2 (not the longer path through Eve and Frank)
--- Note: length(p) function may not be implemented yet, so test with node names
+-- Note: the length(p) function may not be implemented yet, so test with node names
 SELECT cypher('MATCH p = shortestPath((a:Person {name: "Alice"})-[*]->(target:Person {name: "Carol"})) RETURN a.name, target.name') as result;
 
 .echo off

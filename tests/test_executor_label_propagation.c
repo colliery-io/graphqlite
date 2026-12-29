@@ -305,7 +305,7 @@ static void test_label_propagation_empty_graph(void)
     sqlite3_close(empty_db);
 }
 
-/* Test label propagation correctness - verify communities are correct */
+/* Test label propagation correctness: verify communities are correct */
 static void test_label_propagation_correctness(void)
 {
     CU_ASSERT_PTR_NOT_NULL(shared_executor);

@@ -16,7 +16,7 @@
 static sqlite3 *test_db = NULL;
 static cypher_executor *executor = NULL;
 
-/* Setup function - create test database with sample data */
+/* Setup function: create test database with sample data */
 static int setup_executor_with_suite(void)
 {
     /* Create in-memory database for testing */
@@ -198,10 +198,10 @@ static void test_with_property_projection(void)
     printf("WITH property projection test passed\n");
 }
 
-/* Test chained WITH clauses - complex query composition */
+/* Test chained WITH clauses: complex query composition */
 static void test_with_chained_clauses(void)
 {
-    /* This tests the essence of WITH - query composition */
+    /* This tests the purpose of WITH: query composition */
     const char *query = "MATCH (n:Person) WITH n WHERE n.age > 25 WITH n RETURN n";
 
     cypher_result *result = cypher_executor_execute(executor, query);
@@ -211,7 +211,7 @@ static void test_with_chained_clauses(void)
         if (!result->success) {
             printf("\nWITH chained clauses failed: %s\n", result->error_message);
         }
-        /* This may fail currently - chained WITH is complex */
+        /* This may fail currently: chained WITH is complex */
         /* Mark test result regardless */
         cypher_result_free(result);
     }
@@ -489,11 +489,11 @@ static void test_with_match_chaining(void)
  */
 static void test_with_node_property_access_regression(void)
 {
-    /* This is the exact query from the bug report - tests GQLITE-T-0088
+    /* This is the exact query from the bug report. It tests GQLITE-T-0088
      * Bug: WITH n WHERE n.age > 26 RETURN n.name returned node IDs instead of property values
      *
-     * Filter to only base test data (Alice, Bob, Charlie, Diana) to avoid interference
-     * from other tests that add more Person nodes.
+     * Filter to only base test data (Alice, Bob, Charlie, Diana), because other
+     * tests add more Person nodes.
      */
     const char *query = "MATCH (n:Person) WITH n WHERE n.age > 28 AND n.age < 40 RETURN n.name AS person_name ORDER BY person_name";
 
@@ -506,7 +506,7 @@ static void test_with_node_property_access_regression(void)
         }
         CU_ASSERT_TRUE(result->success);
 
-        /* Expected: Alice (age 30) and Charlie (age 35) - both have 28 < age < 40 */
+        /* Expected: Alice (age 30) and Charlie (age 35). Both have 28 < age < 40 */
         if (result->success) {
             CU_ASSERT_EQUAL(result->row_count, 2);
 
@@ -521,7 +521,7 @@ static void test_with_node_property_access_regression(void)
                     bool has_alice = strstr(row0, "Alice") != NULL;
                     bool has_charlie = strstr(row1, "Charlie") != NULL;
 
-                    /* Also check for regression - data should NOT be just node IDs */
+                    /* Also check for regression: data should NOT be just node IDs */
                     bool is_id_0 = (strcmp(row0, "1") == 0 || strcmp(row0, "3") == 0);
                     bool is_id_1 = (strcmp(row1, "1") == 0 || strcmp(row1, "3") == 0);
 
@@ -560,7 +560,7 @@ static void test_with_multiple_property_access_regression(void)
         }
         CU_ASSERT_TRUE(result->success);
 
-        /* Expected: Alice (age 30) and Diana (age 28) - both match age > 25 AND age < 35 */
+        /* Expected: Alice (age 30) and Diana (age 28). Both match age > 25 AND age < 35 */
         if (result->success) {
             CU_ASSERT_EQUAL(result->row_count, 2);
 

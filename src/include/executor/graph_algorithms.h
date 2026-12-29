@@ -38,8 +38,8 @@ typedef struct csr_graph {
     int *in_col_idx;      /* Size: edge_count. Source node IDs for incoming edges */
 
     /* Perf review (smaller items): open-addressing hash from user id string
-     * to internal index, built at load, so dijkstra/astar/bfs/dfs/knn/
-     * nodeSimilarity endpoints cost O(1) instead of a strcmp scan of every
+     * to internal index, built at load. The endpoints of dijkstra/astar/bfs/
+     * dfs/knn/nodeSimilarity then cost O(1) instead of a strcmp scan of every
      * node. -1 marks an empty slot. */
     int *user_hash;
     int user_hash_size;
@@ -83,8 +83,8 @@ static inline int csr_find_user_id(const csr_graph *graph, const char *user_id)
 }
 
 /* Perf review F4: one sorted copy of col_idx, with each node's adjacency
- * segment sorted ascending, so set operations on neighbour lists (Jaccard
- * intersection/union) need no per-pair allocation or sort. Segment i is
+ * segment sorted ascending. Set operations on neighbour lists (Jaccard
+ * intersection/union) then need no per-pair allocation or sort. Segment i is
  * sorted[row_ptr[i] .. row_ptr[i+1]). Returns NULL when the graph has no
  * edges (callers treat every degree as 0 in that case). Caller frees. */
 static inline int csr_cmp_int_asc(const void *a, const void *b)
@@ -122,7 +122,7 @@ void csr_graph_free(csr_graph *graph);
  * weight_prop every edge weighs 1.0. Returns NULL on OOM. Caller frees. */
 double* csr_load_edge_weights(sqlite3 *db, const csr_graph *graph, const char *weight_prop);
 
-/* Algorithm detection - check if a RETURN clause contains a graph algorithm function */
+/* Algorithm detection: check if a RETURN clause contains a graph algorithm function */
 typedef enum {
     GRAPH_ALGO_NONE = 0,
     GRAPH_ALGO_PAGERANK,
@@ -148,16 +148,16 @@ typedef struct {
     graph_algo_type type;
     double damping;       /* For PageRank (default 0.85) */
     int iterations;       /* Number of iterations */
-    int top_k;            /* For topPageRank - return top k nodes (0 = all) */
-    char *source_id;      /* For Dijkstra - source node user ID */
-    char *target_id;      /* For Dijkstra - target node user ID */
-    char *weight_prop;    /* For Dijkstra - optional edge weight property */
-    double resolution;    /* For Louvain - resolution parameter (default 1.0) */
-    char *lat_prop;       /* For A* - latitude/y property name */
-    char *lon_prop;       /* For A* - longitude/x property name */
-    int max_depth;        /* For BFS/DFS - max traversal depth (-1 = unlimited) */
-    double threshold;     /* For Node Similarity - minimum similarity threshold (default 0.0) */
-    int k;                /* For KNN - number of neighbors to return */
+    int top_k;            /* For topPageRank: return top k nodes (0 = all) */
+    char *source_id;      /* For Dijkstra: source node user ID */
+    char *target_id;      /* For Dijkstra: target node user ID */
+    char *weight_prop;    /* For Dijkstra: optional edge weight property */
+    double resolution;    /* For Louvain: resolution parameter (default 1.0) */
+    char *lat_prop;       /* For A*: latitude/y property name */
+    char *lon_prop;       /* For A*: longitude/x property name */
+    int max_depth;        /* For BFS/DFS: max traversal depth (-1 = unlimited) */
+    double threshold;     /* For Node Similarity: minimum similarity threshold (default 0.0) */
+    int k;                /* For KNN: number of neighbors to return */
 } graph_algo_params;
 
 /* Check if RETURN clause contains a graph algorithm call and extract parameters */

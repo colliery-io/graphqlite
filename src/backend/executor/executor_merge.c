@@ -29,7 +29,7 @@ typedef struct {
 } param_binding;
 
 /* GQLITE-T-0402: a list or map literal of literals, serialized to JSON for a
- * MERGE property (match and create); NULL otherwise. Caller frees. */
+ * MERGE property (match and create). NULL otherwise. The caller frees it. */
 static char *merge_json_value(ast_node *value)
 {
     if (!value || (value->type != AST_NODE_LIST && value->type != AST_NODE_MAP)) return NULL;
@@ -39,10 +39,10 @@ static char *merge_json_value(ast_node *value)
 
 #define MAX_BINDINGS 64
 
-/* Set a node property from a $parameter value during the MERGE create
- * phase. Previously parameter-valued inline properties (e.g.
- * MERGE (n:L {id: $id})) were silently dropped at creation, leaving the
- * new node without the property. */
+/* Set a node property from a $parameter value during the MERGE create phase.
+ * Previously, inline properties with a parameter value (for example
+ * `MERGE (n:L {id: $id})`) were silently dropped at creation. The new node then
+ * did not have the property. */
 static void set_node_prop_from_param(cypher_executor *executor, int node_id,
                                      const char *key, cypher_parameter *param,
                                      cypher_result *result)
@@ -122,10 +122,10 @@ static bool merge_value_needs_eval(ast_node *v)
     return true;
 }
 
-/* GQLITE-T-0517: the value of a MERGE property expression, with the values
- * of an enclosing FOREACH / UNWIND in scope (`MERGE (b {x: x + 1})`; it was
- * ignored, so the MERGE matched any node and set nothing). 0 = value,
- * -2 = null, -1 = cannot evaluate. */
+/* GQLITE-T-0517: the value of a MERGE property expression, with the values of
+ * an enclosing FOREACH / UNWIND in scope (`MERGE (b {x: x + 1})`). Before, the
+ * expression was ignored, so the MERGE matched any node and set nothing. 0 =
+ * value, -2 = null, -1 = cannot evaluate. */
 static int merge_eval_value(cypher_executor *executor, ast_node *v,
                             property_type *t, property_value *pv)
 {
@@ -240,7 +240,7 @@ static void set_merge_edge_props(cypher_executor *executor, int edge_id,
 /* GQLITE-T-0515: the label and property filters of a MERGE node pattern, as
  * JOINs on the alias `n` ("SELECT n.id FROM nodes n" + these). Appends its
  * bindings at *bind_count (at most cap) and the strings they point to at
- * *owned_count; the caller frees those after sqlite3_step. */
+ * *owned_count. The caller frees those strings after sqlite3_step. */
 static void append_node_filters(cypher_executor *executor, cypher_node_pattern *node_pattern,
                                 sqlite3_str *sqls, param_binding *bindings, int *bind_count_p,
                                 int cap, char **owned_strs, int *owned_count_p)
@@ -249,7 +249,7 @@ static void append_node_filters(cypher_executor *executor, cypher_node_pattern *
     int owned_count = *owned_count_p;
 
 
-    /* Add label joins if specified - one join per label */
+    /* Add label joins if specified: one join per label */
     if (has_labels(node_pattern)) {
         for (int li = 0; li < node_pattern->labels->count; li++) {
             const char *label = get_label_string(node_pattern->labels->items[li]);
@@ -273,14 +273,14 @@ static void append_node_filters(cypher_executor *executor, cypher_node_pattern *
                 if (pair->key && pair->value &&
                     (merge_value_needs_eval(pair->value) ||
                      (pair->value->type == AST_NODE_PARAMETER && executor->params_json))) {
-                    /* Parameter-valued inline property, e.g.
-                     * MERGE (n:L {id: $id}). Previously skipped, so the
-                     * match phase ignored the filter entirely (same family
-                     * as GitHub #96) and MERGE could match an unrelated
-                     * node of the label. Resolve the parameter and add the
-                     * same join a literal value would get. A FOREACH/UNWIND
-                     * value (`item`, `row.id`) takes the same typed join
-                     * (#124: it was always matched and stored as text). */
+                    /* Inline property with a parameter value, for example
+                     * `MERGE (n:L {id: $id})`. Previously skipped, so the match
+                     * phase ignored the filter entirely (same family as GitHub
+                     * #96) and MERGE could match an unrelated node of the
+                     * label. Resolve the parameter and add the same join that a
+                     * literal value would get. A FOREACH/UNWIND value (`item`,
+                     * `row.id`) takes the same typed join (#124: it was always
+                     * matched and stored as text). */
                     property_type ptype;
                     property_value pv;
                     property_value_init(&pv);
@@ -449,7 +449,7 @@ int find_node_by_pattern(cypher_executor *executor, cypher_node_pattern *node_pa
     sqlite3_str *sqls = sqlite3_str_new(executor->db);
     param_binding bindings[MAX_BINDINGS];
     int bind_count = 0;
-    /* Strings resolved from $parameters; must stay alive until after
+    /* Strings resolved from $parameters. They must stay alive until after
      * sqlite3_step (BIND_TEXT uses SQLITE_STATIC). */
     char *owned_strs[MAX_BINDINGS];
     int owned_count = 0;
@@ -511,11 +511,11 @@ static void append_edge_filters(cypher_executor *executor, cypher_rel_pattern *r
                 if (pair->key && pair->value &&
                     ((pair->value->type == AST_NODE_PARAMETER && executor->params_json) ||
                      merge_value_needs_eval(pair->value))) {
-                    /* Parameter-valued inline property, e.g.
-                     * MERGE (a)-[r:T {id: $eid}]->(b). Previously skipped,
-                     * so MERGE matched any existing edge on the triple and
-                     * never created a second one (same family as GitHub
-                     * #96; needed for #97-style caller-assigned edge ids). */
+                    /* Inline property with a parameter value, for example
+                     * `MERGE (a)-[r:T {id: $eid}]->(b)`. Previously skipped, so
+                     * MERGE matched any existing edge on the triple and never
+                     * created a second one (same family as GitHub #96). Edge
+                     * ids that the caller assigns, as in #97, need this. */
                     property_type ptype;
                     property_value pv;
                     property_value_init(&pv);
@@ -669,9 +669,9 @@ static void append_edge_filters(cypher_executor *executor, cypher_rel_pattern *r
 #define MERGE_PATH_MAX 32
 
 /* GQLITE-T-0515: MERGE of a path with relationships. openCypher matches the
- * whole pattern, with the variables bound before the MERGE held fixed; if no
- * match exists it creates every relationship and every node that is not
- * bound. Used to match node by node, so `MATCH (a) MERGE (a)-[:T]->()` took
+ * whole pattern, with the variables bound before the MERGE held fixed. If no
+ * match exists, it creates every relationship and every node that is not bound.
+ * This code used to match node by node, so `MATCH (a) MERGE (a)-[:T]->()` took
  * any existing node as the anonymous end and made a self-loop. Binds the
  * pattern's variables in var_map and runs ON CREATE or ON MATCH once. */
 static int merge_rel_path(cypher_executor *executor, cypher_merge *merge, cypher_path *path,
@@ -682,7 +682,7 @@ static int merge_rel_path(cypher_executor *executor, cypher_merge *merge, cypher
         set_result_error(result, "Invalid relationship pattern in MERGE");
         return -1;
     }
-    int k = n_el / 2 + 1;                       /* nodes; k - 1 relationships */
+    int k = n_el / 2 + 1;                       /* nodes (and k - 1 relationships) */
     cypher_node_pattern *np[MERGE_PATH_MAX];
     cypher_rel_pattern *rp[MERGE_PATH_MAX];
     int bound[MERGE_PATH_MAX], same_as[MERGE_PATH_MAX], ids[MERGE_PATH_MAX], eids[MERGE_PATH_MAX];
@@ -823,12 +823,12 @@ static int merge_rel_path(cypher_executor *executor, cypher_merge *merge, cypher
     return 0;
 }
 
-/* Execute MERGE clause — canonical signature (I-0041 C8–C10).
+/* Execute a MERGE clause: canonical signature (I-0041 C8–C10).
  *
- * external_vars may be NULL when MERGE is run without a preceding
- * MATCH-bound scope. out_var_map may be NULL when the caller doesn't
- * need the resulting variable bindings (e.g. terminal MERGE without
- * trailing RETURN/SET). */
+ * external_vars may be NULL when MERGE is run without a preceding MATCH-bound
+ * scope. out_var_map may be NULL when the caller does not need the resulting
+ * variable bindings (for example, a terminal MERGE without trailing
+ * RETURN/SET). */
 int execute_merge_clause(cypher_executor *executor, cypher_merge *merge,
                          cypher_result *result, variable_map *external_vars,
                          variable_map **out_var_map)
@@ -852,7 +852,8 @@ int execute_merge_clause(cypher_executor *executor, cypher_merge *merge,
         return -1;
     }
 
-    /* Pre-populate with external variables (e.g., from CALL subquery scope) */
+    /* Pre-populate with external variables (for example, from the CALL subquery
+     * scope) */
     if (external_vars) {
         for (int ev = 0; ev < external_vars->count; ev++) {
             variable_mapping *m = &external_vars->mappings[ev];
@@ -911,11 +912,11 @@ int execute_merge_clause(cypher_executor *executor, cypher_merge *merge,
                 node_id = find_node_by_pattern(executor, node_pattern);
 
                 if (node_id >= 0) {
-                    /* Node exists - matched */
+                    /* The node exists: matched */
                     nodes_matched++;
                     CYPHER_DEBUG("MERGE matched existing node %d", node_id);
                 } else {
-                    /* Node doesn't exist - create it */
+                    /* The node does not exist, so create it */
                     node_id = cypher_schema_create_node(executor->schema_mgr);
                     if (node_id < 0) {
                         set_result_error(result, "Failed to create node in MERGE");
@@ -928,7 +929,7 @@ int execute_merge_clause(cypher_executor *executor, cypher_merge *merge,
                     result->nodes_created++;
                     CYPHER_DEBUG("MERGE created new node %d", node_id);
 
-                    /* Add labels if specified - supports multiple labels */
+                    /* Add labels if specified (supports multiple labels) */
                     if (has_labels(node_pattern)) {
                         for (int li = 0; li < node_pattern->labels->count; li++) {
                             const char *label = get_label_string(node_pattern->labels->items[li]);

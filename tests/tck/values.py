@@ -5,19 +5,19 @@ result tables.
 Supported literals:
     null
     true / false
-    integers, floats (incl. scientific, infinity, NaN)
+    integers, floats (including scientific, infinity, NaN)
     strings 'single' or "double"
     lists [a, b, c]
     maps  {key: value, ...}
     nodes (:Label), (:A:B {k: v}), ()
     relationships [:TYPE {k: v}], [:TYPE]
-    paths  <(a)-[r]->(b)>           (best-effort; structural compare)
+    paths  <(a)-[r]->(b)>           (best-effort structural compare)
 
 `parse_value` returns a normalized Python value (see classes below).
 `values_equal` does structural equality used by the comparator. Lists are
-compared element-wise; maps are key-set equal with values compared
-recursively; nodes/relationships compare on (labels, properties) without
-identity (TCK convention — identity is not observable in result tables).
+compared element-wise. Maps are key-set equal with values compared
+recursively. Nodes/relationships compare on (labels, properties) without
+identity (TCK convention: identity is not observable in result tables).
 """
 
 from __future__ import annotations
@@ -78,7 +78,7 @@ def _scalar_kind(v: Any) -> str:
 
 
 def values_equal(a: Any, b: Any, lists_unordered: bool = False) -> bool:
-    # Normalize: the extension emits nodes/relationships as dicts; the TCK
+    # Normalize: the extension emits nodes/relationships as dicts. The TCK
     # comparator parses them into Node/Relationship dataclasses. Coerce dicts
     # that look like nodes/rels into the dataclass before comparing.
     a = _coerce_graph_value(a)
@@ -113,8 +113,8 @@ def values_equal(a: Any, b: Any, lists_unordered: bool = False) -> bool:
             return False
         return all(values_equal(a[k], b[k], lists_unordered=lists_unordered) for k in a)
     if isinstance(a, Node) and isinstance(b, Node):
-        # Labels are an unordered set per Cypher spec; TCK expected text
-        # encodes a particular order but that's a textual convention, not
+        # Labels are an unordered set per Cypher spec. TCK expected text
+        # encodes a particular order, but that is a textual convention, not
         # semantic.
         return set(a.labels) == set(b.labels) and _props_equal(a.properties, b.properties)
     if isinstance(a, Relationship) and isinstance(b, Relationship):
@@ -148,8 +148,8 @@ def _coerce_graph_value(v: Any) -> Any:
         if "nodes" in v and "rels" in v and isinstance(v["nodes"], list) and isinstance(v["rels"], list):
             nodes = tuple(_coerce_graph_value(n) for n in v["nodes"])
             # Derive direction from each rel's startNode/endNode relative
-            # to the path's node-id sequence: if rel.startNode == the
-            # earlier node, the path traverses it forward (">"); else "<".
+            # to the path's node-id sequence. If rel.startNode == the
+            # earlier node, the path traverses it forward (">"), else "<".
             node_ids = [n.get("id") if isinstance(n, dict) else None for n in v["nodes"]]
             rels_out = []
             for idx, r in enumerate(v["rels"]):
@@ -161,7 +161,7 @@ def _coerce_graph_value(v: Any) -> Any:
                         direction = "<"
                 rels_out.append((_coerce_graph_value(r), direction))
             return Path(nodes=nodes, rels=tuple(rels_out))
-        # Duration objects carry an `_iso8601` rendering — collapse to that
+        # Duration objects carry an `_iso8601` rendering. Collapse to that
         # string so TCK comparisons against the canonical 'PT22H' form work.
         if "_iso8601" in v and isinstance(v["_iso8601"], str):
             return v["_iso8601"]
@@ -326,7 +326,7 @@ class _Parser:
             if isinstance(val, Relationship):
                 return val
             raise ValueParseError("expected relationship inside path")
-        # Anonymous relationship — represent as Relationship("", ()).
+        # Anonymous relationship: represent as Relationship("", ()).
         return Relationship(type="", properties=())
 
     def _parse_string(self) -> str:
@@ -375,7 +375,7 @@ class _Parser:
                 return math.inf
             if word == "NaN":
                 return math.nan
-            return word  # bareword (e.g. property key in a context we don't handle)
+            return word  # bareword (for example a property key in a context we do not handle)
         # Number
         m = re.match(r"[-+]?(?:\d+\.\d*|\.\d+|\d+)(?:[eE][-+]?\d+)?", self.text[self.pos:])
         if not m:

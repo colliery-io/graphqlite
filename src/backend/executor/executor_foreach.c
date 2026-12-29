@@ -13,10 +13,9 @@
 #include "parser/cypher_debug.h"
 #include "runtime/gql_error.h"
 
-/* GQLITE-T-0517: a value that is not a list is iterated once, as a list of
- * that value (`FOREACH (v IN 1 | ...)`); null stays null (no iteration).
- * Takes the value as SQL would give it, and returns an owned JSON array,
- * or NULL. */
+/* GQLITE-T-0517: a value that is not a list is iterated once, as a list of that
+ * value (`FOREACH (v IN 1 | ...)`). null stays null (no iteration). Takes the
+ * value as SQL would give it, and returns an owned JSON array, or NULL. */
 static char *foreach_single_as_list(sqlite3 *db, int sql_type, const char *text, bool is_bool, bool is_json)
 {
     if (sql_type == SQLITE_NULL || !text) return NULL;
@@ -54,10 +53,10 @@ static void fold_var_map(variable_map *into, variable_map *from)
 }
 
 /* Run the body clauses for one iteration. `outer` holds the variables bound
- * before the FOREACH (NULL for none). Each iteration starts from a copy of
- * it, so a CREATE in the body is visible to a SET after it, and the outer
- * variables are visible to every clause (#135: SET rejected an outer MATCH
- * variable; MERGE, REMOVE and DELETE bodies were skipped). */
+ * before the FOREACH (NULL for none). Each iteration starts from a copy of it.
+ * So a CREATE in the body is visible to a SET after it, and the outer variables
+ * are visible to every clause (#135). Before, SET rejected an outer MATCH
+ * variable, and MERGE, REMOVE and DELETE bodies were skipped. */
 static int execute_foreach_body(cypher_executor *executor, cypher_foreach *foreach,
                                cypher_result *result, variable_map *outer)
 {
@@ -110,7 +109,7 @@ static int execute_foreach_body(cypher_executor *executor, cypher_foreach *forea
     return rc;
 }
 
-/* Execute FOREACH clause - iterate over list and execute body clauses */
+/* Execute a FOREACH clause: iterate over the list and execute the body clauses */
 int execute_foreach_clause(cypher_executor *executor, cypher_foreach *foreach, cypher_result *result)
 {
     return execute_foreach_clause_vm(executor, foreach, NULL, result);
@@ -186,8 +185,8 @@ int execute_foreach_clause_vm(cypher_executor *executor, cypher_foreach *foreach
         }
     } else {
         /* Evaluate the list expression (range(), $param, a variable ...) and
-         * iterate its JSON with each value's type (#135: a $param list was
-         * evaluated without its parameters and created nothing). */
+         * iterate its JSON with each value's type. Before, a $param list was
+         * evaluated without its parameters and created nothing (#135). */
         char *json = NULL;
         if (evaluate_list_expression(executor, foreach->list_expr, outer, &json) < 0) {
             set_result_error(result, "Failed to evaluate FOREACH list expression");
@@ -237,7 +236,7 @@ int execute_foreach_clause_vm(cypher_executor *executor, cypher_foreach *foreach
     return rc < 0 ? -1 : 0;
 }
 
-/* Evaluate a list expression to JSON text. *json_out is owned; NULL for
+/* Evaluate a list expression to JSON text. *json_out is owned, and is NULL for
  * a null list. The bindings of an enclosing FOREACH/UNWIND and the query
  * parameters are visible. */
 static int evaluate_list_expression(cypher_executor *executor, ast_node *expr,

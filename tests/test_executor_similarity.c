@@ -93,7 +93,7 @@ static void test_similarity_single_node(void)
 
     exec_cypher("CREATE (a:Node {id: 'a'})");
 
-    /* Single node - no pairs */
+    /* Single node: no pairs */
     char *json = exec_get_json("RETURN nodeSimilarity()");
     CU_ASSERT_PTR_NOT_NULL(json);
     if (json) {
@@ -111,7 +111,7 @@ static void test_similarity_two_nodes_no_edges(void)
 
     exec_cypher("CREATE (a:Node {id: 'a'}), (b:Node {id: 'b'})");
 
-    /* Two nodes with no neighbors - similarity is 0 */
+    /* Two nodes with no neighbors: similarity is 0 */
     char *json = exec_get_json("RETURN nodeSimilarity('a', 'b')");
     CU_ASSERT_PTR_NOT_NULL(json);
     if (json) {
@@ -127,7 +127,7 @@ static void test_similarity_identical_neighbors(void)
     sqlite3_open(":memory:", &test_db);
     executor = cypher_executor_create(test_db);
 
-    /* a and b both connect to c and d - perfect similarity */
+    /* a and b both connect to c and d: perfect similarity */
     exec_cypher("CREATE (a:Node {id: 'a'}), (b:Node {id: 'b'}), "
                 "(c:Node {id: 'c'}), (d:Node {id: 'd'})");
     exec_cypher("MATCH (a {id: 'a'}), (c {id: 'c'}) CREATE (a)-[:L]->(c)");
@@ -213,7 +213,7 @@ static void test_similarity_threshold(void)
     /* a-e: low similarity (only share c) */
     exec_cypher("MATCH (e {id: 'e'}), (c {id: 'c'}) CREATE (e)-[:L]->(c)");
 
-    /* High threshold - should only get perfect matches */
+    /* High threshold: should only get perfect matches */
     char *json = exec_get_json("RETURN nodeSimilarity(0.9)");
     CU_ASSERT_PTR_NOT_NULL(json);
     if (json) {
@@ -231,8 +231,8 @@ static void test_similarity_threshold_with_topk(void)
     sqlite3_open(":memory:", &test_db);
     executor = cypher_executor_create(test_db);
 
-    /* a-b share {c,d} (sim 1.0); a-e share only c (sim 0.5); b-e sim 0.5;
-     * every pair involving c or d has similarity 0.0 */
+    /* a-b share {c,d} (sim 1.0). a-e share only c (sim 0.5). b-e sim 0.5.
+     * Every pair involving c or d has similarity 0.0 */
     exec_cypher("CREATE (a:Node {id: 'a'}), (b:Node {id: 'b'}), "
                 "(c:Node {id: 'c'}), (d:Node {id: 'd'}), (e:Node {id: 'e'})");
     exec_cypher("MATCH (a {id: 'a'}), (c {id: 'c'}) CREATE (a)-[:L]->(c)");
@@ -269,13 +269,13 @@ static void test_similarity_no_overlap(void)
     sqlite3_open(":memory:", &test_db);
     executor = cypher_executor_create(test_db);
 
-    /* a connects to c, b connects to d - no overlap */
+    /* a connects to c, b connects to d: no overlap */
     exec_cypher("CREATE (a:Node {id: 'a'}), (b:Node {id: 'b'}), "
                 "(c:Node {id: 'c'}), (d:Node {id: 'd'})");
     exec_cypher("MATCH (a {id: 'a'}), (c {id: 'c'}) CREATE (a)-[:L]->(c)");
     exec_cypher("MATCH (b {id: 'b'}), (d {id: 'd'}) CREATE (b)-[:L]->(d)");
 
-    /* No shared neighbors - similarity should be 0 */
+    /* No shared neighbors: similarity should be 0 */
     char *json = exec_get_json("RETURN nodeSimilarity('a', 'b')");
     CU_ASSERT_PTR_NOT_NULL(json);
     if (json) {

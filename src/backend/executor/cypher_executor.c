@@ -20,7 +20,7 @@
 #include "transform/transform_validate.h"
 #include "runtime/gql_error.h"
 
-/* SQLite custom function: REVERSE(string) - reverses a string */
+/* SQLite custom function: REVERSE(string) reverses a string */
 static void sqlite_reverse_func(sqlite3_context *context, int argc, sqlite3_value **argv)
 {
     if (argc != 1) {
@@ -40,17 +40,16 @@ static void sqlite_reverse_func(sqlite3_context *context, int argc, sqlite3_valu
     }
     int len = sqlite3_value_bytes(argv[0]);
 
-    /* Cypher reverse() is type-overloaded: reverses strings AND lists.
-     * If the value is a JSON array (starts with '['), reverse the
-     * elements via SQLite's json layer rather than treating the value
-     * as a flat text string (which would produce ']2,1[' for
-     * reverse([1,2])). */
+    /* Cypher reverse() is type-overloaded: it reverses strings AND lists. If
+     * the value is a JSON array (starts with '['), reverse the elements with
+     * SQLite's JSON functions. As a flat text string, reverse([1,2]) would give
+     * ']2,1['. */
     if (len > 0 && input[0] == '[') {
         sqlite3 *db = sqlite3_context_db_handle(context);
         sqlite3_stmt *stmt = NULL;
-        /* Use json_each.rowid to step backwards. Wrap each element
-         * with json() when it's a JSON container so nested arrays/
-         * maps embed instead of being string-quoted. */
+        /* Use json_each.rowid to step backwards. Wrap each element with json()
+         * when it is a JSON container, so nested arrays/maps embed and are not
+         * string-quoted. */
         const char *sql =
             "SELECT json_group_array("
             "  CASE WHEN type IN ('array','object') THEN json(value) ELSE value END"
@@ -73,7 +72,7 @@ static void sqlite_reverse_func(sqlite3_context *context, int argc, sqlite3_valu
             sqlite3_finalize(stmt);
             return;
         }
-        /* On prepare failure fall through to text reverse — best effort. */
+        /* If the prepare fails, continue to the text reverse (best effort). */
     }
 
     char *result = sqlite3_malloc(len + 1);
@@ -107,10 +106,10 @@ static int register_custom_functions(sqlite3 *db)
     if (rc != SQLITE_OK) {
         return -1;
     }
-    /* SQLITE_BUSY (5) means we are being called from inside an active
-     * statement (e.g. cypher() invoked from SQL) and the UDFs are already
-     * registered by sqlite3_graphqlite_init. That's the normal case for
-     * the loadable-extension path; just keep going. */
+    /* SQLITE_BUSY (5) means that the call comes from inside an active statement
+     * (for example, SQL calls cypher()), and sqlite3_graphqlite_init already
+     * registered the UDFs. That is the normal case for the loadable extension,
+     * so continue. */
     int hrc = graphqlite_register_helper_udfs(db);
     if (hrc != SQLITE_OK && hrc != SQLITE_BUSY) {
         return -1;
@@ -124,7 +123,7 @@ static int register_custom_functions(sqlite3 *db)
  * - bind_params_from_json
  */
 
-/* Performance timing instrumentation - enable with -DGRAPHQLITE_PERF_TIMING */
+/* Performance timing instrumentation. Enable it with -DGRAPHQLITE_PERF_TIMING. */
 
 
 /* ---- Perf review F8: statement cache --------------------------------- */
@@ -291,8 +290,8 @@ static cypher_result *stmt_cache_execute(cypher_executor *ex, stmt_cache_entry *
     sqlite3_reset(e->stmt);
     e->in_use = false;
     if (rc < 0) {
-        /* Anything that broke a previously working statement (e.g. an
-         * attached graph went away) invalidates the entry. */
+        /* An error in a statement that worked before (for example, an attached
+         * graph is gone) invalidates the entry. */
         for (int i = 0; i < ex->stmt_cache_count; i++) {
             if (&ex->stmt_cache[i] == e) { stmt_cache_evict(ex, i); break; }
         }
@@ -326,10 +325,10 @@ cypher_executor* cypher_executor_create(sqlite3 *db)
     }
 
     /* Perf review F8: statement cache. Live prepared statements make
-     * sqlite3_close() (v1) fail with SQLITE_BUSY, so finalize them from the
-     * SQLITE_TRACE_CLOSE callback, which SQLite invokes before that check.
-     * An application that installs its own trace hook afterwards replaces
-     * this one; sqlite3_close_v2() callers are unaffected either way. */
+     * sqlite3_close() (v1) fail with SQLITE_BUSY. So finalize them from the
+     * SQLITE_TRACE_CLOSE callback, which SQLite invokes before that check. An
+     * application that installs its own trace hook afterwards replaces this
+     * one. This does not affect callers of sqlite3_close_v2(). */
     {
         const char *env = getenv("GQL_STMT_CACHE");
         executor->stmt_cache_enabled = !(env && env[0] == '0');
@@ -376,8 +375,8 @@ void cypher_executor_free(cypher_executor *executor)
     cypher_executor_release_statements(executor);
     stmt_cache_clear(executor);
     free(executor->stmt_cache);
-    /* Detach from the close hook; the hook frees trace_ctx when it fires
-     * (or it is leaked harmlessly if the connection is never closed). */
+    /* Detach from the close hook. The hook frees trace_ctx when it fires. If
+     * the connection is never closed, trace_ctx leaks, which is harmless. */
     if (executor->trace_ctx) executor->trace_ctx->ex = NULL;
     if (executor->captured_stmt) sqlite3_finalize(executor->captured_stmt);
     if (executor->captured_ctx) cypher_transform_free_context(executor->captured_ctx);
@@ -388,7 +387,8 @@ void cypher_executor_free(cypher_executor *executor)
     CYPHER_DEBUG("Freed cypher executor");
 }
 
-/* Forward declarations - all are non-static since declared in executor_internal.h */
+/* Forward declarations. All are non-static because executor_internal.h declares
+ * them. */
 /* Functions moved to extracted modules are declared there too */
 
 
@@ -426,10 +426,10 @@ static double profile_now_ms(sqlite3 *db)
 }
 
 /* EXPLAIN of a query with MERGE (GQLITE-T-0541). MERGE has no SQL in the
- * transform: the executor finds the pattern for each row and creates it when
- * no row matches. The plan gives the SQL of that lookup (the clauses before
- * the first MERGE, then the MERGE pattern as a MATCH) and says what the
- * MERGE does with it. Nothing runs. */
+ * transform: the executor finds the pattern for each row and creates it when no
+ * row matches. The plan gives the SQL of that lookup: the clauses before the
+ * first MERGE, then the MERGE pattern as a MATCH. It also says what the MERGE
+ * does with the lookup. Nothing runs. */
 static void explain_merge(cypher_executor *executor, cypher_query *query,
                           const char *pattern_name, const char *flags_str,
                           cypher_result *result)
@@ -494,16 +494,17 @@ static void explain_merge(cypher_executor *executor, cypher_query *query,
     result->success = true;
 }
 
-/* PROFILE <query> (GQLITE-T-0135): run the query, then give one row: the
- * dispatch pattern, the clauses, the SQL of the transform and its SQLite
- * plan (EXPLAIN QUERY PLAN), the row count, the time and the writes. */
+/* PROFILE <query> (GQLITE-T-0135): run the query, then give one row. The row
+ * has the dispatch pattern, the clauses, the SQL of the transform and its
+ * SQLite plan (EXPLAIN QUERY PLAN). It also has the row count, the time and the
+ * writes. */
 static void execute_profile(cypher_executor *executor, cypher_query *query, cypher_result *result)
 {
     clause_flags flags = analyze_query_clauses(query);
     const char *pattern_name = dispatch_route_name(query);
     char *flags_str = strdup(clause_flags_to_string(flags));
 
-    /* the SQL and its plan; a write pipeline may run other statements */
+    /* the SQL and its plan (a write pipeline may run other statements) */
     char *sql = NULL;
     json_builder plan;
     jbuf_init(&plan, 256);
@@ -614,15 +615,15 @@ cypher_result* cypher_executor_execute_ast(cypher_executor *executor, ast_node *
     switch (ast->type) {
         case AST_NODE_QUERY:
         case AST_NODE_SINGLE_QUERY:
-            /* Query node - cast the AST node to cypher_query and process its clauses */  
+            /* Query node: cast the AST node to cypher_query and process its clauses */  
             {
                 cypher_query *query = (cypher_query*)ast;
                 CYPHER_DEBUG("Found query node with %d clauses", query->clauses ? query->clauses->count : 0);
 
-                /* GQLITE-T-0230: compile-time argument-type validation.
+                /* GQLITE-T-0230: compile-time validation of argument types.
                  * Rejects openCypher type violations that the grammar accepts
-                 * (e.g. `RETURN NOT 1`, `RETURN 'a' AND true`) before they
-                 * reach the transform layer. */
+                 * (for example `RETURN NOT 1`, `RETURN 'a' AND true`) before
+                 * they reach the transform layer. */
                 {
                     char *validate_err = NULL;
                     if (transform_validate_query(query, &validate_err) < 0) {
@@ -635,11 +636,11 @@ cypher_result* cypher_executor_execute_ast(cypher_executor *executor, ast_node *
                     }
                 }
 
-                /* Runtime validation for parameter-driven SKIP/LIMIT
+                /* Runtime validation for SKIP/LIMIT given by a parameter
                  * (openCypher rejects negative or non-integer values).
-                 * Spec violations on literals are caught at compile time
-                 * by transform_validate_query; the parameter path needs
-                 * params_json which only exists at execution. */
+                 * transform_validate_query catches spec violations on literals
+                 * at compile time. The parameter path needs params_json, which
+                 * only exists at execution. */
                 if (executor->params_json && query->clauses) {
                     for (int ci = 0; ci < query->clauses->count; ci++) {
                         ast_node *cl = query->clauses->items[ci];
@@ -699,7 +700,8 @@ cypher_result* cypher_executor_execute_ast(cypher_executor *executor, ast_node *
                         execute_profile(executor, query, result);
                         return result;
                     }
-                    /* Handle EXPLAIN - return generated SQL and pattern info */
+                    /* Handle EXPLAIN: return the generated SQL and the pattern
+                     * info */
                     if (query->explain) {
                         CYPHER_DEBUG("EXPLAIN mode - returning generated SQL and pattern info");
 
@@ -782,7 +784,7 @@ cypher_result* cypher_executor_execute_ast(cypher_executor *executor, ast_node *
             break;
             
         case AST_NODE_UNION:
-            /* UNION query - transform and execute via the transform layer */
+            /* UNION query: transform and execute it through the transform layer */
             {
                 CYPHER_DEBUG("Executing UNION query");
                 /* Validate UNION shape (column agreement, no UNION/UNION ALL
@@ -871,11 +873,11 @@ cypher_result* cypher_executor_execute_ast(cypher_executor *executor, ast_node *
                         }
 
                         for (int c = 0; c < result->column_count; c++) {
-                            /* Store the SQLite type. If the UDF that
-                             * produced this cell tagged it with the
-                             * boolean subtype, override the type with
-                             * GQL_COL_TYPE_BOOLEAN so the JSON renderer
-                             * emits an unquoted JSON boolean (I-0040 M13). */
+                            /* Store the SQLite type. If the UDF that produced
+                             * this cell tagged it with the boolean subtype, use
+                             * GQL_COL_TYPE_BOOLEAN as the type. The JSON
+                             * renderer then emits an unquoted JSON boolean
+                             * (I-0040 M13). */
                             result->data_types[result->row_count][c] =
                                 gql_result_cell_type(transform_result->stmt, c, result->column_count);
                             const char *val = (const char*)sqlite3_column_text(transform_result->stmt, c);
@@ -990,9 +992,9 @@ cypher_result* cypher_executor_execute(cypher_executor *executor, const char *qu
 
     CYPHER_DEBUG("Parser returned AST with type=%d, data=%p", ast->type, ast->data);
 
-    /* Execute AST. Perf review F8: arm statement capture for this one
-     * text-path execution; a read handler parks its statement instead of
-     * finalizing it, and it becomes a cache entry below. */
+    /* Execute the AST. Perf review F8: arm statement capture for this one
+     * execution of the text path. A read handler then parks its statement and
+     * does not finalize it, and the statement becomes a cache entry below. */
     executor->stmt_capture = executor->stmt_cache_enabled;
     /* PROFILE runs the query each time and returns its profile, not rows
      * that the cache could replay (GQLITE-T-0135). */
@@ -1008,7 +1010,8 @@ cypher_result* cypher_executor_execute(cypher_executor *executor, const char *qu
     clock_gettime(CLOCK_MONOTONIC, &t_exec);
 #endif
 
-    /* Clean up parse result (includes AST) - note: don't free AST separately */
+    /* Clean up the parse result. It includes the AST, so do not free the AST
+     * separately. */
     parse_result->ast = NULL;  /* Prevent double-free since execute_ast may have taken ownership */
     cypher_parse_result_free(parse_result);
 
@@ -1066,9 +1069,9 @@ static bool ast_may_write(ast_node *ast)
 }
 
 /* #134: run one top-level query as a unit. A write query runs inside a
- * savepoint; when it fails, its writes are rolled back, so a failed query
- * leaves no node or property behind. Inside an open transaction, new
- * property keys are not cached, because a ROLLBACK can give their ids back. */
+ * savepoint. When it fails, its writes are rolled back, so a failed query
+ * leaves no node or property behind. Inside an open transaction, new property
+ * keys are not cached, because a ROLLBACK can give their ids back. */
 static cypher_result *execute_ast_guarded(cypher_executor *executor, ast_node *ast)
 {
     if (!executor || !executor->db) return cypher_executor_execute_ast(executor, ast);
@@ -1085,8 +1088,8 @@ static cypher_result *execute_ast_guarded(cypher_executor *executor, ast_node *a
 
     cypher_result *result = cypher_executor_execute_ast(executor, ast);
 
-    /* Constraints hold after each write query; a violation fails the query
-     * and the rollback below undoes its writes (GQLITE-T-0008). */
+    /* Constraints hold after each write query. A violation fails the query, and
+     * the rollback below undoes its writes (GQLITE-T-0008). */
     if (guarded && result && result->success) {
         char *violation = schema_check_constraints(executor);
         if (violation) {
@@ -1094,9 +1097,9 @@ static cypher_result *execute_ast_guarded(cypher_executor *executor, ast_node *a
             free(violation);
         }
     } else if (may_write && result && result->success) {
-        /* No savepoint (cypher() called inside another statement): the
-         * check was skipped. It runs now; a violation cannot be undone
-         * here, so the error says so (GQLITE-T-0445). */
+        /* No savepoint (cypher() called inside another statement): the check
+         * was skipped, so it runs now. A violation cannot be undone here, so
+         * the error says so (GQLITE-T-0445). */
         char *violation = schema_check_constraints(executor);
         if (violation) {
             char *msg = sqlite3_mprintf("%s; the write could not be undone (no savepoint)", violation);
@@ -1108,10 +1111,10 @@ static cypher_result *execute_ast_guarded(cypher_executor *executor, ast_node *a
 
     if (guarded) {
         if (!result || !result->success) {
-            /* A write that failed on a lock (another connection is writing;
-             * in WAL a read cannot become a write over a newer snapshot) is
-             * a busy error the caller can retry, not "Failed to create
-             * node". Checked before the rollback resets the error code. */
+            /* A write can fail on a lock: another connection is writing, or in
+             * WAL a read cannot become a write over a newer snapshot. That is a
+             * busy error that the caller can retry, not "Failed to create
+             * node". Check for it before the rollback resets the error code. */
             if (result && sqlite_error_is_busy(executor->db)) mark_busy(result);
             sqlite3_exec(executor->db, "ROLLBACK TO graphqlite_query", NULL, NULL, NULL);
             if (kc && kc->key_insertions != keys_before) {

@@ -2,10 +2,10 @@
 -- Test 43: structured diagnostics + non-executing validation (GitHub #16)
 -- ========================================================================
 -- PURPOSE: cypher_validate() reports a stable "code" and, for syntax
---          errors, the 1-based "line" and "column" of the offending token;
---          it also runs the compile-time semantic pass so a query the
+--          errors, the 1-based "line" and "column" of the offending token.
+--          It also runs the compile-time semantic pass. So a query that the
 --          grammar accepts but openCypher rejects (RETURN NOT 1, UNION
---          column mismatch) is reported as VALIDATION_ERROR; and it never
+--          column mismatch) is reported as VALIDATION_ERROR. It never
 --          executes the query.
 -- NOTE:    Assertions are hard: _assert has CHECK (ok = 1), so under
 --          `sqlite3 -bail` any failed expectation aborts the run.

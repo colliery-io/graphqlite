@@ -2,7 +2,7 @@
 title: Cypher Support Reference
 ---
 
-GraphQLite implements a substantial subset of openCypher. This page is a quick-reference index; details are in the sub-pages.
+GraphQLite implements a substantial subset of openCypher. This page is a quick-reference index. The details are in the sub-pages.
 
 ## Clauses
 
@@ -18,7 +18,7 @@ GraphQLite implements a substantial subset of openCypher. This page is a quick-r
 | `DETACH DELETE` | Supported | Cascading edge removal |
 | `RETURN` | Supported | `AS`, `DISTINCT`, `ORDER BY`, `LIMIT`, `SKIP`, `*` |
 | `WITH` | Supported | Aggregation, filtering, projection between clauses |
-| `WHERE` | Supported | All predicates; pattern predicates |
+| `WHERE` | Supported | All predicates, including pattern predicates |
 | `UNWIND` | Supported | List expansion |
 | `FOREACH` | Supported | Mutation inside list iteration |
 | `UNION` / `UNION ALL` | Supported | |
@@ -26,7 +26,7 @@ GraphQLite implements a substantial subset of openCypher. This page is a quick-r
 | `FROM` | Supported | Multi-graph queries (GraphQLite extension) |
 | `CALL {}` subqueries | Supported | Importing `WITH`, writes in the body |
 | `CALL procedure` | Supported | Graph algorithms: `CALL pageRank() YIELD node, score` |
-| `CREATE` / `DROP` / `SHOW INDEX` | Supported | A record only: each property is indexed already |
+| `CREATE` / `DROP` / `SHOW INDEX` | Supported | A record only, because each property is already indexed |
 | `CREATE` / `DROP` / `SHOW CONSTRAINT` | Supported | Node `IS UNIQUE` and `IS NOT NULL` |
 | `EXPLAIN` / `PROFILE` | Supported | `PROFILE` runs the query and gives the plan, rows and time |
 | Label disjunction | Supported | `(n:A\|B)` in `MATCH` |

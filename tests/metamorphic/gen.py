@@ -166,7 +166,7 @@ class Step:
 
 @dataclass
 class Pattern:
-    nodes: list[tuple[str, str]]      # (var, label text); first may be a bound start
+    nodes: list[tuple[str, str]]      # (var, label text). The first may be a bound start
     steps: list[Step]
     bound_start: bool = False
 
@@ -200,7 +200,7 @@ def _node(n: tuple[str, str], bare: bool) -> str:
 
 def pattern(ch: Chooser, prefix: str, nodes: list[str], rels: list[str],
             start: str | None = None, hops: int | None = None) -> Pattern:
-    """A path over fresh variable names; `start` is a bound node variable.
+    """A path over fresh variable names. `start` is a bound node variable.
     Direction, relationship naming, type and labels are dimensions of the
     clause `prefix` (one value for each hop of the clause)."""
     if hops is None:

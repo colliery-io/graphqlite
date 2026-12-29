@@ -41,7 +41,7 @@ impl Graph {
     ///
     /// `node_id` always determines identity: an `"id"` entry in `props` is
     /// ignored on both paths (GitHub #109). `label` and every property key
-    /// must be plain identifiers (`^[A-Za-z_][A-Za-z0-9_]*$`); otherwise
+    /// must be plain identifiers (`^[A-Za-z_][A-Za-z0-9_]*$`). Otherwise,
     /// [`crate::Error::InvalidIdentifier`] is returned before anything is
     /// written (GitHub #110).
     pub fn upsert_node<I, K, V>(&self, node_id: &str, props: I, label: &str) -> Result<()>

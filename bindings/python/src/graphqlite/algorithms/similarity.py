@@ -22,8 +22,8 @@ class SimilarityMixin(BaseMixin):
         shared neighbors: |N(a) ∩ N(b)| / |N(a) ∪ N(b)|
 
         Args:
-            node1_id: First node's id (optional - if both provided, returns single pair)
-            node2_id: Second node's id (optional - required with node1_id)
+            node1_id: First node's id (optional; if both are provided, returns a single pair)
+            node2_id: Second node's id (optional; required with node1_id)
             threshold: Minimum similarity to include in results (default 0.0)
             top_k: Maximum number of pairs to return (0 = unlimited)
 
@@ -92,7 +92,7 @@ class SimilarityMixin(BaseMixin):
 
     def triangle_count(self) -> list[dict]:
         """
-        Count triangles each node participates in.
+        Count the triangles that each node participates in.
 
         A triangle is a set of 3 nodes that are all connected to each other.
         Also computes the local clustering coefficient for each node.

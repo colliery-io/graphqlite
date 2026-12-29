@@ -12,7 +12,7 @@ pip install graphqlite
 
 ### High-Level Graph API (Recommended)
 
-The `Graph` class provides an ergonomic interface for common graph operations:
+The `Graph` class provides an interface for common graph operations:
 
 ```python
 from graphqlite import Graph
@@ -171,8 +171,8 @@ g.upsert_edges_batch([
 
 #### Bulk Insert (High Performance)
 
-For maximum throughput when building graphs from external data, use the bulk insert methods.
-These bypass Cypher parsing entirely and use direct SQL, about 50 to 90 times faster on disk than one `CREATE` per call.
+For maximum throughput when you build graphs from external data, use the bulk insert methods.
+These bypass Cypher parsing entirely and use direct SQL. On disk they are about 50 to 90 times faster than one `CREATE` per call.
 
 ```python
 # Bulk insert nodes - returns dict mapping external_id -> internal_rowid

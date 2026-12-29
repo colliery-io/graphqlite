@@ -15,7 +15,7 @@
 /* Test database handle */
 static sqlite3 *test_db = NULL;
 
-/* Setup function - create test database */
+/* Setup function: create test database */
 static int setup_executor_set_suite(void)
 {
     /* Create in-memory database for testing */
@@ -439,7 +439,7 @@ static void test_set_label_operations(void)
                 CU_ASSERT_TRUE(result->success);
                 CU_ASSERT_EQUAL(result->properties_set, 1); /* Should count label as 1 operation */
                 
-                /* Verify the label was added by querying - check if Employee label exists */
+                /* Verify by a query that the label was added: check if Employee label exists */
                 cypher_result *verify_result = cypher_executor_execute(executor, 
                     "MATCH (n:Employee) RETURN n.name");
                 
@@ -1014,7 +1014,7 @@ static void test_set_unsupported_expr(void)
             "CREATE (n:ExprTest {val: 1})",
             true, "CREATE for expr test");
 
-        /* SET n.val = n.val + 1 uses a binary expression - may or may not be supported */
+        /* SET n.val = n.val + 1 uses a binary expression, which may or may not be supported */
         const char *set_query = "MATCH (n:ExprTest) SET n.val = n.val + 1";
         cypher_result *result = cypher_executor_execute(executor, set_query);
         CU_ASSERT_PTR_NOT_NULL(result);
@@ -1101,7 +1101,7 @@ static void test_set_json_edge_property(void)
     }
 }
 
-/* Test SET with function call: timestamp() — issue #35 */
+/* Test SET with function call: timestamp() (issue #35) */
 static void test_set_function_call_timestamp(void)
 {
     cypher_executor *executor = cypher_executor_create(test_db);
@@ -1134,7 +1134,7 @@ static void test_set_function_call_timestamp(void)
     }
 }
 
-/* Test SET with function call: toUpper() — issue #35 */
+/* Test SET with function call: toUpper() (issue #35) */
 static void test_set_function_call_toUpper(void)
 {
     cypher_executor *executor = cypher_executor_create(test_db);
@@ -1164,7 +1164,7 @@ static void test_set_function_call_toUpper(void)
     }
 }
 
-/* Test bulk SET with parameter map merge — issue #38 */
+/* Test bulk SET with parameter map merge (issue #38) */
 static void test_bulk_set_parameter_merge(void)
 {
     cypher_executor *executor = cypher_executor_create(test_db);
@@ -1215,7 +1215,7 @@ static void test_bulk_set_parameter_merge(void)
     }
 }
 
-/* Test bulk SET with parameter map replace — issue #38 */
+/* Test bulk SET with parameter map replace (issue #38) */
 static void test_bulk_set_parameter_replace(void)
 {
     cypher_executor *executor = cypher_executor_create(test_db);
@@ -1539,7 +1539,7 @@ static void test_bulk_set_parameter_missing_error(void)
             "CREATE (n:BulkPMiss {name: \"miss\"})",
             true, "CREATE for bulk param missing");
 
-        /* Reference a parameter that doesn't exist */
+        /* Reference a parameter that does not exist */
         cypher_result *result = cypher_executor_execute_params(executor,
             "MATCH (n:BulkPMiss {name: \"miss\"}) SET n += $nonexistent",
             "{\"other\": {\"a\": 1}}");

@@ -1,12 +1,12 @@
 """Write speed checks (GQLITE-T-0431).
 
 #143 sent more write shapes to the row-wise write pipeline, which runs a
-MATCH per row; with the row's values in the SQL text, each row prepared new
-statements, and `UNWIND $rows MERGE ...` became 28x slower. Two kinds of
+MATCH per row. The row's values were in the SQL text, so each row prepared
+new statements, and `UNWIND $rows MERGE ...` became 28x slower. Two kinds of
 check:
 
 - deterministic: the statements a per-row write runs do not grow with the
-  number of rows (the SQL text does not carry the row's values);
+  number of rows (the SQL text does not carry the row's values).
 - timing: each shape against a simple write in the same run, with wide
   bounds (the old ratios were 39x and 14x).
 """

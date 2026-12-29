@@ -6,7 +6,7 @@ Creates a knowledge graph where:
 - Question nodes contain multi-hop questions
 - Edges connect articles that appear together in question contexts
 
-This structure captures the multi-hop reasoning paths required by HotpotQA.
+This structure holds the multi-hop reasoning paths that HotpotQA requires.
 """
 
 import argparse

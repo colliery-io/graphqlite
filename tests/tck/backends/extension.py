@@ -1,6 +1,6 @@
 """
-SQLite extension backend — supervises a worker subprocess that hosts the
-extension, so a crash in the C code is observable as a `BackendError` and
+SQLite extension backend: supervises a worker subprocess that hosts the
+extension. So a crash in the C code is observable as a `BackendError`, and
 the harness can continue with the next scenario after respawning.
 
 Talks one-JSON-per-line on stdin/stdout (`_extension_worker.py`).
@@ -43,7 +43,7 @@ class ExtensionBackend(Backend):
         try:
             self._send({"cmd": "reset"})
         except BackendError:
-            self._spawn()  # worker died on reset; retry once
+            self._spawn()  # worker died on reset: retry once
             self._send({"cmd": "reset"})
 
     def load_named_graph(self, name: str) -> None:
@@ -162,11 +162,11 @@ class ExtensionBackend(Backend):
             raise BackendError(f"extension worker emitted non-JSON: {line!r} ({e})") from e
 
     def _read_with_timeout(self, timeout: float | None) -> str:
-        """Read one line from worker stdout; SIGKILL the worker on timeout.
+        """Read one line from worker stdout, and SIGKILL the worker on timeout.
 
-        Implemented with a threading.Timer that kills the process; when killed,
-        the worker's stdout EOFs and readline returns "" — which is then
-        translated into a _Timeout by the caller observing the watchdog flag.
+        Implemented with a threading.Timer that kills the process. When killed,
+        the worker's stdout EOFs and readline returns "". The caller sees the
+        watchdog flag and translates this into a _Timeout.
         """
         if timeout is None or timeout <= 0:
             return self._proc.stdout.readline()
@@ -196,7 +196,7 @@ class _Timeout(BackendError):
 
 
 def _signal_of(rc: int) -> str:
-    # subprocess returns negative for signal-killed; on macOS rc can also be
+    # subprocess returns negative for signal-killed. On macOS rc can also be
     # 128+signal in some shells. Surface both.
     if rc is None:
         return "?"

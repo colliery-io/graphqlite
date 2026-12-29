@@ -84,15 +84,15 @@ static int emit_folded_literal(cypher_transform_context *ctx, ast_node *expr)
 
 /*
  * Pending property JOINs buffer for aggregation optimization.
- * These are accumulated during RETURN item processing and injected
- * into the FROM clause before it's appended back.
+ * These are accumulated during RETURN item processing. They are injected into
+ * the FROM clause before it is appended back.
  *
  * Uses a dynamically growing buffer to handle arbitrary query complexity.
  */
 /* Whether an AST node is a boolean-producing expression. Mirrors the
- * predicate at the top-of-RETURN-item wrap site below. Used when
- * emitting list/map values so booleans inside literals get tagged
- * with GQL_SUBTYPE_BOOLEAN (T-0304). */
+ * predicate at the top-of-RETURN-item wrap site below. Used when list/map
+ * values are emitted, so booleans inside literals get tagged with
+ * GQL_SUBTYPE_BOOLEAN (T-0304). */
 bool ast_yields_boolean(ast_node *expr)
 {
     if (!expr) return false;
@@ -122,10 +122,10 @@ bool ast_yields_boolean(ast_node *expr)
 }
 
 /* Emit an expression that participates in a JSON list/map. For
- * boolean-producing AST nodes, wrap in _gql_bool_str(...) so the
- * carried GQL_SUBTYPE_BOOLEAN survives through _gql_list/_gql_map.
- * For boolean LITERALs we emit the static text directly. Otherwise
- * behaves like a normal transform_expression call. */
+ * boolean-producing AST nodes, wrap in _gql_bool_str(...) so the carried
+ * GQL_SUBTYPE_BOOLEAN survives through _gql_list/_gql_map. For boolean
+ * LITERALs we emit the static text directly. Otherwise this behaves like a
+ * normal transform_expression call. */
 static int transform_list_item_value(cypher_transform_context *ctx, ast_node *expr)
 {
     if (expr && expr->type == AST_NODE_LITERAL &&
@@ -154,10 +154,10 @@ static int transform_list_item_value(cypher_transform_context *ctx, ast_node *ex
 /*
  * ORDER BY on a RETURN alias that shadows one of our own SQL column names.
  *
- * `RETURN b.id AS id ORDER BY id` emits `ORDER BY _gql_order_rank(id)`, and
+ * `RETURN b.id AS id ORDER BY id` emits `ORDER BY _gql_order_rank(id)`.
  * SQLite only substitutes an output-column alias for an ORDER BY term that is
  * a *bare* identifier. Inside the ordering function the name binds to the
- * base table instead, so the query silently sorted by the internal node id,
+ * base table instead. The query then silently sorted by the internal node id,
  * or failed with "ambiguous column name" once two patterns were in scope.
  *
  * These are every column name our generated SQL can bring into scope (the
@@ -195,8 +195,8 @@ static char *str_printf(const char *fmt, const char *a, const char *b)
     return out;
 }
 
-/* GQLITE-T-0413: functions that return a string; their text is a string
- * even when it looks like a number or JSON. */
+/* GQLITE-T-0413: functions that return a string. Their text is a string even
+ * when it looks like a number or JSON. */
 static bool is_string_function(const char *name)
 {
     static const char *const string_fns[] = {
@@ -210,12 +210,13 @@ static bool is_string_function(const char *name)
 }
 
 /* GQLITE-A-0007: SQL of the type tag of an expression ('bool', 'json',
- * 'text', ...), or NULL when none is needed or known (a node, edge or path;
- * an int or real keeps its SQLite type; text of unknown origin keeps the old
- * handling). `value_sql` is the expression's SQL, for the _gql_typetag
- * fallback (NULL to transform it here). Caller frees. */
-/* max() / min() of a boolean: a boolean, encoded like every other one in
- * RETURN, so UNION and DISTINCT see one `false` (GQLITE-T-0521: it was
+ * 'text', ...), or NULL when none is needed or known. A node, edge or path
+ * has none. An int or real keeps its SQLite type. Text of unknown origin
+ * keeps the old handling.
+ * `value_sql` is the expression's SQL, for the _gql_typetag fallback (NULL to
+ * transform it here). Caller frees. */
+/* max() / min() of a boolean is a boolean. It is encoded like every other one
+ * in RETURN, so UNION and DISTINCT see one `false` (GQLITE-T-0521: it was
  * integer 0 next to the text of _gql_bool_str). */
 static bool bool_aggregate(ast_node *expr)
 {
@@ -301,8 +302,8 @@ char *cypher_expr_tag_sql(cypher_transform_context *ctx, ast_node *expr, const c
         }
         case AST_NODE_FUNCTION_CALL: {
             cypher_function_call *fc = (cypher_function_call *)expr;
-            /* Aggregates: collect() is a list; the numeric ones are native
-             * numbers. No second evaluation of the aggregate. */
+            /* Aggregates: collect() is a list, and the numeric ones are
+             * native numbers. No second evaluation of the aggregate. */
             if (fc->function_name) {
                 const char *n = fc->function_name;
                 if (is_string_function(n)) {
@@ -332,9 +333,9 @@ char *cypher_expr_tag_sql(cypher_transform_context *ctx, ast_node *expr, const c
                     free(v);
                     return out;
                 }
-                /* max() and min() have the type of their input: a string
-                 * is text even when it looks like a number, which a
-                 * grouped RETURN showed as one (GQLITE-T-0475). */
+                /* max() and min() have the type of their input. A string is
+                 * text even when it looks like a number. A grouped RETURN
+                 * showed such a string as a number (GQLITE-T-0475). */
                 if (!strcasecmp(n, "max") || !strcasecmp(n, "min")) {
                     if (fc->args && fc->args->count == 1 && ast_is_boolean_expr(fc->args->items[0]))
                         return strdup("'bool'");
@@ -376,15 +377,15 @@ char *cypher_expr_tag_sql(cypher_transform_context *ctx, ast_node *expr, const c
             break;
     }
     if (ast_is_boolean_expr(expr)) return strdup("'bool'");
-    /* reduce(): the tag of the step expression when it is known without
-     * the step's own columns (a string literal, a boolean); a step that
-     * adds strings is text, as for + below: `reduce(a = '', x IN l |
-     * a + toString(x))` gave 12 (GQLITE-T-0481). */
+    /* reduce(): the tag of the step expression when it is known without the
+     * step's own columns (a string literal, a boolean). A step that adds
+     * strings is text, as for + below:
+     * `reduce(a = '', x IN l | a + toString(x))` gave 12 (GQLITE-T-0481). */
     bool reduce_add = false;
     if (expr->type == AST_NODE_REDUCE_EXPR) {
         ast_node *step = ((cypher_reduce_expr *)expr)->expression;
-        /* A reduce() gives the value of its last step, so a step that is
-         * itself a reduce() gives that one's last step: look through
+        /* A reduce() gives the value of its last step. A step that is itself
+         * a reduce() gives that one's last step, so look through it
          * (GQLITE-T-0491). */
         while (step && step->type == AST_NODE_REDUCE_EXPR)
             step = ((cypher_reduce_expr *)step)->expression;
@@ -410,9 +411,9 @@ char *cypher_expr_tag_sql(cypher_transform_context *ctx, ast_node *expr, const c
     }
     if (reduce_add ||
         (expr->type == AST_NODE_BINARY_OP && ((cypher_binary_op *)expr)->op_type == BINARY_OP_ADD)) {
-        /* GQLITE-T-0413: string + string is a string (a list from + carries
-         * the JSON subtype; a duration is JSON text, so text starting with
-         * [ or { is left untagged). */
+        /* GQLITE-T-0413: string + string is a string. A list from + carries
+         * the JSON subtype. A duration is JSON text, so text starting with [
+         * or { is left untagged. */
         char *own2 = NULL;
         const char *vs = value_sql ? value_sql : (own2 = transform_expression_to_string(ctx, expr));
         char *out = NULL;
@@ -433,10 +434,10 @@ char *cypher_expr_tag_sql(cypher_transform_context *ctx, ast_node *expr, const c
     return out;
 }
 
-/* GQLITE-A-0007: the tag of a RETURN item goes in a hidden column
- * __gqlt_<i> after the visible columns, as plain text that survives the
- * sorter of ORDER BY / DISTINCT / GROUP BY, which drops subtypes. The
- * result reader applies it. */
+/* GQLITE-A-0007: the tag of a RETURN item goes in a hidden column __gqlt_<i>
+ * after the visible columns. It is plain text, so it survives the sorter of
+ * ORDER BY / DISTINCT / GROUP BY, which drops subtypes. The result reader
+ * applies it. */
 static bool ast_contains_aggregate_func(ast_node *expr);
 
 static bool expr_has_aggregate(const ast_node *expr)
@@ -482,8 +483,8 @@ static char *return_item_tag_sql(cypher_transform_context *ctx, cypher_return *r
                                  ast_node *expr, const char *expr_sql)
 {
     /* A property read keeps its subtype to the reader when no sorter is in
-     * the way, and the reader takes its TEXT as a string: the tag (two key
-     * probes per row) is needed only with a sorter. */
+     * the way, and the reader takes its TEXT as a string. The tag (two key
+     * probes per row) is therefore needed only with a sorter. */
     if (expr && expr->type == AST_NODE_PROPERTY && !return_uses_sorter(ctx, ret)) return NULL;
     char *tag = cypher_expr_tag_sql(ctx, expr, expr_sql);
     /* UNION compares the tag column too: a constant tag on a null would
@@ -494,8 +495,8 @@ static char *return_item_tag_sql(cypher_transform_context *ctx, cypher_return *r
         free(tag);
         tag = w;
     } else if (tag && (ret->distinct || ctx->in_union)) {
-        /* The reader reads a number by its SQL type: an 'int' or 'real'
-         * tag would keep 0 apart from an untagged 0. */
+        /* The reader reads a number by its SQL type. An 'int' or 'real' tag
+         * would keep 0 apart from an untagged 0. */
         char *w = str_printf("NULLIF(NULLIF(%s, 'int'), 'real')", tag, NULL);
         free(tag);
         tag = w;
@@ -530,10 +531,10 @@ static bool alias_shadows_sql_column(const char *name)
 }
 
 /*
- * Render one ORDER BY term. When it is a bare identifier naming a RETURN alias
- * that would be captured by a base-table column, render the aliased expression
- * itself (exactly what `ORDER BY b.id` produces, which has always been
- * correct). Caller frees the result.
+ * Render one ORDER BY term. A bare identifier can name a RETURN alias that
+ * would be captured by a base-table column. In that case, render the aliased
+ * expression itself. This is exactly what `ORDER BY b.id` produces, which has
+ * always been correct. Caller frees the result.
  */
 static char *transform_order_by_term(cypher_transform_context *ctx,
                                      cypher_return *ret,
@@ -565,12 +566,12 @@ static char *transform_order_by_term(cypher_transform_context *ctx,
  * Returns NULL on error.
  */
 /* Recursively check if `expr` contains any aggregate function call.
- * Cypher's "aggregate names" are count/sum/avg/min/max/collect/stdev/
- * stdevp/percentilecont/percentiledisc. Used by the implicit-GROUP-BY
- * detection — aggregates can be buried inside map/list/binary-op
- * literals (e.g. `{kids: collect(x)}` is grouped on the surrounding
- * projection key). Without this, MATCH-over-empty + such a projection
- * returns one all-null row instead of zero rows. */
+ * Cypher's "aggregate names" are
+ * count/sum/avg/min/max/collect/stdev/stdevp/percentilecont/percentiledisc.
+ * Used by the implicit-GROUP-BY detection. Aggregates can be buried inside
+ * map/list/binary-op literals (for example `{kids: collect(x)}` is grouped on
+ * the surrounding projection key). Without this, MATCH-over-empty with such a
+ * projection returns one all-null row instead of zero rows. */
 static bool ast_contains_aggregate_func(ast_node *expr)
 {
     if (!expr) return false;
@@ -689,14 +690,15 @@ static char *transform_expression_to_string(cypher_transform_context *ctx, ast_n
 }
 
 /* Transform a RETURN clause */
-/* Implicit GROUP BY: when RETURN mixes aggregating and non-aggregating
- * items, the non-aggregating expressions become grouping keys (Cypher 9
- * spec). Aggregates may be nested inside map/list/binary-op expressions
- * (e.g. `{kids: collect(x)}` or `collect(x) + [1]`), hence the recursive
- * walker: the grouped-empty case `MATCH ... RETURN n.name, {kids:
- * collect(x)}` returns 0 rows on empty input instead of 1. (Return6
- * [6]/[18]/[19], With6 [6]/[7].) Call it before the RETURN aliases are
- * registered, so the keys see the original bindings. */
+/* Implicit GROUP BY: when RETURN mixes aggregating and non-aggregating items,
+ * the non-aggregating expressions become grouping keys (Cypher 9 spec).
+ * Aggregates may be nested inside map/list/binary-op expressions (for example
+ * `{kids: collect(x)}` or `collect(x) + [1]`), hence the recursive walker.
+ * The grouped-empty case `MATCH ... RETURN n.name, {kids: collect(x)}` then
+ * returns 0 rows on empty input instead of 1. (Return6 [6]/[18]/[19], With6
+ * [6]/[7].)
+ * Call it before the RETURN aliases are registered, so the keys see the
+ * original bindings. */
 static void return_implicit_group_by(cypher_transform_context *ctx, cypher_return *ret)
 {
     if (!ret->items || ret->items->count == 0) return;
@@ -712,8 +714,8 @@ static void return_implicit_group_by(cypher_transform_context *ctx, cypher_retur
         if (it && it->expr && ast_contains_aggregate_func(it->expr)) continue;
         char *gb_expr = transform_expression_to_string(ctx, it->expr);
         if (gb_expr && it->expr->type == AST_NODE_LITERAL) {
-            /* `GROUP BY 123` is the 123rd column to SQLite (`RETURN 123,
-             * count(*)` failed; GQLITE-T-0520). */
+            /* `GROUP BY 123` is the 123rd column to SQLite:
+             * `RETURN 123, count(*)` failed (GQLITE-T-0520). */
             char *wrapped = str_printf("COALESCE(%s, NULL)", gb_expr, NULL);
             free(gb_expr);
             gb_expr = wrapped;
@@ -726,8 +728,8 @@ static void return_implicit_group_by(cypher_transform_context *ctx, cypher_retur
 }
 
 
-/* SQL of a SKIP / LIMIT expression that is not a literal or a parameter,
- * in parentheses; NULL on failure. */
+/* SQL of a SKIP / LIMIT expression that is not a literal or a parameter, in
+ * parentheses. NULL on failure. */
 static char *limit_skip_expr_sql(cypher_transform_context *ctx, ast_node *expr)
 {
     char *e = cypher_transform_capture_expression(ctx, expr);
@@ -747,8 +749,8 @@ int transform_return_clause(cypher_transform_context *ctx, cypher_return *ret)
         return -1;
     }
 
-    /* Discard any deferred property JOINs left over from an earlier
-     * clause; this RETURN starts with an empty deferred section. */
+    /* Discard any deferred property JOINs left over from an earlier clause.
+     * This RETURN starts with an empty deferred section. */
     sql_builder_clear_deferred_joins(ctx->unified_builder);
 
     /* For write queries, RETURN means we need to select the created data */
@@ -762,8 +764,8 @@ int transform_return_clause(cypher_transform_context *ctx, cypher_return *ret)
     /* RETURN * with no FROM: a subquery body that matches only outer
      * variables, `COUNT { MATCH (p) RETURN * }` (GQLITE-T-0540). The path
      * below for a RETURN with no FROM reads ret->items, which RETURN * leaves
-     * NULL: the query did not come back. Expand the * to the named variables
-     * here, as the path with a FROM does. */
+     * NULL, and the query did not come back. Expand the * to the named
+     * variables here, as the path with a FROM does. */
     if (ret->return_all && !(ctx->unified_builder && !dbuf_is_empty(&ctx->unified_builder->from))) {
         ast_list *items = ast_list_create();
         int var_count = transform_var_count(ctx->var_ctx);
@@ -805,7 +807,7 @@ int transform_return_clause(cypher_transform_context *ctx, cypher_return *ret)
             sql_distinct(ctx->unified_builder);
         }
 
-        /* Handle RETURN * - expand all visible variables */
+        /* Handle RETURN *: expand all visible variables */
         if (ret->return_all) {
             CYPHER_DEBUG("Expanding RETURN * with all bound variables");
             int var_count = transform_var_count(ctx->var_ctx);
@@ -843,9 +845,9 @@ int transform_return_clause(cypher_transform_context *ctx, cypher_return *ret)
                     snprintf(expr_buf, sizeof(expr_buf), "%s.type", var->table_alias);
                     { char vb[256]; sql_select(ctx->unified_builder, expr_buf, sql_ident(vb, sizeof(vb), var->name)); }
                 } else if (var->kind == VAR_KIND_PROJECTED) {
-                    /* Projected variable — the source expression (e.g. CTE
-                     * column ref) lives on source_expr; table_alias is NULL.
-                     * T-0333: use get_alias to pick the right one. */
+                    /* Projected variable: the source expression (for example
+                     * a CTE column ref) lives on source_expr, and table_alias
+                     * is NULL. T-0333: use get_alias to pick the right one. */
                     const char *src = transform_var_get_alias(ctx->var_ctx, var->name);
                     if (src) {
                         char vb[256];
@@ -874,8 +876,8 @@ int transform_return_clause(cypher_transform_context *ctx, cypher_return *ret)
 
         bool group_by_done = false;
         /* Defer registration of explicit aliases until after all items are
-         * transformed so an alias name like `RETURN n.num AS n, count(n)`
-         * doesn't shadow the original binding of `n` mid-projection. */
+         * transformed. An alias name like `RETURN n.num AS n, count(n)` then
+         * does not shadow the original binding of `n` mid-projection. */
         const char **deferred_aliases = NULL;
         int deferred_count = 0;
         if (ret->items->count > 0) {
@@ -942,7 +944,8 @@ int transform_return_clause(cypher_transform_context *ctx, cypher_return *ret)
                 }
             }
 
-            /* Determine alias - use explicit alias, or generate one for properties/functions */
+            /* Determine the alias: use the explicit alias, or generate one for
+             * properties/functions */
             const char *alias = item->alias;
             char auto_alias[256] = "";
             if (!alias && item->expr->type == AST_NODE_PROPERTY) {
@@ -952,7 +955,8 @@ int transform_return_clause(cypher_transform_context *ctx, cypher_return *ret)
                     snprintf(auto_alias, sizeof(auto_alias), "\"%s.%s\"", id->name, prop->property_name);
                     alias = auto_alias;
                 } else if (prop->expr && prop->expr->type == AST_NODE_FUNCTION_CALL) {
-                    /* Property access on function call: startNode(r).name → "startNode(r).name" */
+                    /* Property access on function call: startNode(r).name gives
+                     * "startNode(r).name" */
                     cypher_function_call *func = (cypher_function_call*)prop->expr;
                     if (func->function_name) {
                         size_t pos = 0;
@@ -1014,8 +1018,8 @@ int transform_return_clause(cypher_transform_context *ctx, cypher_return *ret)
                 }
             }
 
-            /* Add to unified builder; a user alias is quoted as needed
-             * (GQLITE-T-0396), an auto alias is quoted already. */
+            /* Add to unified builder. A user alias is quoted as needed
+             * (GQLITE-T-0396). An auto alias is quoted already. */
             char alias_buf[512];
             if (alias && alias == item->alias) alias = sql_ident(alias_buf, sizeof(alias_buf), alias);
             /* An unaliased expression is named as written (GQLITE-T-0429). */
@@ -1036,9 +1040,9 @@ int transform_return_clause(cypher_transform_context *ctx, cypher_return *ret)
             }
         }
         return_append_tags(ctx, item_tags, ret->items->count);
-        /* The grouping keys are translated before the aliases are
-         * registered: `RETURN d.id AS d, count(r)` grouped by the output
-         * column d, and `RETURN a.id % 2 AS k, count(a) AS a` by COUNT
+        /* The grouping keys are translated before the aliases are registered.
+         * Otherwise `RETURN d.id AS d, count(r)` grouped by the output column
+         * d, and `RETURN a.id % 2 AS k, count(a) AS a` grouped by COUNT
          * ("misuse of aggregate") (GQLITE-T-0434, #151). */
         return_implicit_group_by(ctx, ret);
         group_by_done = true;
@@ -1050,9 +1054,9 @@ int transform_return_clause(cypher_transform_context *ctx, cypher_return *ret)
 return_star_done:
         if (!group_by_done) return_implicit_group_by(ctx, ret);
 
-        /* Add ORDER BY. It defines the final order: an order a WITH carried
-         * forward (`WITH ... ORDER BY ... LIMIT n MATCH ...`) is dropped,
-         * or its keys sorted first (GQLITE-T-0464). */
+        /* Add ORDER BY. It defines the final order. An order that a WITH
+         * carried forward (`WITH ... ORDER BY ... LIMIT n MATCH ...`) is
+         * dropped. Otherwise its keys sorted first (GQLITE-T-0464). */
         if (ret->order_by && ret->order_by->count > 0) {
             sql_order_by_clear(ctx->unified_builder);
             for (int i = 0; i < ret->order_by->count; i++) {
@@ -1064,9 +1068,9 @@ return_star_done:
                 }
             }
         }
-        /* In a UNION branch an order carried from a WITH means nothing (its
-         * LIMIT is applied inside the WITH), and SQLite refuses an ORDER BY
-         * before UNION (GQLITE-T-0458). */
+        /* In a UNION branch, an order carried from a WITH means nothing,
+         * because its LIMIT is applied inside the WITH. SQLite also refuses
+         * an ORDER BY before UNION (GQLITE-T-0458). */
         else if (ctx->in_union) sql_order_by_clear(ctx->unified_builder);
 
         /* Add LIMIT/OFFSET */
@@ -1109,7 +1113,6 @@ return_star_done:
             }
 
             /* An expression (`SKIP reduce(s = 0, x IN [0, 2] | s + x)`) was
-
              * ignored (GQLITE-T-0519). */
 
             if (ret->limit && ret->limit->type != AST_NODE_LITERAL && ret->limit->type != AST_NODE_PARAMETER)
@@ -1131,34 +1134,35 @@ return_star_done:
          * (T-0268) after every other JOIN of this query. */
         sql_builder_flush_deferred_joins(ctx->unified_builder);
 
-        /* T-0311 (E2): finalize moved to end of transform_single_query_sql.
-         * External callers (executor_match.c) that invoke
-         * transform_return_clause directly add their own
-         * explicit finalize. */
+        /* T-0311 (E2): finalize moved to the end of
+         * transform_single_query_sql. External callers (executor_match.c)
+         * that invoke transform_return_clause directly add their own explicit
+         * finalize. */
 
         CYPHER_DEBUG("Unified builder path complete (finalize deferred)");
         return 0;
     }
 
     /*
-     * Check for legacy SELECT * pattern - should not occur anymore.
-     * All code paths now either use the unified builder (above) or
-     * the standalone RETURN handler (below).
+     * Check for the legacy SELECT * pattern, which should not occur anymore.
+     * All code paths now either use the unified builder (above) or the
+     * standalone RETURN handler (below).
      */
     char *select_pos = strstr(ctx->sql_buffer, "SELECT *");
-    /* After UNION the buffer holds the earlier branches, whose SQL can read
-     * a WITH through `(SELECT * FROM _with_0 ORDER BY ... LIMIT n)`
+    /* After UNION the buffer holds the earlier branches. Their SQL can read a
+     * WITH through `(SELECT * FROM _with_0 ORDER BY ... LIMIT n)`
      * (GQLITE-T-0458). */
     if (select_pos && ctx->sql_size >= 7 &&
         (strcmp(ctx->sql_buffer + ctx->sql_size - 7, " UNION ") == 0 ||
          (ctx->sql_size >= 11 && strcmp(ctx->sql_buffer + ctx->sql_size - 11, " UNION ALL ") == 0)))
         select_pos = NULL;
     if (!select_pos) {
-        /* No SELECT * - check if this is a standalone RETURN (no MATCH clause) */
+        /* No SELECT *: check if this is a standalone RETURN (no MATCH clause) */
         /* This happens for UNION queries or simple RETURN queries without MATCH */
         bool is_standalone = (ctx->sql_size == 0);
 
-        /* Also check if we're after a UNION keyword - means we're starting a new sub-query */
+        /* Also check if we are after a UNION keyword, which means that we start a
+         * new sub-query */
         if (!is_standalone && ctx->sql_size >= 7) {
             /* Check if buffer ends with " UNION " or " UNION ALL " */
             if (strcmp(ctx->sql_buffer + ctx->sql_size - 7, " UNION ") == 0 ||
@@ -1168,7 +1172,7 @@ return_star_done:
         }
 
         if (is_standalone) {
-            /* Standalone RETURN clause - use unified builder for simple SELECT */
+            /* Standalone RETURN clause: use unified builder for simple SELECT */
             CYPHER_DEBUG("Standalone RETURN clause - using unified builder");
 
             /* Handle DISTINCT */
@@ -1233,7 +1237,8 @@ return_star_done:
                     }
                 }
 
-                /* Determine alias - use explicit alias, or generate one for properties/functions */
+                /* Determine the alias: use the explicit alias, or generate one for
+                 * properties/functions */
                 const char *alias = item->alias;
                 char auto_alias[256] = "";
                 if (!alias && item->expr->type == AST_NODE_PROPERTY) {
@@ -1280,8 +1285,8 @@ return_star_done:
                     }
                 }
 
-                /* Add to unified builder; a user alias is quoted as needed
-                 * (GQLITE-T-0396), an auto alias is quoted already. */
+                /* Add to unified builder. A user alias is quoted as needed
+                 * (GQLITE-T-0396). An auto alias is quoted already. */
                 char alias_buf[512];
                 if (alias && alias == item->alias) alias = sql_ident(alias_buf, sizeof(alias_buf), alias);
                 if (!item->alias && item->source_text && item->expr->type != AST_NODE_IDENTIFIER)
@@ -1351,7 +1356,6 @@ return_star_done:
                 }
 
                 /* An expression (`SKIP reduce(s = 0, x IN [0, 2] | s + x)`) was
-
                  * ignored (GQLITE-T-0519). */
 
                 if (ret->limit && ret->limit->type != AST_NODE_LITERAL && ret->limit->type != AST_NODE_PARAMETER)
@@ -1377,14 +1381,16 @@ return_star_done:
         }
 
         /*
-         * Legacy "RETURN after WITH" path - should not be reached anymore.
+         * Legacy "RETURN after WITH" path, which should not be reached
+         * anymore.
          * WITH now populates unified_builder->from, so RETURN takes the
-         * unified builder path at line 124. If we reach here, it indicates
-         * a bug in the transformation pipeline.
+         * unified builder path at line 124. If we reach here, it indicates a
+         * bug in the transformation pipeline.
          */
         /*
-         * If sql_size > 0 but not standalone (and no UNION suffix), this is an
-         * unexpected state - unified builder path should have handled it.
+         * If sql_size > 0 but this is not standalone (and there is no UNION
+         * suffix), the state is unexpected. The unified builder path should
+         * have handled it.
          */
         CYPHER_DEBUG("ERROR: Legacy RETURN path reached, sql_size=%zu, sql_buffer: %s",
                      ctx->sql_size, ctx->sql_buffer);
@@ -1393,10 +1399,10 @@ return_star_done:
         return -1;
     } else {
         /*
-         * SELECT * found in sql_buffer - this should not happen anymore.
-         * WITH and UNWIND now use builder state extraction, and RETURN
-         * adds explicit SELECT columns before finalizing. If we reach here,
-         * it indicates a bug in the transformation pipeline.
+         * SELECT * found in sql_buffer, which should not happen anymore.
+         * WITH and UNWIND now use builder state extraction, and RETURN adds
+         * explicit SELECT columns before finalizing. If we reach here, it
+         * indicates a bug in the transformation pipeline.
          */
         CYPHER_DEBUG("ERROR: Unexpected SELECT * found in sql_buffer: %s", ctx->sql_buffer);
         ctx->has_error = true;
@@ -1405,17 +1411,17 @@ return_star_done:
     }
 }
 
-/* The current json_each element for json_group_array, as JSON: true/false
- * stay booleans (json_each.value gives 1/0). The CASE yields plain JSON
- * text and json() outside it sets the JSON subtype: SQLite 3.45 drops a
- * subtype through CASE, which turned nested lists into strings. */
+/* The current json_each element for json_group_array, as JSON. true/false
+ * stay booleans (json_each.value gives 1/0). The CASE yields plain JSON text,
+ * and json() outside it sets the JSON subtype. SQLite 3.45 drops a subtype
+ * through CASE, which turned nested lists into strings. */
 #define JSON_EACH_ELEMENT \
     "json(CASE json_each.type WHEN 'true' THEN 'true' WHEN 'false' THEN 'false' " \
     "WHEN 'null' THEN 'null' WHEN 'text' THEN json_quote(json_each.value) " \
     "ELSE json_each.value END)"
 
-/* " AND <e>.type IN (...)" for a relationship's type or type list, owned;
- * "" when it has none. */
+/* " AND <e>.type IN (...)" for a relationship's type or type list, owned. ""
+ * when it has none. */
 static char *pc_rel_type_cond(cypher_rel_pattern *rel, const char *e)
 {
     dynamic_buffer b;
@@ -1440,9 +1446,9 @@ static char *pc_rel_type_cond(cypher_rel_pattern *rel, const char *e)
 }
 
 /* A variable-length relationship of a pattern comprehension as a table of
- * (start_id, end_id) walks with distinct edges, in the pattern's direction;
- * `anchor` (the start node's id, when it is an outer variable) or NULL.
- * It was matched as one hop (GQLITE-T-0472). Owned. */
+ * (start_id, end_id) walks with distinct edges, in the pattern's direction.
+ * `anchor` is the start node's id when it is an outer variable, or NULL.
+ * Before, it was matched as one hop (GQLITE-T-0472). Owned. */
 static char *pc_varlen_table(cypher_transform_context *ctx, cypher_rel_pattern *rel, const char *anchor)
 {
     cypher_varlen_range *vr = (cypher_varlen_range *)rel->varlen;
@@ -1464,7 +1470,7 @@ static char *pc_varlen_table(cypher_transform_context *ctx, cypher_rel_pattern *
                      "e.%s || ',' || e.id || ',' || e.%s FROM edges e WHERE 1=1%s", S, T, S, T, S, T, tc);
     if (anchor) dbuf_appendf(&b, " AND e.%s = %s", S, anchor);
     if (undirected) {
-        /* the other way round; a self-loop reads the same both ways */
+        /* the other way round. A self-loop reads the same both ways */
         dbuf_appendf(&b, " UNION ALL SELECT e.%s, e.%s, 1, ',' || e.id || ',', json_array(e.%s, e.%s), "
                          "json_array(e.id), e.%s || ',' || e.id || ',' || e.%s FROM edges e WHERE e.%s <> e.%s%s",
                      T, S, T, S, T, S, S, T, tc);
@@ -1540,15 +1546,15 @@ int transform_expression(cypher_transform_context *ctx, ast_node *expr)
     }
 
     /* Perf review F7: the WHERE-conjunct flag survives only through binary
-     * operators (AND keeps it, comparisons consume it, everything else
-     * drops it); any other node type ends the conjunct context. */
+     * operators. AND keeps it, comparisons consume it, and everything else
+     * drops it. Any other node type ends the conjunct context. */
     bool saved_wc = ctx->where_conjunct;
     if (expr && expr->type != AST_NODE_BINARY_OP) ctx->where_conjunct = false;
     int rc = transform_expression_inner(ctx, expr);
     ctx->where_conjunct = saved_wc;
     return rc;
 }
-/* A map projection value as a JSON element; a boolean stays a JSON boolean
+/* A map projection value as a JSON element. A boolean stays a JSON boolean
  * (`n {k: true}` gave 1, GQLITE-T-0136). */
 static int append_map_projection_value(cypher_transform_context *ctx, ast_node *val)
 {
@@ -1583,28 +1589,31 @@ static int transform_expression_inner(cypher_transform_context *ctx, ast_node *e
             {
                 cypher_identifier *id = (cypher_identifier*)expr;
 
-                /* Check for path variables first - they don't have a table alias */
+                /* Check for path variables first, because they do not have a table
+                 * alias */
                 if (transform_var_is_path(ctx->var_ctx, id->name)) {
                         CYPHER_DEBUG("Processing path variable '%s' in RETURN", id->name);
-                        /* This is a path variable - generate JSON with element IDs */
+                        /* This is a path variable: generate JSON with element IDs */
                         transform_var *path_var = transform_var_lookup_path(ctx->var_ctx, id->name);
                         /* I-0047 P4: a path forwarded through WITH has its
-                         * table_alias set to the CTE column holding the already-
-                         * hydrated path text (a `_with_N.p` column ref). Emit that
-                         * column directly — the element aliases used to rebuild
-                         * the path are out of scope in the outer query. The
-                         * executor still hydrates it via path_elements (With1 [4]). */
+                         * table_alias set to the CTE column that holds the
+                         * already-hydrated path text (a `_with_N.p` column ref).
+                         * Emit that column directly, because the element aliases
+                         * used to rebuild the path are out of scope in the outer
+                         * query. The executor still hydrates it via path_elements
+                         * (With1 [4]). */
                         if (path_var && path_var->table_alias &&
                             strchr(path_var->table_alias, '.') != NULL) {
                             append_sql(ctx, "%s", path_var->table_alias);
                         } else if (path_var && path_var->path_elements) {
                             CYPHER_DEBUG("Found path variable metadata for '%s' with %d elements", id->name, path_var->path_elements->count);
 
-                            /* Check if this is a variable-length path (shortestPath, etc.).
-                             * The interleaved elem_ids path projection only applies
-                             * when the WHOLE path is a single varlen segment; a path
-                             * mixing fixed and varlen rels (Match7 [19]) has parts
-                             * outside this CTE and must keep the legacy behavior. */
+                            /* Check if this is a variable-length path (shortestPath
+                             * and similar). The interleaved elem_ids path
+                             * projection only applies when the WHOLE path is a
+                             * single varlen segment. A path that mixes fixed and
+                             * varlen rels (Match7 [19]) has parts outside this CTE
+                             * and must keep the legacy behavior. */
                             bool has_varlen = false;
                             const char *varlen_alias = NULL;
                             int rel_count = 0;
@@ -1625,28 +1634,31 @@ static int transform_expression_inner(cypher_transform_context *ctx, ast_node *e
                                     }
                                 }
                             }
-                            /* Only a single-varlen-segment path uses the interleaved
-                             * elem_ids array; mixed fixed+varlen paths keep the legacy
-                             * path_ids projection (Match7 [19]). */
+                            /* Only a single-varlen-segment path uses the
+                             * interleaved elem_ids array. Mixed fixed+varlen paths
+                             * keep the legacy path_ids projection (Match7 [19]). */
                             bool single_varlen = has_varlen && rel_count == 1;
 
                             if (has_varlen && !single_varlen &&
                                 path_var->path_type != VAR_PATH_COMPREHENSION) {
-                                /* A path mixing fixed and variable-length
-                                 * parts, or with more than one variable-length
-                                 * part: the hydrated {nodes, rels} object, with
-                                 * the inner entities of each segment (the node
-                                 * ids text dropped them; Match6 [14]/[17]). */
+                                /* A path that mixes fixed and variable-length
+                                 * parts, or that has more than one
+                                 * variable-length part. Emit the hydrated
+                                 * {nodes, rels} object, with the inner entities
+                                 * of each segment. The node ids text dropped
+                                 * them (Match6 [14]/[17]). */
                                 if (transform_path_object(ctx, id->name) < 0) return -1;
                             } else if (path_var->path_type == VAR_PATH_COMPREHENSION ||
                                 (ctx->emit_hydrated_path && !single_varlen)) {
-                                /* T-0332: pattern comprehension path — emit fully hydrated
-                                 * path JSON ({nodes:[...], rels:[...]}) so it survives nested
-                                 * inside a json_group_array aggregate without needing executor
-                                 * post-processing of list elements. Build using json_object so
-                                 * SQLite quotes/escapes correctly.
-                                 * GQLITE-T-0340 sub-C: also used for a path as a list element
-                                 * under UNWIND, where executor elem_ids hydration can't reach. */
+                                /* T-0332: pattern comprehension path. Emit fully
+                                 * hydrated path JSON ({nodes:[...], rels:[...]}),
+                                 * so it survives nested inside a json_group_array
+                                 * aggregate. It then needs no executor
+                                 * post-processing of list elements. Build using
+                                 * json_object so SQLite quotes/escapes correctly.
+                                 * GQLITE-T-0340 sub-C: also used for a path as a
+                                 * list element under UNWIND, which executor
+                                 * elem_ids hydration cannot reach. */
                                 /* `p = (a)-[*]->(b)` in a pattern comprehension: the
                                  * nodes and relationships of the walk (GQLITE-T-0472). */
                                 cypher_rel_pattern *vrp = path_var->path_elements->count == 3 &&
@@ -1680,13 +1692,13 @@ static int transform_expression_inner(cypher_transform_context *ctx, ast_node *e
                                     first_n = false;
                                     if (!a) { append_sql(ctx, "null"); continue; }
                                     {
-                                        /* The id of the node: `<alias>.id` of its
-                                         * table, the alias itself when it is an id
-                                         * column, or the id of a node held as a
-                                         * value (the variable of a list
-                                         * comprehension: `[x IN nodes(q) | [p =
-                                         * (x)-->() | p]]` read `_je_0.value.id`,
-                                         * GQLITE-T-0553). */
+                                        /* The id of the node. It is `<alias>.id`
+                                         * of its table, the alias itself when it
+                                         * is an id column, or the id of a node
+                                         * held as a value. The last case is the
+                                         * variable of a list comprehension:
+                                         * `[x IN nodes(q) | [p = (x)-->() | p]]`
+                                         * read `_je_0.value.id` (GQLITE-T-0553). */
                                         char id_expr[900];
                                         if (transform_var_alias_is_id(ctx->var_ctx, np->variable))
                                             snprintf(id_expr, sizeof(id_expr), "%s", a);
@@ -1727,8 +1739,8 @@ static int transform_expression_inner(cypher_transform_context *ctx, ast_node *e
                                 append_sql(ctx, "))");
                             } else if (has_varlen && varlen_alias) {
                                 /* Single-varlen path: use the CTE's interleaved
-                                 * elem_ids (node,edge,node,...) so the executor
-                                 * hydrates the full path, not just endpoints
+                                 * elem_ids (node,edge,node,...). The executor then
+                                 * hydrates the full path, not just the endpoints
                                  * (Match6 [15]/[16]/[19]/[20]). Mixed fixed+varlen
                                  * paths keep the legacy node-only path_ids. */
                                 if (single_varlen)
@@ -1736,7 +1748,7 @@ static int transform_expression_inner(cypher_transform_context *ctx, ast_node *e
                                 else
                                     append_sql(ctx, "'[' || %s.path_ids || ']'", varlen_alias);
                             } else {
-                                /* Regular path - build from individual element IDs */
+                                /* Regular path: build from individual element IDs */
                                 append_sql(ctx, "'[");
                                 for (int i = 0; i < path_var->path_elements->count; i++) {
                                     if (i > 0) append_sql(ctx, ",");
@@ -1782,7 +1794,8 @@ static int transform_expression_inner(cypher_transform_context *ctx, ast_node *e
                     const char *alias = transform_var_get_alias(ctx->var_ctx, id->name);
                     if (alias) {
                         if (transform_var_is_projected(ctx->var_ctx, id->name)) {
-                            /* This is a projected variable from WITH - alias is the full column reference.
+                            /* This is a projected variable from WITH: the alias is
+                             * the full column reference.
                              * GQLITE-A-0007: in a value position, put back the
                              * boolean / JSON subtype from the tag column that
                              * crossed the CTE with it. Comparisons read the raw
@@ -1794,9 +1807,10 @@ static int transform_expression_inner(cypher_transform_context *ctx, ast_node *e
                                 append_sql(ctx, "%s", alias);
                             }
                         } else if (transform_var_alias_is_id(ctx->var_ctx, id->name)) {
-                            /* Post-WITH node/edge - alias IS the id value */
+                            /* Post-WITH node/edge: the alias IS the id value */
                             if (transform_var_is_edge(ctx->var_ctx, id->name)) {
-                                /* Edge that passed through WITH - build relationship object */
+                                /* Edge that passed through WITH: build relationship
+                                 * object */
                                 /* Note: After WITH, we only have the id, not type/source/target.
                                  * Guard for NULL (OPTIONAL miss carried across WITH). */
                                 {
@@ -1810,11 +1824,13 @@ static int transform_expression_inner(cypher_transform_context *ctx, ast_node *e
                                     free(ej);
                                 }
                             } else {
-                                /* Node that passed through WITH - build node object using id directly.
-                                 * Guard for NULL (the id column can be NULL when the value came
-                                 * through an OPTIONAL MATCH miss carried across WITH, e.g.
-                                 * Match7 [27]); otherwise json_object('id', NULL, …) renders a
-                                 * bogus non-null node instead of SQL NULL. */
+                                /* Node that passed through WITH: build the node
+                                 * object using the id directly. Guard for NULL. The
+                                 * id column can be NULL when the value came through
+                                 * an OPTIONAL MATCH miss carried across WITH (for
+                                 * example Match7 [27]). Without the guard,
+                                 * json_object('id', NULL, …) renders a bogus
+                                 * non-null node instead of SQL NULL. */
                                 {
                                     char *nj = gql_sql_node_json_expr("", alias);
                                     if (!nj) return -1;
@@ -1823,20 +1839,20 @@ static int transform_expression_inner(cypher_transform_context *ctx, ast_node *e
                                 }
                             }
                         } else if (transform_var_is_edge(ctx->var_ctx, id->name)) {
-                            /* T-0309: varlen-bound edge variable holds a path
-                             * of edges (CTE alias has columns start_id/end_id/
-                             * depth/path_ids/visited, not edge fields). Emit
-                             * a JSON array constructed from path_ids — one
-                             * edge JSON per id, in path order. */
+                            /* T-0309: a varlen-bound edge variable holds a
+                             * path of edges. The CTE alias has columns
+                             * start_id/end_id/depth/path_ids/visited, not edge
+                             * fields. Emit a JSON array constructed from
+                             * path_ids: one edge JSON per id, in path order. */
                             transform_var *evar = transform_var_lookup_edge(ctx->var_ctx, id->name);
                             if (evar && evar->cte_name) {
                                 /* I-0047 P4: guard for an OPTIONAL varlen miss.
-                                 * When the path didn't match, the CTE alias's
-                                 * elem_ids is NULL; json_each(NULL) yields no
-                                 * rows and json_group_array() returns '[]' (an
-                                 * empty array), but openCypher wants NULL for an
-                                 * unmatched OPTIONAL relationship list
-                                 * (Match9 [9]). */
+                                 * When the path did not match, the CTE alias's
+                                 * elem_ids is NULL. json_each(NULL) then yields
+                                 * no rows and json_group_array() returns '[]'
+                                 * (an empty array). openCypher wants NULL for an
+                                 * unmatched OPTIONAL relationship list (Match9
+                                 * [9]). */
                                 {
                                     char *ej = gql_sql_edge_json_expr("", "e.id", "e.type", "e.source_id", "e.target_id");
                                     if (!ej) return -1;
@@ -1850,9 +1866,10 @@ static int transform_expression_inner(cypher_transform_context *ctx, ast_node *e
                                 }
                                 goto edge_alias_projection_done;
                             }
-                            /* Edge variable - return full relationship object,
-                             * or NULL when the row came from an OPTIONAL MATCH
-                             * miss (LEFT JOIN with no match → alias.id IS NULL). */
+                            /* Edge variable: return the full relationship object.
+                             * Return NULL when the row came from an OPTIONAL MATCH
+                             * miss (a LEFT JOIN with no match, so alias.id IS
+                             * NULL). */
                             {
                                 char id_e[300], ty_e[300], st_e[300], en_e[300];
                                 snprintf(id_e, sizeof(id_e), "%s.id", alias);
@@ -1866,9 +1883,10 @@ static int transform_expression_inner(cypher_transform_context *ctx, ast_node *e
                             }
                             edge_alias_projection_done: ;
                         } else {
-                            /* This is a node variable - return full node object,
-                             * or NULL when the row came from an OPTIONAL MATCH
-                             * miss (LEFT JOIN with no match → alias.id IS NULL). */
+                            /* This is a node variable: return the full node object.
+                             * Return NULL when the row came from an OPTIONAL MATCH
+                             * miss (a LEFT JOIN with no match, so alias.id IS
+                             * NULL). */
                             {
                                 char id_e[300];
                                 snprintf(id_e, sizeof(id_e), "%s.id", alias);
@@ -1919,13 +1937,15 @@ static int transform_expression_inner(cypher_transform_context *ctx, ast_node *e
 
         case AST_NODE_SUBSCRIPT:
             {
-                /* Transform list[index] to json_extract with negative index support
-                 * Negative indices count from end: list[-1] = last element
+                /* Transform list[index] to json_extract with negative index
+                 * support.
+                 * Negative indices count from the end: list[-1] = last element
                  * SQL: json_extract(list, '$[' || CASE WHEN idx < 0
                  *        THEN json_array_length(list) + idx ELSE idx END || ']')
                  *
                  * String-key subscripts on identifiers/properties are normalized to
-                 * property access: n['status'] → n.status, n['a']['b'] → n.a.b
+                 * property access:
+                 *   n['status'] → n.status, n['a']['b'] → n.a.b
                  */
                 cypher_subscript *subscript = (cypher_subscript*)expr;
 
@@ -2021,9 +2041,9 @@ static int transform_expression_inner(cypher_transform_context *ctx, ast_node *e
 
                 /* Dynamic (non-literal) key on a node/edge variable:
                  * `n['na'+'me']` / `n[$key]`. Resolve via a runtime EAV
-                 * lookup by key (Graph7 [1]-[3]). The base node/edge isn't a
+                 * lookup by key (Graph7 [1]-[3]). The base node/edge is not a
                  * JSON object in scope, so _gql_subscript on the hydrated
-                 * object can't find the property. */
+                 * object cannot find the property. */
                 if (subscript->expr->type == AST_NODE_IDENTIFIER) {
                     cypher_identifier *bid = (cypher_identifier*)subscript->expr;
                     transform_var *bv = transform_var_lookup(ctx->var_ctx, bid->name);
@@ -2040,14 +2060,13 @@ static int transform_expression_inner(cypher_transform_context *ctx, ast_node *e
                     }
                 }
 
-                /* Route through _gql_subscript() which performs runtime
-                 * type checking (TypeError for non-list/map values or
-                 * mismatched index types) and handles negative indices.
-                 * Falls back to plain json_extract semantics when types
-                 * match. */
-                /* _gql_subscript gives a list's JSON true/false as a
-                 * boolean ('true'/'false', GQLITE-T-0387); in a comparison
-                 * turn it back into 1/0, which is what `= true` compares. */
+                /* Route through _gql_subscript(), which performs runtime type
+                 * checking (TypeError for non-list/map values or mismatched
+                 * index types) and handles negative indices. Falls back to
+                 * plain json_extract semantics when types match. */
+                /* _gql_subscript gives a list's JSON true/false as a boolean
+                 * ('true'/'false', GQLITE-T-0387). In a comparison, turn it
+                 * back into 1/0, which is what `= true` compares. */
                 append_sql(ctx, ctx->in_comparison ? "_gql_bool(_gql_subscript(" : "_gql_subscript(");
                 if (transform_expression(ctx, subscript->expr) < 0) return -1;
                 append_sql(ctx, ", ");
@@ -2064,15 +2083,15 @@ static int transform_expression_inner(cypher_transform_context *ctx, ast_node *e
                         append_sql(ctx, "%lld", (long long)lit->value.integer);
                         break;
                     case LITERAL_DECIMAL: {
-                        /* %.17g preserves full double precision while
-                         * avoiding trailing zeros %f would emit. But if
-                         * the result has no '.' or 'e' (whole-number
-                         * decimals like 2.0 → "2"), SQLite parses it as
-                         * an INTEGER and integer arithmetic kicks in
-                         * (1 / 2 = 0 instead of 1 / 2.0 = 0.5). Force a
-                         * decimal point by appending '.0' in that case. */
+                        /* %.17g preserves full double precision and avoids
+                         * the trailing zeros %f would emit. But the result
+                         * can have no '.' or 'e' (whole-number decimals: 2.0
+                         * becomes "2"). SQLite then parses it as an INTEGER
+                         * and uses integer arithmetic (1 / 2 = 0 instead of 1
+                         * / 2.0 = 0.5). Force a decimal point by appending
+                         * '.0' in that case. */
                         char buf[64];
-                        /* ".0" kept; exact on every SQLite (GQLITE-T-0531) */
+                        /* ".0" kept, exact on every SQLite (GQLITE-T-0531) */
                         append_sql(ctx, "%s", gql_sql_real(buf, sizeof(buf), lit->value.decimal));
                         break;
                     }
@@ -2105,7 +2124,7 @@ static int transform_expression_inner(cypher_transform_context *ctx, ast_node *e
                         append_sql(ctx, "_gql_retag(:%s, :%s__gqlt)", param->name, param->name);
                     }
                 } else {
-                    /* Unnamed parameter - use positional placeholder */
+                    /* Unnamed parameter: use positional placeholder */
                     append_sql(ctx, "?");
                 }
             }
@@ -2113,10 +2132,10 @@ static int transform_expression_inner(cypher_transform_context *ctx, ast_node *e
 
         case AST_NODE_LIST:
             {
-                /* Transform list to JSON array using _gql_list (T-0304):
-                 * honors GQL_SUBTYPE_BOOLEAN so [true, false] renders as
-                 * [true, false] rather than [1, 0], and tags its output
-                 * with the JSON subtype so nested lists embed cleanly. */
+                /* Transform list to JSON array using _gql_list (T-0304). It
+                 * honors GQL_SUBTYPE_BOOLEAN, so [true, false] renders as
+                 * [true, false] rather than [1, 0]. It tags its output with
+                 * the JSON subtype, so nested lists embed cleanly. */
                 cypher_list *list = (cypher_list*)expr;
                 if (emit_folded_literal(ctx, expr)) break;
                 append_sql(ctx, "_gql_list(");
@@ -2136,7 +2155,7 @@ static int transform_expression_inner(cypher_transform_context *ctx, ast_node *e
 
         case AST_NODE_CASE_EXPR:
             {
-                /* Transform CASE expression - two forms:
+                /* Transform CASE expression. There are two forms:
                  *   Searched: CASE WHEN cond THEN val END -> CASE WHEN cond THEN val END
                  *   Simple:   CASE expr WHEN val THEN result END -> CASE WHEN expr = val THEN result END
                  */
@@ -2196,9 +2215,9 @@ static int transform_expression_inner(cypher_transform_context *ctx, ast_node *e
 
         case AST_NODE_MAP:
             {
-                /* Transform map literal using _gql_map (T-0304): honors
-                 * GQL_SUBTYPE_BOOLEAN for values and tags result with
-                 * the JSON subtype. */
+                /* Transform map literal using _gql_map (T-0304). It honors
+                 * GQL_SUBTYPE_BOOLEAN for values and tags the result with the
+                 * JSON subtype. */
                 cypher_map *map = (cypher_map*)expr;
                 if (emit_folded_literal(ctx, expr)) break;
                 append_sql(ctx, "_gql_map(");
@@ -2251,7 +2270,7 @@ static int transform_expression_inner(cypher_transform_context *ctx, ast_node *e
 
                 /* `.*` (all properties) anywhere in the list (GQLITE-T-0136):
                  * the properties of the entity, or the map itself for a map
-                 * value; the other items are set on it. */
+                 * value. The other items are set on it. */
                 bool has_all_props = false;
                 for (int i = 0; proj->items && i < proj->items->count; i++) {
                     cypher_map_projection_item *item = (cypher_map_projection_item*)proj->items->items[i];
@@ -2263,7 +2282,7 @@ static int transform_expression_inner(cypher_transform_context *ctx, ast_node *e
                     if (is_projected) {
                         /* a map value (`WITH {a: 1} AS m RETURN m {.*}`), or a
                          * node or relationship held as a value (a list
-                         * comprehension variable): its properties, not the
+                         * comprehension variable). Use its properties, not the
                          * entity object (GQLITE-T-0447) */
                         size_t n = strlen(base_alias) * 9 + 320;
                         base_sql = malloc(n);
@@ -2328,10 +2347,11 @@ static int transform_expression_inner(cypher_transform_context *ctx, ast_node *e
 
                         /* Output value */
                         if (item->property && base_alias) {
-                            /* The normal property read: nodes and relationships
-                             * (GQLITE-T-0412: a relationship base read the node
-                             * tables and gave null), typed; a boolean stays a
-                             * JSON boolean in the object. */
+                            /* The normal property read, for nodes and
+                             * relationships, typed. A boolean stays a JSON
+                             * boolean in the object. (GQLITE-T-0412: a
+                             * relationship base read the node tables and gave
+                             * null.) */
                             ast_node *pa = (ast_node *)make_property(
                                 (ast_node *)make_identifier((char *)base_name, 0),
                                 item->property, 0);
@@ -2344,7 +2364,7 @@ static int transform_expression_inner(cypher_transform_context *ctx, ast_node *e
                             if (prc < 0) return -1;
                             append_sql(ctx, ")");
                         } else if (item->expr) {
-                            /* Computed expression; a boolean stays a JSON
+                            /* Computed expression. A boolean stays a JSON
                              * boolean (GQLITE-T-0404). */
                             if (append_map_projection_value(ctx, item->expr) < 0) return -1;
                         }
@@ -2381,8 +2401,8 @@ static int transform_expression_inner(cypher_transform_context *ctx, ast_node *e
                  * the outer binding and put it back after (GQLITE-T-0468). */
                 transform_var *saved_var = transform_var_save(ctx->var_ctx, comp_var);
 
-                /* Each comprehension reads its own json_each alias: a nested
-                 * one hid the outer element (GQLITE-T-0468). */
+                /* Each comprehension reads its own json_each alias. Without
+                 * this, a nested one hid the outer element (GQLITE-T-0468). */
                 char je[32], je_value[48], je_tag[256];
                 snprintf(je, sizeof(je), "_je_%d", ctx->quantifier_counter++);
                 snprintf(je_value, sizeof(je_value), "%s.value", je);
@@ -2391,19 +2411,20 @@ static int transform_expression_inner(cypher_transform_context *ctx, ast_node *e
                     "WHEN 'array' THEN 'json' WHEN 'object' THEN 'json' WHEN 'text' THEN 'text' END)", je);
 
                 /* Register the comprehension variable to map to the element,
-                 * with the element's type tag, so a boolean stays a boolean
+                 * with the element's type tag. A boolean then stays a boolean
                  * (`x < value` with booleans, toString(true) gave '1'). */
                 transform_var_register_projected(ctx->var_ctx, comp_var, je_value);
                 transform_var_set_tag(ctx->var_ctx, comp_var, je_tag);
 
-                /* Build the subquery; json() outside it keeps the list
+                /* Build the subquery. json() outside it keeps the list
                  * subtype (SQLite 3.54.1, GQLITE-A-0007). */
                 /* A list comprehension over null is null, not []
                  * (GQLITE-T-0557): json(NULL) is NULL. */
                 append_sql(ctx, "json(CASE WHEN (%s) IS NULL THEN NULL ELSE (SELECT json_group_array(", list_sql);
 
                 int comp_rc = 0;
-                /* The result expression - either the transform or the element itself */
+                /* The result expression: either the transform or the element itself
+                 */
                 if (comp->transform_expr &&
                     !(comp->transform_expr->type == AST_NODE_IDENTIFIER &&
                       strcmp(((cypher_identifier*)comp->transform_expr)->name, comp_var) == 0)) {
@@ -2411,9 +2432,9 @@ static int transform_expression_inner(cypher_transform_context *ctx, ast_node *e
                      * json_group_array only keeps its own JSON subtype
                      * (GQLITE-T-0387). */
                     bool as_bool = ast_yields_boolean(comp->transform_expr);
-                    /* The value reads the element's row: an aggregate whose
-                     * argument reads only outer columns is an aggregate of
-                     * the outer query in SQLite, and `[y IN [1] | n.v]`
+                    /* The value reads the element's row. In SQLite, an
+                     * aggregate whose argument reads only outer columns is an
+                     * aggregate of the outer query. `[y IN [1] | n.v]` thus
                      * folded every row into one (GQLITE-T-0480). */
                     append_sql(ctx, "CASE WHEN %s.id IS NULL THEN NULL ELSE ", je);
                     /* A value with the boolean subtype (`n.b`) is JSON
@@ -2423,8 +2444,9 @@ static int transform_expression_inner(cypher_transform_context *ctx, ast_node *e
                     append_sql(ctx, as_bool ? ") WHEN 1 THEN 'true' WHEN 0 THEN 'false' END)" : ")");
                     append_sql(ctx, " END");
                 } else {
-                    /* The element itself ([x IN l] or [x IN l | x]); JSON true/false stay booleans
-                     * (json_each.value gives 1/0, GQLITE-T-0387) */
+                    /* The element itself ([x IN l] or [x IN l | x]). JSON
+                     * true/false stay booleans (json_each.value gives 1/0,
+                     * GQLITE-T-0387) */
                     append_sql(ctx, "json(CASE %s.type WHEN 'true' THEN 'true' WHEN 'false' THEN 'false' "
                                "WHEN 'null' THEN 'null' WHEN 'text' THEN json_quote(%s.value) "
                                "ELSE %s.value END)", je, je, je);
@@ -2453,9 +2475,9 @@ static int transform_expression_inner(cypher_transform_context *ctx, ast_node *e
                  *      WHERE r.source_id = n.id AND r.target_id = m.id [AND cond])
                  */
                 cypher_pattern_comprehension *comp = (cypher_pattern_comprehension*)expr;
-                /* Table aliases are numbered from 100 x the nesting depth: a
-                 * comprehension inside another one's expression reused
-                 * `_pc_n1` and hid the outer `i1` (GQLITE-T-0519). */
+                /* Table aliases are numbered from 100 x the nesting depth.
+                 * Before, a comprehension inside another one's expression
+                 * reused `_pc_n1` and hid the outer `i1` (GQLITE-T-0519). */
                 int pcb = g_pc_depth * 100;
                 g_pc_depth++;
 
@@ -2500,22 +2522,22 @@ static int transform_expression_inner(cypher_transform_context *ctx, ast_node *e
 
                 /* Save current variable count to restore later */
                 int saved_var_count = transform_var_count(ctx->var_ctx);
-                /* A path variable with the name of an outer one (`[p =
-                 * (x)-->() | p]` inside `MATCH p = ...`) is bound inside the
-                 * comprehension only. It replaced the outer path, which was
-                 * then a path of nulls (GQLITE-T-0553). */
+                /* A path variable can have the name of an outer one
+                 * (`[p = (x)-->() | p]` inside `MATCH p = ...`). It is bound
+                 * inside the comprehension only. It replaced the outer path,
+                 * which was then a path of nulls (GQLITE-T-0553). */
                 transform_var *saved_path_var = comp->path_var
                     ? transform_var_save(ctx->var_ctx, comp->path_var) : NULL;
 
-                /* Track node aliases and whether they're external */
+                /* Track node aliases and whether they are external */
                 char node_aliases[10][32];
                 char node_vars[10][32];  /* Variable names from the pattern */
-                /* T-0370: SQL expression yielding each node's id. A node
-                 * from the comprehension's own FROM is `_pc_nN.id`; an
-                 * outer MATCH node is `<alias>.id`; a post-WITH node is
-                 * its alias (alias_is_id); a projected outer variable (a
-                 * list-comprehension element — Pattern2 [7]) is either a
-                 * raw id or an entity object, resolved at run time. */
+                /* T-0370: SQL expression yielding each node's id. A node from
+                 * the comprehension's own FROM is `_pc_nN.id`. An outer MATCH
+                 * node is `<alias>.id`. A post-WITH node is its alias
+                 * (alias_is_id). A projected outer variable (a
+                 * list-comprehension element, Pattern2 [7]) is either a raw
+                 * id or an entity object, resolved at run time. */
                 char node_ids[10][400];
                 bool node_is_outer[10];
                 int node_count = 0;
@@ -2523,20 +2545,21 @@ static int transform_expression_inner(cypher_transform_context *ctx, ast_node *e
                 /* First pass: collect nodes and generate FROM clause.
                  * json() outside the subquery keeps the list subtype. */
                 /* Each element is made a one-item JSON array in a derived
-                 * table and the arrays are joined as text. A json_group_array
-                 * over the pattern's own FROM, whose argument also reads an
-                 * outer column, is an aggregate of the OUTER query in SQLite
-                 * 3.45 (Ubuntu 24.04): `[(n)-->(m) | n.v]` folded every row
-                 * into one (GQLITE-T-0531, the SQLite version matrix). The
-                 * text join keeps each element's JSON form, which a subtype
-                 * would lose through the derived table. */
+                 * table, and the arrays are joined as text. A
+                 * json_group_array over the pattern's own FROM, whose
+                 * argument also reads an outer column, is an aggregate of the
+                 * OUTER query in SQLite 3.45 (Ubuntu 24.04).
+                 * `[(n)-->(m) | n.v]` folded every row into one
+                 * (GQLITE-T-0531, the SQLite version matrix).
+                 * The text join keeps each element's JSON form. A subtype
+                 * would lose it through the derived table. */
                 append_sql(ctx, "json((SELECT COALESCE('[' || group_concat(substr(_pcv%d, 2, length(_pcv%d) - 2), ',') || ']', '[]') "
                                 "FROM (SELECT json_array(", pcb, pcb);
 
-                /* We'll add the collect expression after setting up variables */
+                /* We will add the collect expression after setting up variables */
                 size_t collect_expr_pos = ctx->sql_size;
 
-                /* Placeholder - we'll come back to fill in the collect expression */
+                /* Placeholder: we will come back to fill in the collect expression */
                 append_sql(ctx, "/*COLLECT*/");
 
                 append_sql(ctx, ") AS _pcv%d FROM ", pcb);
@@ -2557,7 +2580,8 @@ static int transform_expression_inner(cypher_transform_context *ctx, ast_node *e
                         }
 
                         if (outer_alias) {
-                            /* Use alias from outer query - don't add to FROM */
+                            /* Use the alias from the outer query, and do not
+                             * add it to FROM */
                             strncpy(node_aliases[node_count], outer_alias,
                                    sizeof(node_aliases[node_count]) - 1);
                             node_aliases[node_count][sizeof(node_aliases[node_count]) - 1] = '\0';
@@ -2617,9 +2641,9 @@ static int transform_expression_inner(cypher_transform_context *ctx, ast_node *e
                 }
 
                 /* Register pattern variables for use in expressions.
-                 * T-0370: an outer-bound variable keeps its own
-                 * registration (re-registering a projected element as a
-                 * node would break `x.prop` inside the comprehension). */
+                 * T-0370: an outer-bound variable keeps its own registration.
+                 * To re-register a projected element as a node would break
+                 * `x.prop` inside the comprehension. */
                 for (int i = 0; i < node_count; i++) {
                     if (node_vars[i][0] != '\0' && !node_is_outer[i]) {
                         transform_var_register_node(ctx->var_ctx, node_vars[i], node_aliases[i], NULL);
@@ -2628,10 +2652,11 @@ static int transform_expression_inner(cypher_transform_context *ctx, ast_node *e
 
                 /* T-0332: register relationship variables so r.prop / r.type
                  * resolve inside the projection. The rel's alias is
-                 * `_pc_e<rel_index>` matching the FROM-clause emission above.
+                 * `_pc_e<rel_index>`, which matches the FROM-clause emission
+                 * above.
                  * Also synthesize a variable on anonymous rels when there is
-                 * a path-assignment so the path projection can reference the
-                 * rel's id (otherwise it emits `null` for the rel slot). */
+                 * a path-assignment, so the path projection can reference the
+                 * rel's id. Otherwise it emits `null` for the rel slot. */
                 {
                     int rel_i = 0;
                     for (int i = 0; i < path->elements->count; i++) {
@@ -2646,7 +2671,8 @@ static int transform_expression_inner(cypher_transform_context *ctx, ast_node *e
                                 }
                             }
                             /* A var-length relationship is a list of
-                             * relationships, not one: not bound here. */
+                             * relationships, not one, so it is not bound
+                             * here. */
                             if (rel->variable && rel->variable[0] &&
                                 (!rel->varlen || (comp->path_var && strncmp(rel->variable, "_pc_relv", 8) == 0))) {
                                 char alias[32];
@@ -2713,7 +2739,7 @@ static int transform_expression_inner(cypher_transform_context *ctx, ast_node *e
                                       rel_index + pcb, node_ids[source_node],
                                       rel_index + pcb, node_ids[target_node]);
                         } else if (!rel->left_arrow && !rel->right_arrow) {
-                            /* T-0370: -[r]- is undirected — either
+                            /* T-0370: -[r]- is undirected, so match either
                              * orientation (Pattern2 [11]). */
                             append_sql(ctx, "((_pc_e%d.source_id = %s AND _pc_e%d.target_id = %s)"
                                             " OR (_pc_e%d.source_id = %s AND _pc_e%d.target_id = %s))",
@@ -2729,7 +2755,7 @@ static int transform_expression_inner(cypher_transform_context *ctx, ast_node *e
                         }
 
                         /* Relationship type or type list (a type list was
-                         * ignored, GQLITE-T-0472); a var-length walk has it
+                         * ignored, GQLITE-T-0472). A var-length walk has it
                          * inside. */
                         if (!rel->varlen) {
                             char ealias[32];
@@ -2744,7 +2770,8 @@ static int transform_expression_inner(cypher_transform_context *ctx, ast_node *e
                     } else if (element->type == AST_NODE_NODE_PATTERN) {
                         cypher_node_pattern *node = (cypher_node_pattern*)element;
 
-                        /* Add label constraints if specified - one condition per label */
+                        /* Add label constraints if specified, one condition per
+                         * label */
                         if (has_labels(node)) {
                             for (int j = 0; j < node->labels->count; j++) {
                                 const char *label = get_label_string(node->labels->items[j]);
@@ -2786,7 +2813,8 @@ static int transform_expression_inner(cypher_transform_context *ctx, ast_node *e
                     }
                 }
 
-                /* If there were no constraints (e.g., just a node pattern), add TRUE */
+                /* If there were no constraints (for example, just a node pattern),
+                 * add TRUE */
                 if (first_condition) {
                     append_sql(ctx, "1=1");
                 }
@@ -2805,7 +2833,8 @@ static int transform_expression_inner(cypher_transform_context *ctx, ast_node *e
                 /* Now we need to go back and fill in the collect expression */
                 /* Create a new buffer for the collect expression */
                 /* Heap buffer: append_sql may realloc it when the collect
-                 * expression is large (e.g. several entity projections). */
+                 * expression is large (for example several entity
+                 * projections). */
                 size_t collect_cap = 4096;
                 char *collect_sql = malloc(collect_cap);
                 if (!collect_sql) return -1;
@@ -2839,9 +2868,9 @@ static int transform_expression_inner(cypher_transform_context *ctx, ast_node *e
                 ctx->sql_capacity = temp_capacity;
 
                 /* The element is an argument of the scalar json_array(), so
-                 * it can read outer columns alone (GQLITE-T-0480). No null
-                 * test around it: the rows come from an inner join, and one
-                 * more CASE nests the parser deeper (GQLITE-T-0564). */
+                 * it can read outer columns alone (GQLITE-T-0480). There is
+                 * no null test around it: the rows come from an inner join,
+                 * and one more CASE nests the parser deeper (GQLITE-T-0564). */
                 {
                     size_t wlen = strlen(collect_sql) + 64;
                     char *wrapped = malloc(wlen + 64);

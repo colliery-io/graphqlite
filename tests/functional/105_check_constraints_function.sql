@@ -4,7 +4,7 @@
 -- PURPOSE: writers outside cypher() (the Python and Rust bulk importers)
 --          wrote the tables directly, and no constraint saw their rows.
 --          gql_check_constraints() returns NULL when the data meets every
---          constraint and fails with the violation otherwise; the importers
+--          constraint and fails with the violation otherwise. The importers
 --          call it before they commit and roll back on a failure (see the
 --          binding tests).
 -- NOTE:    Assertions are hard: _assert has CHECK (ok = 1), so under

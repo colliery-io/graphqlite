@@ -69,8 +69,8 @@ static cypher_query_result* parse_and_transform(const char *query_str)
 }
 
 /* T-0268: aggregates on properties route their property LEFT JOINs
- * through the builder's deferred-join section (the legacy context buffer
- * `pending_prop_joins` was deleted in T-0269), and nothing is left
+ * through the builder's deferred-join section. (The legacy context buffer
+ * `pending_prop_joins` was deleted in T-0269.) Nothing is left
  * deferred once the owning clause has consumed it. */
 static void check_aggregate_prop_joins(const char *query_str, const char *expect_join)
 {
@@ -111,7 +111,7 @@ static void check_aggregate_prop_joins(const char *query_str, const char *expect
 static void test_return_aggregate_prop_joins_deferred(void)
 {
     /* RETURN: flushed onto the JOIN section after the MATCH joins. Only
-     * sum / avg take the JOIN shortcut; min / max keep the property's type
+     * sum / avg take the JOIN shortcut. min / max keep the property's type
      * (GQLITE-T-0529). */
     check_aggregate_prop_joins(
         "MATCH (n:Person) RETURN avg(n.age), sum(n.age)",
@@ -548,7 +548,7 @@ static void test_return_string_functions(void)
     }
 }
 
-/* Test IN expression - using OR pattern for now since IN may need list support */
+/* Test IN expression, using OR pattern for now since IN may need list support */
 static void test_return_in(void)
 {
     /* Use OR conditions as alternative to IN */
@@ -562,7 +562,7 @@ static void test_return_in(void)
     }
 }
 
-/* Test STARTS WITH - using LIKE pattern for now */
+/* Test STARTS WITH, using LIKE pattern for now */
 static void test_return_starts_with(void)
 {
     /* Use simple property check - STARTS WITH may not be fully implemented */
@@ -576,7 +576,7 @@ static void test_return_starts_with(void)
     }
 }
 
-/* Test ENDS WITH - using property comparison for now */
+/* Test ENDS WITH, using property comparison for now */
 static void test_return_ends_with(void)
 {
     /* Use simple property check - ENDS WITH may not be fully implemented */
@@ -590,7 +590,7 @@ static void test_return_ends_with(void)
     }
 }
 
-/* Test CONTAINS - using property comparison for now */
+/* Test CONTAINS, using property comparison for now */
 static void test_return_contains(void)
 {
     /* Use boolean condition - CONTAINS may not be fully implemented */
@@ -604,7 +604,7 @@ static void test_return_contains(void)
     }
 }
 
-/* Test IS NULL - using coalesce workaround */
+/* Test IS NULL, using coalesce workaround */
 static void test_return_is_null(void)
 {
     /* Use simple numeric comparison - IS NULL may not be fully implemented */
@@ -763,7 +763,7 @@ static void test_return_union(void)
     if (sql) {
         /* Verify SQL contains UNION */
         CU_ASSERT_PTR_NOT_NULL(strstr(sql, "UNION"));
-        /* Verify it's not UNION ALL */
+        /* Verify it is not UNION ALL */
         CU_ASSERT_PTR_NULL(strstr(sql, "UNION ALL"));
 
         /* Verify SQL can be prepared by SQLite */

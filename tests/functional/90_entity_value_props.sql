@@ -2,7 +2,7 @@
 -- Test 90: property id / labels / type of an entity value (GQLITE-T-0474)
 -- ========================================================================
 -- PURPOSE: a node or relationship held as a value (an element of nodes(p),
---          a list comprehension variable) is its JSON, and `x.id`,
+--          a list comprehension variable) is its JSON. `x.id`,
 --          `x.labels`, `x.type` read the JSON's own keys: the internal id,
 --          the label list, the relationship type. They are properties, as
 --          on a node variable.

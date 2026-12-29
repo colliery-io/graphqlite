@@ -1,6 +1,6 @@
 -- ========================================================================
--- Test 155: two variable-length patterns in one query; inline properties
---           in OPTIONAL MATCH; WITH DISTINCT with an aggregate after a
+-- Test 155: two variable-length patterns in one query, inline properties
+--           in OPTIONAL MATCH, and WITH DISTINCT with an aggregate after a
 --           CALL { } (GQLITE-T-0554)
 -- ========================================================================
 -- PURPOSE: - `MATCH (a)-[:R*]->(b) MATCH (a)-[:S*]->(c)`: the CTE of a
@@ -8,8 +8,8 @@
 --            the pattern, so two clauses gave "duplicate WITH table name:
 --            _varlen_path_1".
 --          - `OPTIONAL MATCH (a)-[:R]->(b {k: v})`: the inline properties
---            of an optional pattern with a relationship were not applied;
---            every neighbour came back.
+--            of an optional pattern with a relationship were not applied.
+--            Every neighbour came back.
 --          - `WITH DISTINCT k, collect(x)` after a CALL { } or a write was
 --            refused.
 -- NOTE:    Assertions are hard: _assert has CHECK (ok = 1), so under

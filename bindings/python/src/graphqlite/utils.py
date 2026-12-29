@@ -4,8 +4,8 @@ import re
 from typing import Any
 
 # Labels, property keys, and coordinate property names are interpolated
-# directly into Cypher (they cannot be bound as $params), so they must be
-# plain identifiers. Same rule as GraphManager graph names.
+# directly into Cypher, because they cannot be bound as $params. So they must
+# be plain identifiers. Same rule as GraphManager graph names.
 IDENTIFIER_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 
 
@@ -14,8 +14,9 @@ def assert_identifier(name: Any, kind: str = "identifier") -> str:
     Validate that ``name`` is a safe Cypher identifier.
 
     Raises ``ValueError`` for anything that does not match
-    ``^[A-Za-z_][A-Za-z0-9_]*$``. Used before interpolating labels, property
-    keys, and coordinate property names into a query (GitHub #110).
+    ``^[A-Za-z_][A-Za-z0-9_]*$``. The bindings call this before they
+    interpolate labels, property keys, and coordinate property names into a
+    query (GitHub #110).
 
     Args:
         name: Candidate identifier
@@ -31,7 +32,7 @@ def assert_identifier(name: Any, kind: str = "identifier") -> str:
     return name
 
 
-# Cypher reserved keywords that can't be used as relationship types
+# Cypher reserved keywords that cannot be used as relationship types
 CYPHER_RESERVED = {
     # Clauses
     'CREATE', 'MATCH', 'RETURN', 'WHERE', 'DELETE', 'SET', 'REMOVE',

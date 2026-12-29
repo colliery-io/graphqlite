@@ -15,7 +15,7 @@ graphqlite = "0.1.0-beta"
 
 ### High-Level Graph API (Recommended)
 
-The `Graph` struct provides an ergonomic interface for common graph operations:
+The `Graph` struct provides an interface for common graph operations:
 
 ```rust
 use graphqlite::{Graph, PropertyValue as P};
@@ -176,8 +176,8 @@ g.upsert_edges_batch([
 
 #### Bulk Insert (High Performance)
 
-For maximum throughput when building graphs from external data, use the bulk insert methods.
-These bypass Cypher parsing entirely and use direct SQL, about 50 to 90 times faster on disk than one `CREATE` per call.
+For maximum throughput when you build graphs from external data, use the bulk insert methods.
+These bypass Cypher parsing entirely and use direct SQL. On disk they are about 50 to 90 times faster than one `CREATE` per call.
 
 ```rust
 // Bulk insert nodes - returns HashMap<external_id, internal_rowid>

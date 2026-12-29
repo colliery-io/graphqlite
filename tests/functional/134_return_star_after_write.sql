@@ -1,10 +1,10 @@
 -- ========================================================================
--- Test 134: RETURN * after a write; the UNWIND value after CREATE
+-- Test 134: RETURN * after a write, and the UNWIND value after CREATE
 --           (GQLITE-T-0522)
 -- ========================================================================
 -- PURPOSE: RETURN * after CREATE, SET, MERGE or DELETE returned only the
 --          statistics or [] (the write handlers read the items, which
---          RETURN * left empty); after UNWIND ... CREATE it failed
+--          RETURN * left empty). After UNWIND ... CREATE it failed
 --          ("missing clause"). And RETURN of the UNWIND variable after
 --          UNWIND ... CREATE gave null. Assertions are hard: _assert has
 --          CHECK (ok = 1).

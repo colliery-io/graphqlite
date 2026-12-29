@@ -51,7 +51,7 @@ int transform_remove_clause(cypher_transform_context *ctx, cypher_remove *remove
     return 0;
 }
 
-/* Transform a single REMOVE item (e.g., n.prop or n:Label) */
+/* Transform a single REMOVE item (for example n.prop or n:Label) */
 static int transform_remove_item(cypher_transform_context *ctx, cypher_remove_item *item)
 {
     CYPHER_DEBUG("Transforming REMOVE item");

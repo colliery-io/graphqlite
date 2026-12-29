@@ -20,7 +20,8 @@
 #include "parser/cypher_ast.h"
 #include "parser/cypher_debug.h"
 
-/* Transform length() function for paths - returns number of relationships in path */
+/* Transform length() function for paths: returns the number of relationships in
+ * the path */
 int transform_path_length_function(cypher_transform_context *ctx, cypher_function_call *func_call)
 {
     CYPHER_DEBUG("Transforming path length() function");
@@ -79,20 +80,20 @@ int transform_path_length_function(cypher_transform_context *ctx, cypher_functio
     return 0;
 }
 
-/* #135: the nodes (want_nodes) or relationships of a registered path, in
- * path order, as hydrated entity JSON. A variable-length segment adds the
- * entities inside its elem_ids; its end nodes are the node patterns around
- * it. The ids were returned before, so `[n IN nodes(p) | n.name]` gave
- * nulls, and a variable-length segment added only its end nodes. */
+/* #135: the nodes (want_nodes) or relationships of a registered path, in path
+ * order, as hydrated entity JSON. A variable-length segment adds the entities
+ * inside its elem_ids. Its end nodes are the node patterns around it. Before,
+ * the ids were returned, so `[n IN nodes(p) | n.name]` gave nulls, and a
+ * variable-length segment added only its end nodes. */
 static int emit_registered_path_members(cypher_transform_context *ctx, transform_var *path_var,
                                         bool want_nodes)
 {
     dynamic_buffer u;
     dbuf_init(&u);
     /* An OPTIONAL path matches all or nothing: it is null when any of its
-     * relationships is (an end node can be bound before the OPTIONAL MATCH,
-     * and a fixed part can match while a variable-length part does not,
-     * Match7 [19]). */
+     * relationships is null. An end node can be bound before the OPTIONAL
+     * MATCH, and a fixed part can match while a variable-length part does not
+     * (Match7 [19]). */
     char null_guard[1024] = "";
     /* A path of a pattern comprehension comes from an inner join: it is never
      * null, and the CASE nests the parser deeper (GQLITE-T-0564). */
@@ -123,10 +124,9 @@ static int emit_registered_path_members(cypher_transform_context *ctx, transform
             prev_varlen = NULL;
             if (!want_nodes) continue;
             if (dbuf_len(&u) > 0) dbuf_append(&u, " UNION ALL ");
-            /* A node held as a value (the variable of a list
-             * comprehension): the id of the value. nodes(q) of `[q =
-             * (x)-->() | ...]` gave the whole node as the id
-             * (GQLITE-T-0553). */
+            /* A node held as a value (the variable of a list comprehension):
+             * use the id of the value. nodes(q) of `[q = (x)-->() | ...]` gave
+             * the whole node as the id (GQLITE-T-0553). */
             bool a_is_value = a && np->variable && !transform_var_alias_is_id(ctx->var_ctx, np->variable) &&
                               transform_var_is_projected(ctx->var_ctx, np->variable);
             if (a && a_is_value)
@@ -185,14 +185,14 @@ static int emit_registered_path_members(cypher_transform_context *ctx, transform
     return 0;
 }
 
-/* T-0370: nodes()/relationships() of a path that is a JSON value rather than
- * a registered path variable — a comprehension/quantifier element over
- * collect(p) (`[x IN collect(p) | nodes(x)]`, List12 [4]/[5]), an unwound
- * path, or a projected column. Two encodings exist: the hydrated object
- * {nodes:[...], rels:[...]} (pattern comprehensions, paths under UNWIND)
- * and the interleaved elem-id array [n0, e0, n1, ...] text that the regular
- * path projection and collect(p) store. Both yield fully hydrated entity
- * JSON so the result renders as nodes/relationships. */
+/* T-0370: nodes()/relationships() of a path that is a JSON value rather than a
+ * registered path variable. This is a comprehension/quantifier element over
+ * collect(p) (`[x IN collect(p) | nodes(x)]`, List12 [4]/[5]), an unwound path,
+ * or a projected column. Two encodings exist. One is the hydrated object
+ * {nodes:[...], rels:[...]} (pattern comprehensions, paths under UNWIND). The
+ * other is the interleaved elem-id array [n0, e0, n1, ...] text that the
+ * regular path projection and collect(p) store. Both yield fully hydrated
+ * entity JSON, so the result renders as nodes/relationships. */
 static int emit_json_path_members(cypher_transform_context *ctx, ast_node *arg, bool want_nodes)
 {
     char *v = cypher_transform_capture_expression(ctx, arg);
@@ -213,9 +213,10 @@ static int emit_json_path_members(cypher_transform_context *ctx, ast_node *arg, 
     return 0;
 }
 
-/* True when `arg` must be treated as a JSON path value: any expression that
- * is not an identifier, or an identifier that is a projected (list element /
- * WITH column) variable rather than a path, node or relationship. */
+/* True when `arg` must be treated as a JSON path value. That is any expression
+ * that is not an identifier. It is also an identifier that is a projected
+ * variable (list element / WITH column) rather than a path, node or
+ * relationship. */
 static bool arg_is_json_path_value(cypher_transform_context *ctx, ast_node *arg)
 {
     if (arg->type != AST_NODE_IDENTIFIER) return true;
@@ -243,7 +244,7 @@ int transform_path_object(cypher_transform_context *ctx, const char *name)
     return 0;
 }
 
-/* Transform nodes() function - returns list of nodes in a path */
+/* Transform nodes() function: returns the list of nodes in a path */
 int transform_path_nodes_function(cypher_transform_context *ctx, cypher_function_call *func_call)
 {
     CYPHER_DEBUG("Transforming nodes() function");
@@ -257,7 +258,7 @@ int transform_path_nodes_function(cypher_transform_context *ctx, cypher_function
 
     ast_node *arg = func_call->args->items[0];
 
-    /* nodes(null) → null. */
+    /* nodes(null) is null. */
     if (arg->type == AST_NODE_LITERAL) {
         cypher_literal *lit = (cypher_literal *)arg;
         if (lit->literal_type == LITERAL_NULL) {
@@ -297,7 +298,7 @@ int transform_path_nodes_function(cypher_transform_context *ctx, cypher_function
         return -1;
     }
 
-    /* A path forwarded through WITH is a column holding its JSON; the
+    /* A path forwarded through WITH is a column that holds its JSON. The
      * element aliases of the MATCH are out of scope (With6 [4]). */
     if (path_var->table_alias && strchr(path_var->table_alias, '.')) {
         return emit_json_path_members(ctx, arg, true);
@@ -306,7 +307,8 @@ int transform_path_nodes_function(cypher_transform_context *ctx, cypher_function
     return emit_registered_path_members(ctx, path_var, true);
 }
 
-/* Transform relationships() function - returns list of relationships in a path */
+/* Transform relationships() function: returns the list of relationships in a
+ * path */
 int transform_path_relationships_function(cypher_transform_context *ctx, cypher_function_call *func_call)
 {
     CYPHER_DEBUG("Transforming relationships() function");
@@ -320,7 +322,7 @@ int transform_path_relationships_function(cypher_transform_context *ctx, cypher_
 
     ast_node *arg = func_call->args->items[0];
 
-    /* relationships(null) → null. */
+    /* relationships(null) is null. */
     if (arg->type == AST_NODE_LITERAL) {
         cypher_literal *lit = (cypher_literal *)arg;
         if (lit->literal_type == LITERAL_NULL) {
@@ -360,7 +362,7 @@ int transform_path_relationships_function(cypher_transform_context *ctx, cypher_
         return -1;
     }
 
-    /* A path forwarded through WITH is a column holding its JSON; the
+    /* A path forwarded through WITH is a column that holds its JSON. The
      * element aliases of the MATCH are out of scope (With6 [4]). */
     if (path_var->table_alias && strchr(path_var->table_alias, '.')) {
         return emit_json_path_members(ctx, arg, false);
@@ -371,7 +373,7 @@ int transform_path_relationships_function(cypher_transform_context *ctx, cypher_
 
 /* GQLITE-T-0181: shared validation for startNode()/endNode(). Emits the SQL
  * expression that yields the endpoint node id (source_id or target_id of the
- * relationship bound to the argument), or NULL for a null argument / an
+ * relationship bound to the argument). Emits NULL for a null argument / an
  * OPTIONAL MATCH miss. Returns 1 when an id expression was emitted, 0 when a
  * literal NULL was emitted, -1 on error. */
 static int emit_endpoint_id(cypher_transform_context *ctx, cypher_function_call *func_call,
@@ -388,7 +390,7 @@ static int emit_endpoint_id(cypher_transform_context *ctx, cypher_function_call 
 
     ast_node *arg = func_call->args->items[0];
 
-    /* startNode(null) / endNode(null) → null. */
+    /* startNode(null) / endNode(null) is null. */
     if (arg->type == AST_NODE_LITERAL) {
         cypher_literal *lit = (cypher_literal *)arg;
         if (lit->literal_type == LITERAL_NULL) {
@@ -425,7 +427,7 @@ static int emit_endpoint_id(cypher_transform_context *ctx, cypher_function_call 
         return -1;
     }
 
-    /* A post-WITH / projected edge alias IS the id value; a MATCH-bound edge
+    /* A post-WITH / projected edge alias IS the id value. A MATCH-bound edge
      * alias is the edges row (same rule as type()). */
     bool skip_id = transform_var_is_projected(ctx->var_ctx, id->name) ||
                    transform_var_alias_is_id(ctx->var_ctx, id->name);
@@ -433,9 +435,10 @@ static int emit_endpoint_id(cypher_transform_context *ctx, cypher_function_call 
     return 1;
 }
 
-/* Emit the full node JSON ({"id","labels","properties"}) for the endpoint,
- * the same shape `RETURN n` produces (perf review F5 pass-through), guarded
- * so a NULL endpoint id (null argument, OPTIONAL MATCH miss) stays NULL. */
+/* Emit the full node JSON ({"id","labels","properties"}) for the endpoint, the
+ * same shape that `RETURN n` produces (perf review F5 pass-through). It is
+ * guarded so that a NULL endpoint id (null argument, OPTIONAL MATCH miss) stays
+ * NULL. */
 static int emit_endpoint_node(cypher_transform_context *ctx, cypher_function_call *func_call,
                               const char *fname, const char *column)
 {
@@ -459,16 +462,16 @@ static int emit_endpoint_node(cypher_transform_context *ctx, cypher_function_cal
     return 0;
 }
 
-/* Transform startNode() function - returns the start node of a relationship
- * as a node object (GQLITE-T-0181; was the bare source_id integer). */
+/* Transform startNode() function: returns the start node of a relationship as a
+ * node object (GQLITE-T-0181). It was the bare source_id integer. */
 int transform_startnode_function(cypher_transform_context *ctx, cypher_function_call *func_call)
 {
     CYPHER_DEBUG("Transforming startNode() function");
     return emit_endpoint_node(ctx, func_call, "startNode", "source_id");
 }
 
-/* Transform endNode() function - returns the end node of a relationship
- * as a node object (GQLITE-T-0181; was the bare target_id integer). */
+/* Transform endNode() function: returns the end node of a relationship as a
+ * node object (GQLITE-T-0181). It was the bare target_id integer. */
 int transform_endnode_function(cypher_transform_context *ctx, cypher_function_call *func_call)
 {
     CYPHER_DEBUG("Transforming endNode() function");

@@ -80,7 +80,7 @@ graph_algo_result* execute_betweenness_centrality(sqlite3 *db, csr_graph *cached
     }
 
     if (!graph) {
-        /* Empty graph - no nodes exist */
+        /* Empty graph: no nodes exist */
         result->success = true;
         result->json_result = strdup("[]");
         return result;
@@ -140,7 +140,7 @@ graph_algo_result* execute_betweenness_centrality(sqlite3 *db, csr_graph *cached
 
         queue[queue_back++] = s;
 
-        /* BFS phase - find shortest paths */
+        /* BFS phase: find shortest paths */
         while (queue_front < queue_back) {
             int v = queue[queue_front++];
             stack[stack_top++] = v;
@@ -163,7 +163,7 @@ graph_algo_result* execute_betweenness_centrality(sqlite3 *db, csr_graph *cached
             }
         }
 
-        /* Backtrack phase - accumulate dependencies */
+        /* Backtrack phase: accumulate dependencies */
         while (stack_top > 0) {
             int w = stack[--stack_top];
 
@@ -184,7 +184,7 @@ graph_algo_result* execute_betweenness_centrality(sqlite3 *db, csr_graph *cached
     /* We treat the graph as directed, so no division needed */
 
     /* Normalize by (n-1)(n-2) for comparison across graphs of different sizes */
-    /* This is optional - we'll return raw scores for now */
+    /* This is optional. For now, return raw scores. */
 
     /* Free predecessor lists */
     for (int i = 0; i < n; i++) {

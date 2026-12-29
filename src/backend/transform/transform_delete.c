@@ -142,8 +142,8 @@ static int generate_edge_delete(cypher_transform_context *ctx, const char *varia
     
     CYPHER_DEBUG("Generating edge DELETE for %s (alias: %s)", variable, alias);
     
-    /* We need to reconstruct the MATCH subquery to get the edge IDs
-     * This is a simplified approach - we'll delete edges by recreating the MATCH conditions */
+    /* Reconstruct the MATCH subquery to get the edge IDs. This is a simplified
+     * approach: it deletes edges by recreating the MATCH conditions. */
     
     /* Delete edge properties first using IN subquery */
     const char *prop_tables[] = {
@@ -174,9 +174,9 @@ static int check_node_constraints(cypher_transform_context *ctx, const char *var
     
     CYPHER_DEBUG("Checking constraints for node %s (alias: %s)", variable, alias);
     
-    /* For now, we'll implement this as a runtime check in the executor
-     * The SQL generation here would be too complex for constraint checking.
-     * This function serves as a placeholder for future constraint validation.
+    /* For now, the executor does this as a runtime check. The SQL generation
+     * here would be too complex for constraint checking. This function is a
+     * placeholder for future constraint validation.
      */
     
     return 0;

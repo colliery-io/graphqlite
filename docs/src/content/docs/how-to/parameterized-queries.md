@@ -2,23 +2,23 @@
 title: Parameterized Queries
 ---
 
-Parameterized queries pass values separately from the Cypher query text. They are the recommended approach for any query that incorporates user input, external data, or strings that may contain special characters.
+Parameterized queries pass values separately from the Cypher query text. Use them for any query that contains user input, external data, or strings that may contain special characters.
 
 ## Why Use Parameters
 
-- **Security.** Parameters prevent Cypher injection — the same class of attack as SQL injection. A value like `' OR 1=1 --` in a parameter is treated as a literal string, not query syntax.
+- **Security.** Parameters prevent Cypher injection, which is the same class of attack as SQL injection. GraphQLite treats a value such as `' OR 1=1 --` in a parameter as a literal string, not as query syntax.
 - **Correctness.** Values with single quotes, backslashes, newlines, or Unicode characters work without manual escaping.
-- **Clarity.** Query logic and data stay separate, making queries easier to read and reuse.
+- **Clarity.** Query logic and data stay separate, so queries are easier to read and reuse.
 
 ## Named Parameters with $
 
-GraphQLite uses `$name` syntax for named parameters. Parameter names map to keys in the dictionary (Python) or JSON object (SQL) you pass alongside the query:
+GraphQLite uses `$name` syntax for named parameters. Parameter names map to keys in the dictionary (Python) or JSON object (SQL) that you pass with the query:
 
 ```cypher
 MATCH (n:Person {name: $name}) WHERE n.age > $min_age RETURN n
 ```
 
-Parameters can appear anywhere a literal value is valid: in property predicates, `WHERE` clauses, `SET` assignments, and `CREATE` property maps.
+You can use a parameter anywhere a literal value is valid: in property predicates, `WHERE` clauses, `SET` assignments, and `CREATE` property maps.
 
 ## Python: Connection.cypher()
 
@@ -114,7 +114,7 @@ rows = conn.execute(
 
 ## Rust
 
-In Rust, embed parameter values directly into the query string using `format!`. Full parameterized binding is planned for a future release.
+In Rust, embed parameter values directly into the query string with `format!`. Full parameterized binding is planned for a future release.
 
 ```rust
 use graphqlite::Connection;
@@ -193,7 +193,7 @@ find_person("Robert'); DROP TABLE nodes;--")
 
 ### Dynamic Filtering
 
-Build the parameter dictionary dynamically; keep the query shape stable:
+Build the parameter dictionary dynamically, and keep the query shape stable:
 
 ```python
 def search_people(name=None, min_age=None, city=None):
@@ -251,7 +251,7 @@ For very large datasets (thousands of nodes), the [Bulk Import API](../bulk-impo
 
 ### Values with Special Characters
 
-Parameters handle all special characters automatically — no need for `escape_string()`:
+Parameters handle all special characters automatically. You do not need `escape_string()`:
 
 ```python
 documents = [
@@ -280,7 +280,7 @@ conn.cypher(
 
 ## Parameters vs. String Interpolation
 
-Avoid building queries by string formatting or concatenation:
+Do not build queries with string formatting or concatenation:
 
 ```python
 # Dangerous — susceptible to injection and escaping bugs
@@ -291,4 +291,4 @@ conn.cypher(f"MATCH (n {{name: '{name}'}}) RETURN n")
 conn.cypher("MATCH (n {name: $name}) RETURN n", {"name": name})
 ```
 
-The only case where string formatting is appropriate is for **structural** parts of a query that cannot be parameterized, such as label names or property names. Even then, validate the value against an allowlist before interpolating it.
+Use string formatting only for the **structural** parts of a query that cannot be parameterized, such as label names or property names. Even then, validate the value against an allowlist before you interpolate it.

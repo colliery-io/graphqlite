@@ -33,13 +33,13 @@ int transform_json_get_function(cypher_transform_context *ctx, cypher_function_c
     if (path_arg->type == AST_NODE_LITERAL) {
         cypher_literal *lit = (cypher_literal*)path_arg;
         if (lit->literal_type == LITERAL_STRING && lit->value.string && lit->value.string[0] == '$') {
-            /* Path already starts with $ — pass through directly */
+            /* The path already starts with $: pass it through directly */
             append_string_literal(ctx, lit->value.string);
             append_sql(ctx, ")");
             return 0;
         }
         if (lit->literal_type == LITERAL_STRING) {
-            /* Simple key name — prepend $. */
+            /* Simple key name: prepend $. */
             char path_buf[512];
             snprintf(path_buf, sizeof(path_buf), "$.%s", lit->value.string);
             append_string_literal(ctx, path_buf);
@@ -48,7 +48,7 @@ int transform_json_get_function(cypher_transform_context *ctx, cypher_function_c
         }
     }
 
-    /* Non-literal path — use string concatenation: '$.' || path */
+    /* Non-literal path: use string concatenation: '$.' || path */
     append_sql(ctx, "'$.' || ");
     if (transform_expression(ctx, path_arg) < 0) return -1;
     append_sql(ctx, ")");
@@ -109,12 +109,12 @@ int transform_isempty_function(cypher_transform_context *ctx, cypher_function_ca
      *   WHEN json_type(expr) = 'object' THEN json_array_length(json_each(expr)) = 0
      *   ELSE expr IS NULL
      * END
-     * Simplified: just use COALESCE(LENGTH(expr), 0) = 0 which works for strings,
+     * Simplified: use COALESCE(LENGTH(expr), 0) = 0, which works for strings,
      * and json_array_length for arrays. Use a simple approach:
      * (expr IS NULL OR LENGTH(CAST(expr AS TEXT)) = 0 OR expr = '[]' OR expr = '{}')
      */
     /* A list or map is empty by its JSON length (LENGTH('[]') is 2, so
-     * isEmpty([]) was false); null gives null (GQLITE-T-0408). */
+     * isEmpty([]) was false). Null gives null (GQLITE-T-0408). */
     ast_node *arg = func_call->args->items[0];
     char *x = cypher_transform_capture_expression(ctx, arg);
     if (!x) return -1;

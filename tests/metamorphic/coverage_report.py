@@ -1,10 +1,10 @@
 """Where the metamorphic harness never goes (GQLITE-T-0497).
 
 Reads the gcov counters of the coverage build (`make extension-cov`, written
-by a harness run against build/cov/graphqlite) and reports, for the
-transform and executor code: line coverage per file, the functions the run
+by a harness run against build/cov/graphqlite). For the transform and
+executor code it reports line coverage per file, the functions the run
 never entered (largest first), and the large functions it entered but
-mostly missed. Those are where a new generator or relation pays off.
+mostly missed. Those are where a new generator or relation is most useful.
 
     python -m tests.metamorphic.coverage_report [--build build/cov] [--top 40] [--out FILE]
 """

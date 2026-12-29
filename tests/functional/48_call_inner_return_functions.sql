@@ -3,8 +3,8 @@
 -- ========================================================================
 -- PURPOSE: size()/length()/toInteger()/toUpper() over an imported variable
 --          inside CALL { WITH f RETURN ... } must evaluate. size(f.id) used
---          to abort the whole process (the inner RETURN evaluator pointed the
---          transform's growable SQL buffer at a 2 KiB stack array).
+--          to abort the whole process, because the inner RETURN evaluator pointed
+--          the transform's growable SQL buffer at a 2 KiB stack array.
 -- COVERS:  GQLITE-T-0374.
 -- NOTE:    Assertions are hard: _assert has CHECK (ok = 1), so under
 --          `sqlite3 -bail` any failed expectation aborts the run.

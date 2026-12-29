@@ -3,7 +3,7 @@
 Each graph has decoys: nodes and relationships that the query must neither
 return nor change. Each case checks the exact returned rows and the stored
 state after. #128 point 1 (SET/REMOVE + RETURN returned every node of the
-label) went unnoticed because no test had a row that must not come back
+label) was not found, because no test had a row that must not come back
 (GQLITE-T-0398).
 """
 

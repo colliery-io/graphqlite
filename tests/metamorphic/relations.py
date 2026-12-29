@@ -1,7 +1,7 @@
 """Metamorphic relations: query variants that must give the same result.
 
 Each relation takes a Chooser and builds a Case. A read case runs every
-variant on one database holding the graph; a write case runs each variant
+variant on one database holding the graph. A write case runs each variant
 on its own fresh copy and compares a read-back query (a `read` variant in a
 write case compares the rows it returns). A variant can be several queries
 (`parts`) whose rows are combined, and can post-process its rows.
@@ -440,7 +440,7 @@ def distinct_set(ch: Chooser) -> Case:
 
 
 def union(ch: Chooser) -> Case:
-    """Q1 UNION ALL Q2 is the rows of both; UNION is those rows once."""
+    """Q1 UNION ALL Q2 is the rows of both. UNION is those rows once."""
     n = ch.randint(1, 3)
     q1, q2 = render(chain(ch, n_items=n).query()), render(chain(ch, n_items=n).query())
     if ch.random() < 0.5:
@@ -677,7 +677,7 @@ def merge_idempotent(ch: Chooser) -> Case:
 
 def merge_direct(ch: Chooser) -> Case:
     """MERGE right after the read part (no WITH), once or twice, leaves one
-    node per distinct value; coalesce keeps the value non-null
+    node per distinct value. coalesce keeps the value non-null
     (GQLITE-T-0461: a computed value was written as nothing)."""
     shape, pre, nodes, scope = _write_prefix(ch, exclude_new=True)
     if shape == "create":
@@ -692,7 +692,7 @@ def merge_direct(ch: Chooser) -> Case:
 
 
 def _merge_prefix(ch: Chooser):
-    """The read part before a MERGE; skips the :New nodes of an earlier run."""
+    """The read part before a MERGE. Skips the :New nodes of an earlier run."""
     shape, pre, nodes, scope = _write_prefix(ch, exclude_new=True)
     if shape == "create":
         pre, nodes, scope = "UNWIND [1, 2, 2] AS ⟨i⟩", [], ["i"]
@@ -702,8 +702,8 @@ def _merge_prefix(ch: Chooser):
 
 def merge_rel(ch: Chooser) -> Case:
     """MERGE of a relationship (both ends bound, or a new end) once or twice
-    leaves one relationship per distinct key, the same graph as MATCH-else-
-    CREATE (GQLITE-T-0506)."""
+    leaves one relationship per distinct key. This is the same graph as
+    MATCH-else-CREATE (GQLITE-T-0506)."""
     shape, pre, nodes, e = _merge_prefix(ch)
     end = ch.pick("mr.end")
     if len(nodes) >= 2 and end == "bound":
@@ -827,10 +827,10 @@ def context_expr(ch: Chooser, nodes: list[str], rels: list[str]) -> str:
 
 
 def expr_context(ch: Chooser) -> Case:
-    """An expression gives the same value in RETURN as in a WITH, an UNWIND
-    of a one-item list, a list index, a map key, a CASE, a comprehension,
-    head(), reduce(), CALL {}, and after ORDER BY, LIMIT or a UNION branch
-    with no rows."""
+    """An expression gives the same value in RETURN as in other places: a
+    WITH, an UNWIND of a one-item list, a list index, a map key, a CASE, a
+    comprehension, head(), reduce(), CALL {}, and after ORDER BY, LIMIT or a
+    UNION branch with no rows."""
     p = pattern(ch, "c1", ["a", "b", "c"], ["r", "q"])
     nodes, rels = p.node_vars, p.rel_vars
     e = context_expr(ch, nodes, rels)
@@ -965,8 +965,8 @@ def write_optional(ch: Chooser) -> Case:
 # ------------------------------------------------------------- SET forms
 
 def set_forms(ch: Chooser) -> Case:
-    """SET a = map equals REMOVE then SET; SET a += map equals SET of items;
-    one SET of two items equals two SET clauses; an inline MATCH key that a
+    """SET a = map equals REMOVE then SET. SET a += map equals SET of items.
+    One SET of two items equals two SET clauses. An inline MATCH key that a
     later item rewrites equals a WHERE (GQLITE-T-0478/0479)."""
     lab = label_text(ch.pick("c1.label"), ch)
     e = write_expr(ch, ["a"], False)
@@ -1052,7 +1052,7 @@ def indexed(ch: Chooser) -> Case:
 
 def write_agg(ch: Chooser) -> Case:
     """An aggregate over what a write made equals the aggregate of the
-    values written (the row pipeline aggregates; GQLITE-T-0510)."""
+    values written (the row pipeline aggregates, GQLITE-T-0510)."""
     shape, pre, nodes, scope = _write_prefix(ch)
     e = write_expr(ch, nodes, "i" in scope)
     if shape == "create":
@@ -1107,8 +1107,8 @@ _FIELDS = {"date": ["year", "month", "day"], "datetime": ["year", "month", "day"
 
 def temporal(ch: Chooser) -> Case:
     """Temporal values: the same through WITH / UNWIND / a stored property,
-    d + dur - dur = d, ordering and comparison agree with the components,
-    components read back what built the value, truncate agrees with a
+    d + dur - dur = d. Ordering and comparison agree with the components,
+    components read back what built the value, and truncate agrees with a
     constructor (GQLITE-T-0509)."""
     kind = ch.pick("tm.kind")
     form = ch.pick("tm.form")

@@ -1,8 +1,8 @@
 /*
  * executor_call_subquery.c
- *    CALL { } subquery executor — handles outer-row iteration,
- *    WITH variable import, UNION branch dispatch.
- *    Moved from query_dispatch.c (I-0040 M1).
+ *   CALL { } subquery executor. It handles outer-row iteration,
+ *   WITH variable import and UNION branch dispatch.
+ *   Moved from query_dispatch.c (I-0040 M1).
  */
 
 #include <stdio.h>
@@ -14,11 +14,11 @@
 #include "executor/executor_internal.h"
 #include "parser/cypher_debug.h"
 
-/* GQLITE-T-0373: outer/inner MATCH rows export entity ids as
- * `<var>_id` (node) or `<var>_eid` (edge). Bind by TRAILING suffix so a
- * variable called `my_id` still works, and so edges land in the map as
- * edges (they used to be bound as nodes, so `l.w` / `type(l)` after a
- * CALL resolved against the wrong table and came back NULL). */
+/* GQLITE-T-0373: outer/inner MATCH rows export entity ids as `<var>_id` (node)
+ * or `<var>_eid` (edge). Bind by the TRAILING suffix, so a variable called
+ * `my_id` still works and edges land in the map as edges. They used to be bound
+ * as nodes, so `l.w` / `type(l)` after a CALL resolved against the wrong table
+ * and came back NULL. */
 static void bind_exported_column(variable_map *map, const char *col_name, int value)
 {
     if (!map || !col_name) return;
@@ -83,7 +83,7 @@ int handle_call_subquery(cypher_executor *executor, cypher_query *query,
 
     /*
      * Case 1: Standalone CALL with no outer MATCH
-     * e.g., CALL { MATCH (n) RETURN n }
+     * For example: CALL { MATCH (n) RETURN n }
      */
     if (call_pos == 0 && query->clauses->count == 1) {
         CYPHER_DEBUG("Standalone CALL — dispatching inner query directly");
@@ -123,8 +123,8 @@ int handle_call_subquery(cypher_executor *executor, cypher_query *query,
 
     /*
      * Case 2: Outer MATCH + CALL (with or without post-CALL RETURN)
-     * e.g., MATCH (a) CALL { WITH a SET a.x = 1 }
-     * e.g., MATCH (a) CALL { WITH a MATCH (b) RETURN b } RETURN a, b
+     * For example: MATCH (a) CALL { WITH a SET a.x = 1 }
+     * For example: MATCH (a) CALL { WITH a MATCH (b) RETURN b } RETURN a, b
      */
 
     /* Check if there are pre-CALL MATCH clauses */
@@ -137,8 +137,8 @@ int handle_call_subquery(cypher_executor *executor, cypher_query *query,
     }
 
     if (!has_outer_match) {
-        /* No outer MATCH — just execute the inner query directly
-         * This handles CALL { ... } RETURN ... (no outer context) */
+        /* No outer MATCH: execute the inner query directly. This handles
+         * `CALL { ... } RETURN ...` (no outer context) */
         CYPHER_DEBUG("CALL without outer MATCH — executing inner directly");
         cypher_result *inner_result = cypher_executor_execute_ast(executor, inner_ast);
         if (!inner_result || !inner_result->success) {
@@ -159,8 +159,8 @@ int handle_call_subquery(cypher_executor *executor, cypher_query *query,
     }
 
     /*
-     * Has outer MATCH — transform pre-CALL clauses to get outer rows,
-     * then execute inner subquery per row.
+     * Has an outer MATCH: transform the pre-CALL clauses to get the outer rows,
+     * then execute the inner subquery per row.
      */
     CYPHER_DEBUG("CALL with outer MATCH at position %d", call_pos);
 
@@ -210,7 +210,7 @@ int handle_call_subquery(cypher_executor *executor, cypher_query *query,
             }
         }
         if (first) {
-            /* No node/edge variables — just select 1 as placeholder */
+            /* No node/edge variables: select 1 as a placeholder */
             append_sql(ctx, "1");
         }
         append_sql(ctx, " %s", rest);
@@ -274,11 +274,11 @@ int handle_call_subquery(cypher_executor *executor, cypher_query *query,
     int accum_col_count = 0;
     char **accum_col_names = NULL;
 
-    /* T-0316 (E7): hoist inner MATCH transform out of the per-outer-
-     * row loop. The inner MATCH AST is the same on every outer row;
-     * its transform produces id_sql that has no outer-row dependency.
-     * Pre-compute the id_sql string per AST_NODE_MATCH clause now;
-     * the inner loop just prepares and steps it per row. */
+    /* T-0316 (E7): hoist the inner MATCH transform out of the loop over outer
+     * rows. The inner MATCH AST is the same on every outer row, and its
+     * transform produces id_sql that does not depend on the outer row. Compute
+     * the id_sql string per AST_NODE_MATCH clause now. The inner loop only
+     * prepares and steps it per row. */
     char **inner_match_sql = NULL;
     int inner_match_count = 0;
     if (inner_query && inner_query->clauses) {
@@ -393,9 +393,10 @@ int handle_call_subquery(cypher_executor *executor, cypher_query *query,
                             }
                         }
                     }
-                    /* WITH expressions (e.g., WITH a.name AS n) are not node IDs —
-                     * they would need value-level binding which is a future enhancement.
-                     * For now, property expressions are skipped with a debug note. */
+                    /* WITH expressions (for example, WITH a.name AS n) are not
+                     * node IDs. They would need value-level binding, which is a
+                     * future enhancement. For now, property expressions are
+                     * skipped with a debug note. */
                     else if (item->expr) {
                         CYPHER_DEBUG("CALL WITH: skipping non-identifier expression (type %s)",
                                      ast_node_type_name(item->expr->type));
@@ -444,14 +445,13 @@ int handle_call_subquery(cypher_executor *executor, cypher_query *query,
                         return -1;
                     }
                 } else if (inner_clause->type == AST_NODE_MATCH) {
-                    /* T-0316: use the pre-built inner MATCH SQL hoisted
-                     * before the outer loop (was: per-row create
-                     * match_ctx + transform_match_clause + build id_sql).
-                     * The MATCH AST is the same across outer rows;
-                     * id_sql has no outer-row dependency. Just prepare
-                     * and step it per row to get the current matched
-                     * IDs (DB state may have changed via per-row SET/
-                     * CREATE so the prepared plan must be fresh). */
+                    /* T-0316: use the inner MATCH SQL that was built before the
+                     * outer loop (before: per-row create match_ctx +
+                     * transform_match_clause + build id_sql). The MATCH AST is
+                     * the same across outer rows, and id_sql does not depend on
+                     * the outer row. Prepare and step it per row to get the
+                     * current matched IDs. A per-row SET/CREATE may have
+                     * changed the DB state, so the prepared plan must be fresh. */
                     const char *id_sql = (inner_match_sql && ci < inner_query->clauses->count) ? inner_match_sql[ci] : NULL;
                     if (id_sql) {
                         CYPHER_DEBUG("CALL inner MATCH SQL (hoisted): %s", id_sql);
@@ -489,8 +489,8 @@ int handle_call_subquery(cypher_executor *executor, cypher_query *query,
                     /* All post-MATCH clauses handled inside the while loop */
                     break;
                 } else if (inner_clause->type == AST_NODE_RETURN) {
-                    /* RETURN in inner query — handled after the loop
-                     * via post-CALL return path */
+                    /* RETURN in the inner query: handled after the loop, in the
+                     * post-CALL return path */
                     continue;
                 } else {
                     CYPHER_DEBUG("CALL: skipping unsupported inner clause type %s",
@@ -498,9 +498,9 @@ int handle_call_subquery(cypher_executor *executor, cypher_query *query,
                 }
             }
         } else if (inner_ast->type == AST_NODE_UNION) {
-            /* Inner query is a UNION — execute each branch with scoped bindings.
-             * Walk the UNION tree: left may be another UNION or a query,
-             * right is always a single query. */
+            /* The inner query is a UNION: execute each branch with scoped
+             * bindings. Walk the UNION tree: left may be another UNION or a
+             * query, right is always a single query. */
             ast_node *union_branches[32]; /* max 32 branches */
             int branch_count = 0;
 
@@ -556,7 +556,7 @@ int handle_call_subquery(cypher_executor *executor, cypher_query *query,
                 }
             }
         } else {
-            /* Unknown inner type — try direct dispatch */
+            /* Unknown inner type: try direct dispatch */
             cypher_result *inner_result = cypher_executor_execute_ast(executor, inner_ast);
             if (inner_result) {
                 result->nodes_created += inner_result->nodes_created;
@@ -597,22 +597,22 @@ int handle_call_subquery(cypher_executor *executor, cypher_query *query,
                         transform_var_set_bound(ret_ctx->var_ctx, m->variable, true);
                     }
 
-                    /* Build SELECT expressions for inner RETURN items, then
-                     * one hidden tag column per item: text carries no
-                     * subtype, and a boolean comparison is 1/0, so the
-                     * outputs came back as "true", 1 or a re-read JSON
-                     * string (GQLITE-T-0482, GQLITE-A-0007). */
+                    /* Build the SELECT expressions for the inner RETURN items,
+                     * then one hidden tag column per item. Text carries no
+                     * subtype, and a boolean comparison is 1/0. So the outputs
+                     * came back as "true", 1 or a re-read JSON string
+                     * (GQLITE-T-0482, GQLITE-A-0007). */
                     bool inner_ok = true;
                     sqlite3_str *tag_str = sqlite3_str_new(executor->db);
                     for (int ri = 0; ri < inner_return_clause->items->count; ri++) {
                         cypher_return_item *ret_item = (cypher_return_item*)inner_return_clause->items->items[ri];
                         if (ri > 0) sqlite3_str_appendf(inner_str, ", ");
 
-                        /* GQLITE-T-0374: capture into a heap buffer. This used
-                         * to point ctx->sql_buffer at a 2 KiB stack array; an
-                         * expression whose SQL is longer (size() emits a long
-                         * CASE) made append_sql realloc/overrun a stack
-                         * pointer and the process aborted. */
+                        /* GQLITE-T-0374: capture into a heap buffer.
+                         * ctx->sql_buffer used to point at a 2 KiB stack array.
+                         * For an expression with longer SQL (size() emits a
+                         * long CASE), append_sql did a realloc/overrun of a
+                         * stack pointer and the process aborted. */
                         char *expr_sql = cypher_transform_capture_expression(ret_ctx, ret_item->expr);
                         if (expr_sql && expr_sql[0]) {
                             const char *col_name = ret_item->alias ? ret_item->alias : expr_sql;
@@ -634,7 +634,7 @@ int handle_call_subquery(cypher_executor *executor, cypher_query *query,
 
                     /* Build FROM/WHERE to pin variables to exact entity IDs.
                      * GQLITE-T-0373: one FROM ... CROSS JOIN chain and a
-                     * trailing WHERE — the old form emitted WHERE before the
+                     * trailing WHERE. The old form emitted WHERE before the
                      * second JOIN, a syntax error whenever two or more
                      * variables were imported (`WITH a, l`). */
                     if (inner_ok && scoped_map->count > 0) {
@@ -664,7 +664,7 @@ int handle_call_subquery(cypher_executor *executor, cypher_query *query,
                     char *inner_sql = sqlite3_str_finish(inner_str);
                     if (!inner_sql) inner_ok = false;
 
-                    /* Store inner RETURN name→value pairs */
+                    /* Store the inner RETURN pairs of name and value */
                     int inner_col_count = 0;
                     char **inner_col_names_local = NULL;
                     char **inner_col_values = NULL;
@@ -794,15 +794,13 @@ int handle_call_subquery(cypher_executor *executor, cypher_query *query,
                                         free(ev_tag);
                                         free(ev_sql);
 
-                                        /* T-0301: every source goes in one
-                                         * FROM ... CROSS JOIN chain and every id
-                                         * constraint in a trailing WHERE. The
-                                         * previous form emitted WHERE before
-                                         * JOIN, a syntax error whenever the
-                                         * outer scope held more than one
-                                         * variable (every expression came back
-                                         * NULL). The exported inner RETURN
-                                         * columns ride along as `_ci`. */
+                                        /* T-0301: every source goes in one FROM ... CROSS
+                                         * JOIN chain and every id constraint in a
+                                         * trailing WHERE. The previous form emitted WHERE
+                                         * before JOIN, a syntax error whenever the outer
+                                         * scope held more than one variable (every
+                                         * expression came back NULL). The exported inner
+                                         * RETURN columns are in the chain as `_ci`. */
                                         sqlite3_str *from_str = sqlite3_str_new(executor->db);
                                         sqlite3_str *where_str = sqlite3_str_new(executor->db);
                                         for (int si = 0; si < var_map->count; si++) {
@@ -971,9 +969,10 @@ int handle_call_subquery(cypher_executor *executor, cypher_query *query,
     }
 
     if (post_return) {
-        /* Post-CALL RETURN — re-execute outer query through the generic transform
-         * pipeline which knows how to handle MATCH+RETURN. The CALL side effects
-         * have already been applied above. Build a temporary query without CALL. */
+        /* Post-CALL RETURN: re-execute the outer query through the generic
+         * transform pipeline, which can handle MATCH+RETURN. The CALL side
+         * effects have already been applied above. Build a temporary query
+         * without CALL. */
         ast_list *outer_clauses = ast_list_create();
         for (int i = 0; i < call_pos; i++) {
             ast_list_append(outer_clauses, query->clauses->items[i]);
@@ -988,7 +987,8 @@ int handle_call_subquery(cypher_executor *executor, cypher_query *query,
 
         int ret_rc = handle_generic_transform(executor, query, result, flags);
 
-        /* Restore original clause list and free temporary (don't free items — they're borrowed) */
+        /* Restore the original clause list and free the temporary one. Do not
+         * free its items, because they are borrowed. */
         query->clauses = original_clauses;
         free(outer_clauses->items);
         free(outer_clauses);

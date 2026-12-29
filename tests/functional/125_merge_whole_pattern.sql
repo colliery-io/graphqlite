@@ -3,11 +3,11 @@
 --           (GQLITE-T-0515)
 -- ========================================================================
 -- PURPOSE: MERGE matched a relationship pattern one node at a time, so an
---          anonymous or unbound node took any existing node that fit it:
+--          anonymous or unbound node took any existing node that fit it.
 --          `MATCH (a:A) MERGE (a)-[:T]->()` made a self-loop on a, and
 --          `MERGE (:A)-[:T]->(:B)` reused unconnected A and B nodes. Now
 --          the whole pattern is matched, with the bound variables held
---          fixed, and if it has no match each relationship and each
+--          fixed. If it has no match, each relationship and each
 --          unbound node is created. Assertions are hard: _assert has
 --          CHECK (ok = 1).
 -- ========================================================================
@@ -58,7 +58,7 @@ INSERT INTO _assert SELECT 'bound node mid-pattern',
     AND (SELECT s FROM _shape) = '3:1>0 2>0';
 SELECT cypher('MATCH (n) DETACH DELETE n');
 
--- relationship properties take part in the match; ON MATCH runs once
+-- relationship properties take part in the match, and ON MATCH runs once
 SELECT cypher('CREATE (:A)-[:T {w: 1}]->(:B)');
 INSERT INTO _assert SELECT 'a different relationship property creates a new path',
     json(cypher('MERGE (:A)-[r:T {w: 2}]->(:B) RETURN r.w AS w')) = json('[{"w":2}]')

@@ -8,10 +8,10 @@
  *
  * Every thread runs a random mix for the given time:
  *   - reads of a fixed seed graph whose answers were recorded on one
- *     thread first (a different answer is a failure);
+ *     thread first (a different answer is a failure).
  *   - writes tagged with the thread id (CREATE, UNWIND CREATE with COUNT { },
  *     FOREACH MERGE, SET, DETACH DELETE), which use the engine's
- *     thread-local state (FOREACH context, eval errors, comprehension depth);
+ *     thread-local state (FOREACH context, eval errors, comprehension depth).
  *   - a query that must fail (integer overflow) followed by one that must
  *     not (the error state is per thread and per query).
  * At the end: per-thread MERGE uniqueness, the count of each thread's
@@ -57,8 +57,8 @@ static char *run(sqlite3 *db, const char *q, int *rc_out)
 {
     sqlite3_stmt *st = NULL;
     char *out = NULL;
-    /* The error message belongs to the connection: on a shared connection
-     * another thread can replace it between the step and the read, so hold
+    /* The error message belongs to the connection. On a shared connection
+     * another thread can replace it between the step and the read. So hold
      * the connection's mutex across both (SQLite's documented way). */
     sqlite3_mutex *mx = sqlite3_db_mutex(db);
     if (mx) sqlite3_mutex_enter(mx);

@@ -48,10 +48,10 @@ ifdef RELEASE
 CFLAGS = -Wall -Wextra -O2 -I$(VENDOR_SQLITE_DIR) -I./src/include $(EXTRA_INCLUDES)
 EXTENSION_CFLAGS_BASE = -Wall -Wextra -O2 -I$(VENDOR_SQLITE_DIR) -I./src/include
 else
-# Opt into the noisy CYPHER_DEBUG printf trace by setting DEBUG_LOGS=1 at
-# build time. Without it, debug builds still have -g symbols but the
-# extension stays silent (a full TCK run otherwise produced hundreds of
-# GB of CYPHER_DEBUG output).
+# Set DEBUG_LOGS=1 at build time to get the CYPHER_DEBUG printf trace.
+# Without it, debug builds still have -g symbols but the extension prints
+# nothing (a full TCK run otherwise produced hundreds of GB of
+# CYPHER_DEBUG output).
 ifdef DEBUG_LOGS
 DEBUG_DEFINES = -DGRAPHQLITE_DEBUG
 else
@@ -64,10 +64,10 @@ endif
 LDFLAGS = $(EXTRA_LIBS) -lcunit -lsqlite3 -lm
 
 # Sanitizer build (GQLITE-T-0495): AddressSanitizer + UndefinedBehavior-
-# Sanitizer, into its own build directory. Use `make extension-asan`; the
+# Sanitizer, into its own build directory. Use `make extension-asan`. The
 # host (sqlite3, python) must preload the ASan runtime (angreal test sanitize).
 # Coverage build of the extension (GQLITE-T-0497): gcov counters, into its
-# own build directory. Use `make extension-cov`; `angreal test
+# own build directory. Use `make extension-cov`. `angreal test
 # harness-coverage` runs the metamorphic harness on it and reports.
 ifdef COVERAGE_EXT
 EXT_COV_FLAGS = --coverage
@@ -299,7 +299,7 @@ TEST_RUNNER = $(BUILD_DIR)/test_runner
 MAIN_APP = $(BUILD_DIR)/gqlite
 MAIN_OBJ = $(BUILD_DIR)/main.o
 
-# SQLite extension - use .dylib on macOS, .dll on Windows, .so on Linux
+# SQLite extension: use .dylib on macOS, .dll on Windows, .so on Linux
 UNAME_S := $(shell uname -s)
 UNAME_M := $(shell uname -m)
 ifeq ($(UNAME_S),Darwin)
@@ -349,7 +349,7 @@ extension-asan:
 
 # libFuzzer target (GQLITE-T-0496): the extension with ASan + UBSan and
 # coverage instrumentation, and the fuzz driver, in $(BUILD_DIR)/fuzz. Needs
-# a clang with libFuzzer (Linux clang; not Apple clang). `angreal test fuzz`.
+# a clang with libFuzzer (Linux clang, not Apple clang). `angreal test fuzz`.
 FUZZ_CC ?= clang
 fuzz-build:
 	$(MAKE) SANITIZE=1 FUZZ=1 CC=$(FUZZ_CC) BUILD_DIR=$(BUILD_DIR)/fuzz extension
@@ -409,14 +409,14 @@ endif
 $(BUILD_DIR)/main.o: $(SRC_DIR)/main.c | dirs
 	$(CC) $(CFLAGS) -c $< -o $@
 
-# Extension object (uses vendored SQLite headers for ABI consistency - no EXTRA_INCLUDES)
+# Extension object (uses vendored SQLite headers for ABI consistency, no EXTRA_INCLUDES)
 $(BUILD_DIR)/extension.o: $(SRC_DIR)/extension.c | dirs
 	$(CC) $(EXTENSION_CFLAGS_BASE) $(EXTENSION_CFLAGS) -fPIC -c $< -o $@
 
-# Extension object for the unit-test runner. Compiled with -DSQLITE_CORE so
-# SQLITE_EXTENSION_INIT macros become no-ops and sqlite3_create_function and
-# friends bind directly to the linked libsqlite3 (rather than going through
-# the loadable-extension API pointer, which isn't set up in tests).
+# Extension object for the unit-test runner. Compiled with -DSQLITE_CORE, so
+# the SQLITE_EXTENSION_INIT macros become no-ops. sqlite3_create_function and
+# the related functions then bind directly to the linked libsqlite3. They do
+# not go through the loadable-extension API pointer, which is not set up in tests.
 $(BUILD_DIR)/extension.test.o: $(SRC_DIR)/extension.c | dirs
 	$(CC) $(CFLAGS) $(COVERAGE_FLAGS) -DSQLITE_CORE -c $< -o $@
 
@@ -455,14 +455,14 @@ dirs:
 	@mkdir -p $(BUILD_TEST_DIR)
 	@mkdir -p $(COVERAGE_DIR)
 
-# Parser objects (regular build) - need build dir for generated headers
+# Parser objects (regular build): need build dir for generated headers
 $(BUILD_PARSER_DIR)/%.o: $(PARSER_DIR)/%.c $(GRAMMAR_HDR) | dirs
 	$(CC) $(CFLAGS) -I$(BUILD_PARSER_DIR) -c $< -o $@
 
 # Scanner API needs Flex-generated header (reentrant API declarations)
 $(BUILD_PARSER_DIR)/cypher_scanner_api.o: $(SCANNER_HDR)
 
-# Parser objects (coverage build) - need build dir for generated headers
+# Parser objects (coverage build): need build dir for generated headers
 $(BUILD_PARSER_DIR)/%.cov.o: $(PARSER_DIR)/%.c $(GRAMMAR_HDR) | dirs
 	$(CC) $(CFLAGS) $(COVERAGE_FLAGS) -I$(BUILD_PARSER_DIR) -c $< -o $@
 
@@ -508,7 +508,7 @@ $(BUILD_EXECUTOR_DIR)/%.o: $(EXECUTOR_DIR)/%.c | dirs
 $(BUILD_EXECUTOR_DIR)/%.cov.o: $(EXECUTOR_DIR)/%.c | dirs
 	$(CC) $(CFLAGS) $(COVERAGE_FLAGS) -c $< -o $@
 
-# PIC object builds for shared library (uses vendored SQLite headers only - no EXTRA_INCLUDES)
+# PIC object builds for shared library (uses vendored SQLite headers only, no EXTRA_INCLUDES)
 $(BUILD_PARSER_DIR)/%.pic.o: $(PARSER_DIR)/%.c $(GRAMMAR_HDR) | dirs
 	$(CC) $(EXTENSION_CFLAGS_BASE) $(EXTENSION_CFLAGS) -fPIC -I$(BUILD_PARSER_DIR) -c $< -o $@
 
@@ -589,7 +589,7 @@ coverage: test-unit
 	@echo ""
 	@echo "Detailed reports in: $(COVERAGE_DIR)/"
 
-# Performance tests - unified script with modes: quick, standard, full
+# Performance tests: unified script with modes: quick, standard, full
 # Usage: make performance [MODE=quick|standard|full] [ITERATIONS=N]
 performance: extension
 	@tests/performance/run_all_perf.sh $(or $(MODE),standard) 2>&1 | grep -v "^\[CYPHER_DEBUG\]"
@@ -678,8 +678,8 @@ test-all: test-unit test-functional test-cli test-bindings
 # Main test target dispatches to appropriate sub-target
 test: test-$(TEST_TARGET)
 
-# Strict compilation check — catches C99/C11 compliance issues that CI will reject
-# Run before pushing to catch label-after-declaration, implicit declarations, etc.
+# Strict compilation check: finds C99/C11 compliance issues that CI will reject
+# Run before pushing to find label-after-declaration, implicit declarations, and so on
 lint:
 	@echo "=== Strict C11 compilation check ==="
 	@echo "Catches: declarations after labels, implicit function declarations,"

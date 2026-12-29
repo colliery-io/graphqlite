@@ -57,14 +57,14 @@ static int hex4(const char *s, unsigned int *out)
 
 /*
  * Decode one JSON escape sequence. `*pp` points at the character *after* the
- * backslash; on return it points past the sequence. Writes the decoded bytes
- * to `out` (at most 4) and returns how many were written.
+ * backslash. On return it points past the sequence. Writes the decoded bytes to
+ * `out` (at most 4) and returns how many were written.
  *
- * `\uXXXX` is decoded to UTF-8, including surrogate pairs, because
- * json.dumps() escapes every non-ASCII character that way by default: without
- * this, "café" arrived as the literal text "cafu00e9" and any control
- * character in a parameter was mangled. A lone surrogate becomes U+FFFD and an
- * unknown escape is copied through as its own character.
+ * `\uXXXX` is decoded to UTF-8, including surrogate pairs, because json.dumps()
+ * escapes every non-ASCII character that way by default. Without this, "café"
+ * arrived as the literal text "cafu00e9", and any control character in a
+ * parameter was mangled. A lone surrogate becomes U+FFFD. An unknown escape is
+ * copied through as its own character.
  */
 int gql_json_decode_escape(const char **pp, char *out)
 {
@@ -140,7 +140,7 @@ int get_param_value(const char *params_json, const char *param_name,
         if (is_match) {
             /* Parse the value */
             if (*p == '"') {
-                /* String value — scan to find length, then allocate */
+                /* String value: scan to find the length, then allocate */
                 p++;
                 const char *str_start = p;
                 size_t raw_len = 0;
@@ -176,7 +176,7 @@ int get_param_value(const char *params_json, const char *param_name,
                 out_value->as_bool = 0;
                 return 0;
             } else if (*p == 'n') {
-                return -2;  /* null - special return code */
+                return -2;  /* null: special return code */
             } else if (*p == '-' || (*p >= '0' && *p <= '9')) {
                 const char *num_start = p;
                 bool is_float = false;
@@ -194,7 +194,7 @@ int get_param_value(const char *params_json, const char *param_name,
                 }
                 return 0;
             } else if (*p == '[' || *p == '{') {
-                /* Array or object value - store as JSON text */
+                /* Array or object value: store as JSON text */
                 const char *json_start = p;
                 int depth = 1;
                 p++;
@@ -319,9 +319,9 @@ int bind_params_from_json(sqlite3_stmt *stmt, const char *params_json)
         int idx = sqlite3_bind_parameter_index(stmt, param_name);
 
         /* GQLITE-T-0395: a parameter in a value position is rendered as
-         * _gql_retag(:name, :name__gqlt); bind the JSON type of the value
-         * to the tag so a boolean or a list keeps its type (SQLite binds
-         * true as 1). */
+         * _gql_retag(:name, :name__gqlt). Bind the JSON type of the value to
+         * the tag, so a boolean or a list keeps its type (SQLite binds true as
+         * 1). */
         {
             char tag_name[272];
             snprintf(tag_name, sizeof(tag_name), "%s__gqlt", param_name);
@@ -417,7 +417,7 @@ int bind_params_from_json(sqlite3_stmt *stmt, const char *params_json)
                 sqlite3_bind_int64(stmt, idx, val);
             }
         } else if (*p == '[' || *p == '{') {
-            /* Array or object value - bind as JSON text */
+            /* Array or object value: bind as JSON text */
             const char *json_start = p;
             int depth = 1;
             p++;
@@ -526,14 +526,14 @@ static void serialize_ast_node(json_builder *jb, ast_node *expr)
             break;
         }
         default:
-            /* Unsupported expression type in JSON context — emit null */
+            /* Unsupported expression type in a JSON context: emit null */
             jbuf_append(jb, "null");
             break;
     }
 }
 
-/* Serialize an AST map or list node to a JSON string.
- * Returns a malloc'd string that the caller must free, or NULL on error. */
+/* Serialize an AST map or list node to a JSON string. Returns a string from
+ * malloc that the caller must free, or NULL on error. */
 char* serialize_ast_to_json(ast_node *expr)
 {
     if (!expr) return NULL;
@@ -562,10 +562,10 @@ int gql_visible_column_count(sqlite3_stmt *stmt)
     return (tags > 0 && tags * 2 == total) ? total - tags : total;
 }
 
-/* GQLITE-A-0007: the type of a result cell for the JSON renderer and the
- * agtype builder: its SQLite type, the boolean / JSON subtype when it is
- * still attached, and the hidden tag column when there is one (a tag
- * survives ORDER BY, DISTINCT and GROUP BY; a subtype does not). */
+/* GQLITE-A-0007: the type of a result cell for the JSON renderer and the agtype
+ * builder. It comes from its SQLite type, the boolean / JSON subtype when it is
+ * still attached, and the hidden tag column when there is one. A tag survives
+ * ORDER BY, DISTINCT and GROUP BY. A subtype does not. */
 int gql_result_cell_type(sqlite3_stmt *stmt, int col, int visible)
 {
     int ct = sqlite3_column_type(stmt, col);

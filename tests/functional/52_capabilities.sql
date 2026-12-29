@@ -1,8 +1,8 @@
 -- ========================================================================
 -- Test 52: cypher_capabilities() (GQLITE-T-0100, GitHub #17)
 -- ========================================================================
--- PURPOSE: The capability document is valid JSON with the documented keys;
---          flags reflect this build (full EXISTS subquery on, LOAD CSV off).
+-- PURPOSE: The capability document is valid JSON with the documented keys.
+--          Flags reflect this build (full EXISTS subquery on, LOAD CSV off).
 -- NOTE:    Assertions are hard: _assert has CHECK (ok = 1), so under
 --          `sqlite3 -bail` any failed expectation aborts the run.
 -- ========================================================================

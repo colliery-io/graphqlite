@@ -7,7 +7,7 @@ Protocol (one JSON object per line on stdin, one JSON object per line on stdout)
     request:  {"cmd": "reset"}                      -> {"ok": true}
     request:  {"cmd": "execute", "query": "..."}    -> {"ok": true, "rows": ["..."]}
                                                        (rows are the raw cypher()
-                                                        return payloads — the
+                                                        return payloads: the
                                                         comparator does its own
                                                         decoding)
                                                     -> {"ok": false, "error_class": "...",
@@ -18,7 +18,7 @@ Protocol (one JSON object per line on stdin, one JSON object per line on stdout)
     request:  {"cmd": "shutdown"}                   -> {"ok": true}, then exit
 
 The harness's `ExtensionBackend` supervises this worker and respawns it on
-unclean exit (SIGSEGV, etc.), marking the in-flight scenario as `error`.
+unclean exit (for example SIGSEGV), marking the in-flight scenario as `error`.
 """
 
 from __future__ import annotations
@@ -40,18 +40,18 @@ DEFAULT_EXT = Path("build/graphqlite")
 def _suppress_crash_reporter() -> None:
     """Stop the OS crash reporter from spawning a dialog for every
     extension SIGABRT/SIGSEGV. The harness already catches the worker
-    death and records it as `ExtensionCrash`; the kernel-level crash
-    log is just noise (and on macOS it pops a 'graphqlite crashed'
-    notification per scenario, which makes iterative testing painful).
+    death and records it as `ExtensionCrash`, so the kernel-level crash
+    log adds nothing. On macOS it also shows a 'graphqlite crashed'
+    notification per scenario, which makes iterative testing difficult.
 
     Two layers of defense:
-    1. Disable core dumps via RLIMIT_CORE — keeps disk + Crash Reporter
-       cycles down.
-    2. Re-raise SIGABRT as exit(134) via a signal handler — when the
+    1. Disable core dumps via RLIMIT_CORE. This saves disk space and
+       Crash Reporter cycles.
+    2. Re-raise SIGABRT as exit(134) via a signal handler. When the
        extension calls abort(), Python catches the signal first and
        exits cleanly with the conventional 128+SIGABRT code. macOS
-       won't dispatch the abort to Crash Reporter because we already
-       exited."""
+       does not dispatch the abort to Crash Reporter because the
+       process already exited."""
     try:
         resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
     except (ValueError, OSError):
@@ -152,7 +152,7 @@ def _decode_payload(raw_payloads: list) -> dict:
       - a JSON array of column-keyed objects: '[{"name":"Alice"}, ...]'  → result set
       - a write-statistics object: '{"nodes_created":N,"relationships_created":N,
         "nodes_deleted":N,"relationships_deleted":N,"properties_set":N}'
-        (treat as 0 data rows; reported verbatim in `status`)
+        (treat as 0 data rows, reported verbatim in `status`)
       - the literal '[]' for empty result sets
       - a JSON error object: '{"error":"...","code":"..."}'  → surfaced upstream
     """
@@ -177,7 +177,7 @@ def _decode_payload(raw_payloads: list) -> dict:
             decoded = None
 
         if decoded is None or (isinstance(decoded, str)):
-            # Not JSON — treat as a status / mutation summary, not data.
+            # Not JSON: treat as a status / mutation summary, not data.
             status = text
             continue
 
@@ -189,7 +189,7 @@ def _decode_payload(raw_payloads: list) -> dict:
                         columns = list(item.keys())
                     rows.append([item.get(c) for c in columns])
                 else:
-                    # Defensive: a scalar in the list — keep as single-cell row.
+                    # Defensive: a scalar in the list. Keep as single-cell row.
                     if not columns:
                         columns = ["value"]
                     rows.append([item])
@@ -253,22 +253,22 @@ def _install_deterministic_random(conn: sqlite3.Connection) -> None:
 
     Several openCypher Quantifier and Comprehension scenarios test
     tautologies of the form `any(P) = NOT all(NOT P)` while feeding
-    `rand()`-shuffled input lists. They're meant to be invariant
-    regardless of input — but a real bug in our implementation
-    surfaces only on certain inputs, so the flake hides it. Making
+    `rand()`-shuffled input lists. They must be invariant
+    regardless of input. But a real bug in our implementation
+    appears only on certain inputs, so the flake hides it. Making
     rand() deterministic per-connection turns the flake into a
-    consistent signal: either the test now consistently passes (no
+    consistent signal. Either the test now consistently passes (no
     real bug for this seed) or consistently fails (and we can
     investigate the deterministic counterexample).
 
-    Seed is fixed; sequence resets when the harness creates a new
-    connection (i.e. between scenarios). LCG constants from Numerical
-    Recipes — full int64 cycle, no zero output."""
+    The seed is fixed. The sequence resets when the harness creates a new
+    connection (that is, between scenarios). LCG constants from Numerical
+    Recipes: full int64 cycle, no zero output."""
     state = [0x5DEECE66D9F37C45]  # arbitrary fixed seed
 
     def _random() -> int:
         state[0] = (state[0] * 6364136223846793005 + 1442695040888963407) & 0xFFFFFFFFFFFFFFFF
-        # SQLite's random() returns a signed 64-bit; map our unsigned state
+        # SQLite's random() returns a signed 64-bit value. Map our unsigned state
         # into the signed range so ABS(RANDOM()) behaves as the extension
         # expects.
         v = state[0]

@@ -110,7 +110,7 @@ static void test_louvain_disconnected(void)
     sqlite3_open(":memory:", &test_db);
     executor = cypher_executor_create(test_db);
 
-    /* Create disconnected nodes - each should be its own community */
+    /* Create disconnected nodes: each should be its own community */
     exec_cypher("CREATE (a:Node {id: 'a'}), (b:Node {id: 'b'}), (c:Node {id: 'c'})");
 
     char *json = exec_get_json("RETURN louvain()");
@@ -170,7 +170,7 @@ static void test_louvain_triangle(void)
     sqlite3_open(":memory:", &test_db);
     executor = cypher_executor_create(test_db);
 
-    /* Create a triangle - should be one community */
+    /* Create a triangle: should be one community */
     exec_cypher("CREATE (a:Node {id: 'a'}), (b:Node {id: 'b'}), (c:Node {id: 'c'})");
     exec_cypher("MATCH (a {id: 'a'}), (b {id: 'b'}) CREATE (a)-[:L]->(b)");
     exec_cypher("MATCH (b {id: 'b'}), (c {id: 'c'}) CREATE (b)-[:L]->(c)");

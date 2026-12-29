@@ -1,16 +1,15 @@
 /*
  * runtime/udf_helpers.c
- *    Cache-less helper UDFs emitted by the transform/executor layer into
+ *    Cache-less helper UDFs that the transform/executor layer emits into
  *    generated SQL: equality / subscript / containment, type strictness,
  *    bool coercion, order-key extraction, temporal normalization /
  *    construction / arithmetic / diff, duration math, regex, and the
  *    cypher_validate() reflection function.
  *
  *    Moved from src/extension.c (I-0040 M4-M6). The further split into
- *    udf_core / udf_temporal / udf_misc is deferred — the gql_dyn_addsub
- *    and gql_order_key call-graphs intertwine temporal and core helpers
- *    enough that a single file is cleaner than three files with mutual
- *    forward decls.
+ *    udf_core / udf_temporal / udf_misc is deferred. The gql_dyn_addsub
+ *    and gql_order_key call graphs mix temporal and core helpers. A single
+ *    file is cleaner than three files with mutual forward decls.
  */
 
 #include "graphqlite_version.h"
@@ -128,10 +127,10 @@ void graphqlite_result_error(sqlite3_context *context,
  * Returns SQL integer 0 / 1 / NULL. */
 typedef enum { TVAL_FALSE = 0, TVAL_TRUE = 1, TVAL_NULL = 2 } tval;
 
-/* Parse helpers — walk a JSON text using sqlite's json_each is too slow
- * for recursion; we use a thin manual scanner that returns (json_type,
+/* Parse helpers. Walking a JSON text with sqlite's json_each is too slow
+ * for recursion. We use a thin manual scanner that returns (json_type,
  * value text, value length, advance). We only need to distinguish
- * arrays, objects, null, and scalar (which we'll compare via raw text). */
+ * arrays, objects, null, and scalar (which we compare via raw text). */
 
 static const char *skip_ws(const char *p) {
     while (*p == ' ' || *p == '\t' || *p == '\n' || *p == '\r') p++;
@@ -143,7 +142,7 @@ static const char *skip_ws(const char *p) {
 static tval gql_eq_json(const char *a, const char *b);
 
 /* Compute the end pointer of one JSON value starting at p (which is at
- * the first non-whitespace char of a value). Returns pointer just past
+ * the first non-whitespace char of a value). Returns a pointer just past
  * the value, or NULL on malformed input. */
 static const char *json_value_end(const char *p) {
     p = skip_ws(p);
@@ -211,17 +210,17 @@ static tval gql_eq_array(const char *a, const char *b) {
 }
 
 static tval gql_eq_object(const char *a, const char *b) {
-    /* Compare two JSON objects. Sufficient to use SQLite's json_patch
+    /* Compare two JSON objects. It is sufficient to use SQLite's json_patch
      * approach: serialize via json() canonicalization, compare keys/values.
-     * To keep this self-contained, do a simple sort-and-compare by parsing
-     * pairs into arrays of (key, value). */
-    /* For now defer to text compare unless contents include null —
-     * which we detect via substring. The TCK map cases use null values
+     * To keep this self-contained, do a sort-and-compare by parsing pairs
+     * into arrays of (key, value). */
+    /* For now, defer to text compare unless the contents include null,
+     * which we detect via substring. The TCK map cases use null values,
      * so we need handling for those. */
     a = skip_ws(a); b = skip_ws(b);
     if (*a != '{' || *b != '{') return TVAL_FALSE;
     /* Count pairs and check structural equality: same key set, three-eq values. */
-    /* Helper: parse one (key, value) pair starting at p; *p must be at '"' */
+    /* Helper: parse one (key, value) pair starting at p. *p must be at '"' */
     /* For simplicity build a small list of keys and value endpoints from each side. */
     struct kv { const char *k; size_t klen; const char *v; const char *vend; };
     struct kv aa[64], bb[64];
@@ -339,10 +338,10 @@ void gql_eq_func(
 /* Cypher ordered comparison of two values rendered as JSON-element text,
  * with the element's json_type. Returns:
  *   -1, 0, 1  ordinary comparison result
- *   -2        undefined (null result — cross-type, null operand, or an
+ *   -2        undefined (null result: cross-type, null operand, or an
  *             unorderable type such as a map/object reached during compare)
  * Recurses into arrays element-wise per the Cypher list-ordering rules:
- * compare pairwise; the first decisive element wins; if all compared
+ * compare pairwise, and the first decisive element wins. If all compared
  * elements are equal, the shorter list sorts first. A null/undefined
  * element comparison propagates only once it is actually reached. */
 static int gql_cmp_json_vals(sqlite3 *db,
@@ -396,7 +395,7 @@ static int gql_cmp_json_arrays(sqlite3 *db, const char *aa, const char *ab) {
         }
         if (c != 0) return c;  /* decisive (or -2 undefined) */
     }
-    /* All compared elements equal — shorter list sorts first. */
+    /* All compared elements are equal: the shorter list sorts first. */
     if (la == lb) return 0;
     return la < lb ? -1 : 1;
 }
@@ -444,26 +443,26 @@ static int gql_cmp_json_vals(sqlite3 *db,
  *
  *   Per the openCypher spec, ordering comparisons across incompatible
  *   type classes return null. SQLite's native `<` / `>` silently coerce
- *   types (e.g. `1 < 'a'` → true), so we route LT/GT/LTE/GTE through
- *   this UDF instead.
+ *   types (for example, `1 < 'a'` → true), so we route LT/GT/LTE/GTE
+ *   through this UDF instead.
  *
  *   Rules:
  *     - null operand            -> null
  *     - both numeric            -> compare as doubles
  *     - both text (non-JSON)    -> compare as text
  *     - text starts with '['/'{' (JSON container) -> null
- *     - boolean (subtype 0x42)  -> null (booleans aren't orderable
+ *     - boolean (subtype 0x42)  -> null (booleans are not orderable
  *                                  with each other or with numerics
  *                                  per the Cypher type lattice)
  *     - any other mixed class   -> null
  *
- *   Called by transform_binary_operation's LT/GT/LTE/GTE path —
- *   each operand is transformed exactly once. */
+ *   Called by the LT/GT/LTE/GTE path of transform_binary_operation.
+ *   Each operand is transformed exactly once. */
 static int64_t parse_temporal_ns(const char *s);  /* defined below */
-/* Overflow-safe temporal ordering: compares two ISO temporal strings by their
- * UTC instant using (epoch_seconds, sub_second_ns) components, so far-future
- * years whose epoch-nanoseconds exceed int64 don't wrap. Returns -1/0/1, or
- * -2 if either operand fails to parse. (WithOrderBy1 [45].) */
+/* Overflow-safe temporal ordering. Compares two ISO temporal strings by their
+ * UTC instant using (epoch_seconds, sub_second_ns) components. Far-future
+ * years whose epoch-nanoseconds exceed int64 therefore do not wrap. Returns
+ * -1/0/1, or -2 if either operand fails to parse. (WithOrderBy1 [45].) */
 static int cmp_temporal_strings(const char *a, const char *b);  /* defined below */
 static bool parse_iso_date_head(const char *s, int *y, int *mo, int *d,
                                 const char **after);  /* defined below */
@@ -497,7 +496,7 @@ void gql_order_cmp_func(
         sqlite3_result_null(context); return;
     }
     /* NaN (its sentinel text) against a number or NaN: every ordered
-     * comparison is false; against anything else, null (GQLITE-T-0518:
+     * comparison is false. Against anything else, it is null (GQLITE-T-0518:
      * `WITH 0.0/0.0 AS nan RETURN nan < 0.0` was null). */
     {
         bool l_nan = lt == SQLITE_TEXT && strcmp((const char *)sqlite3_value_text(argv[0]), GQL_NAN_SENTINEL) == 0;
@@ -513,14 +512,14 @@ void gql_order_cmp_func(
             return;
         }
     }
-    /* Note: we don't reject boolean-vs-boolean ordering here. The
-     * spec is fuzzy and graphqlite's existing tests (Precedence1
+    /* Note: we do not reject boolean-vs-boolean ordering here. The spec
+     * is not clear. The existing tests of graphqlite (Precedence1
      * [23]/[26]) rely on boolean values surviving the < / > paths
      * with stable (if not strictly type-checked) results. The strict
-     * cross-type rule below is what T-0308 is really after. */
+     * cross-type rule below is the real target of T-0308. */
 
     /* A boolean (by its type tag) orders only against a boolean, false <
-     * true; against anything else it is null (Comparison2 [3]). */
+     * true. Against anything else it is null (Comparison2 [3]). */
     const char *ltag = argc == 5 ? (const char *)sqlite3_value_text(argv[3]) : NULL;
     const char *rtag = argc == 5 ? (const char *)sqlite3_value_text(argv[4]) : NULL;
     bool l_bool = ltag && strcmp(ltag, "bool") == 0;
@@ -549,7 +548,7 @@ void gql_order_cmp_func(
     bool r_text = (rt == SQLITE_TEXT);
 
     /* JSON-container text (list/map encoded as text) compared with
-     * anything that's NOT also a container → null. This is the
+     * anything that is NOT also a container gives null. This is the
      * clearest cross-type case (list vs scalar, map vs scalar) and
      * matches what TCK Comparison2 [3] enforces. */
     bool l_json = false, r_json = false;
@@ -565,18 +564,18 @@ void gql_order_cmp_func(
         else if (s && s[0] == '{') { r_json = true; r_obj = true; }
     }
     if (l_json != r_json) {
-        /* container vs scalar — null per Cypher type lattice. */
+        /* Container vs scalar: null per Cypher type lattice. */
         sqlite3_result_null(context); return;
     }
     /* Maps / nodes / relationships / paths (JSON objects) have no ordering
-     * relation in Cypher — any ordered comparison involving one is null.
+     * relation in Cypher. Any ordered comparison involving one is null.
      * (Comparison2 [3].) */
     if (l_obj || r_obj) { sqlite3_result_null(context); return; }
 
     const char *op = (const char *)sqlite3_value_text(argv[2]);
     if (!op) { sqlite3_result_null(context); return; }
 
-    /* Two lists — element-wise comparison with null propagation and the
+    /* Two lists: element-wise comparison with null propagation and the
      * shorter-prefix-sorts-first rule (Comparison2 [4]). */
     if (l_list && r_list) {
         sqlite3 *db = sqlite3_context_db_handle(context);
@@ -607,9 +606,9 @@ void gql_order_cmp_func(
             /* Compare two temporal values by UTC instant, not lexically, so a
              * tz offset is honored (Temporal7 [3]: 10:00+01:00 < 09:35+00:00).
              * Use the overflow-safe (seconds, ns) comparison so far-future
-             * years (9999) don't wrap int64 epoch-ns (WithOrderBy1 [45]). */
+             * years (9999) do not wrap int64 epoch-ns (WithOrderBy1 [45]). */
             cmp = cmp_temporal_strings(a, b);
-            if (cmp == -2) cmp = strcmp(a, b);  /* unparseable → lexical */
+            if (cmp == -2) cmp = strcmp(a, b);  /* unparseable: compare lexically */
         } else {
             cmp = strcmp(a, b);
         }
@@ -623,7 +622,8 @@ void gql_order_cmp_func(
          * text 'true'/'false' (no boolean subtype on this value path).
          * Precedence1 [23]/[26] rely on those still ordering against
          * numeric-encoded booleans. Treat stringified booleans as 1/0
-         * and let the comparison proceed numerically; otherwise null. */
+         * and let the comparison proceed numerically. Otherwise the
+         * result is null. */
         double la = 0.0, lb = 0.0;
         bool l_resolved = false, r_resolved = false;
         if (l_num) { la = sqlite3_value_double(argv[0]); l_resolved = true; }
@@ -666,7 +666,7 @@ static void gql_map_get_result(sqlite3_context *context, sqlite3_value *obj,
  *     value scalar (int/float/bool)   -> TypeError InvalidArgumentType
  *     value string                    -> TypeError (Cypher disallows string subscript)
  *
- * Use sqlite3_result_error to abort the query — the harness classifies
+ * Use sqlite3_result_error to abort the query. The harness classifies
  * "TypeError:" messages as TypeError. */
 void gql_subscript_func(
     sqlite3_context *context, int argc, sqlite3_value **argv) {
@@ -722,21 +722,21 @@ void gql_subscript_func(
         const char *key = (const char*)sqlite3_value_text(argv[1]);
         if (!key) { sqlite3_result_null(context); return; }
         /* The key is looked up with json_each: any key text, also with a
-         * quote (GQLITE-T-0414); a list or boolean element keeps its type. */
+         * quote (GQLITE-T-0414). A list or boolean element keeps its type. */
         gql_map_get_result(context, argv[0], argv[1], 2);
         return;
     }
 
-    /* Not a list or map — scalar / non-JSON text. */
+    /* Not a list or map: scalar / non-JSON text. */
     sqlite3_result_error(context,
         "TypeError: InvalidArgumentType: Cannot subscript value of non-list/non-map", -1);
 }
 
 /* labels()/type() over a statically-Any argument (Graph3 [6], Graph4 [5]).
- * The runtime value decides: a node/relationship JSON object yields its
- * labels/type; null yields null; anything else raises a TypeError so the
+ * The runtime value decides. A node/relationship JSON object yields its
+ * labels/type. Null yields null. Anything else raises a TypeError, so the
  * "fail on invalid argument" scenarios (Graph3 [9]) still error. `path` is
- * "$.labels" or "$.type"; `want_array` distinguishes the two shapes. */
+ * "$.labels" or "$.type". `want_array` distinguishes the two shapes. */
 static void gql_entity_accessor(sqlite3_context *context, sqlite3_value *v,
                                 const char *path, bool want_array,
                                 const char *err) {
@@ -767,7 +767,7 @@ static void gql_entity_accessor(sqlite3_context *context, sqlite3_value *v,
 }
 
 /* trim(), ltrim(), rtrim() and btrim() take a string (GQLITE-T-0539: a
- * number was trimmed as its text). Gives the argument back; a number is a
+ * number was trimmed as its text). Gives the argument back. A number is a
  * TypeError. argv[1] is the name of the function. */
 void gql_string_arg_func(sqlite3_context *context, int argc, sqlite3_value **argv) {
     if (argc != 2) { sqlite3_result_null(context); return; }
@@ -800,9 +800,9 @@ void gql_type_func(sqlite3_context *context, int argc, sqlite3_value **argv) {
  *   x    IN coll        -> true if some element equals x, null if no match
  *                          but coll contains null, else false.
  * coll is provided as a JSON array text. */
-/* Dynamic property lookup on a node/edge by runtime key string, e.g.
+/* Dynamic property lookup on a node/edge by runtime key string, for example
  * `n['nam' + 'e']` (Graph7 [1]-[3]). Static string keys are normalized to
- * property access at transform time; a computed key needs this runtime
+ * property access at transform time. A computed key needs this runtime
  * EAV lookup. argv[0] = entity id, argv[1] = key text. */
 static void gql_entity_prop_lookup(sqlite3_context *context, int argc,
                                    sqlite3_value **argv, bool is_edge) {
@@ -842,13 +842,14 @@ void gql_node_prop_func(sqlite3_context *c, int argc, sqlite3_value **argv) {
 /* Static property access on a JSON value of unknown shape: `(expr).key`
  * where expr yields a node/rel JSON object ({id,labels,properties}) OR a
  * plain map. For a node/rel shape, regular keys live under $.properties and
- * the meta keys (id/labels/type/startNode/endNode) at top level; a plain map
+ * the meta keys (id/labels/type/startNode/endNode) at top level. A plain map
  * uses top-level keys. (Graph6 [4]/[6]/[8].) argv[0]=value, argv[1]=key. */
 void gql_duration_field_func(sqlite3_context *ctx, int argc, sqlite3_value **argv);
 void gql_temporal_field_func(sqlite3_context *ctx, int argc, sqlite3_value **argv);
 
 /* The component of a temporal string or a duration value (argv[0], key
- * argv[1]); false when the value is neither. vw: the text, past spaces. */
+ * argv[1]). Returns false when the value is neither. vw is the text, past
+ * spaces. */
 static bool gql_temporal_component(sqlite3_context *context, sqlite3_value **argv,
                                    const char *vw, int mode)
 {
@@ -925,9 +926,9 @@ void gql_in_func(
 
     /* Compare LHS against each collection element using Cypher 3VL equality
      * (gql_eq_json), not raw SQL `=`. This gives correct results when an
-     * element is a list/map whose own elements include null (e.g.
-     * `[1,2] IN [[1,null]]` → null, `[1,null] IN [[1,null]]` → null). Aggregate
-     * per 3VL: any TRUE → true; else any NULL → null; else false.
+     * element is a list/map whose own elements include null (for example,
+     * `[1,2] IN [[1,null]]` → null, `[1,null] IN [[1,null]]` → null).
+     * Aggregate per 3VL: any TRUE → true, else any NULL → null, else false.
      * (List5 [21]/[29]/[31]/[34].) */
     const char *lhs = (const char*)sqlite3_value_text(argv[0]);
     if (!lhs) { sqlite3_result_null(context); return; }
@@ -942,7 +943,7 @@ void gql_in_func(
     const char *lhs_s = skip_ws(lhs);
     bool lhs_container = (*lhs_s == '[' || *lhs_s == '{');
     /* #135: a boolean (JSON true/false, or a tagged boolean) on the left
-     * equals only a boolean; the number 1 is not true. */
+     * equals only a boolean. The number 1 is not true. */
     unsigned int lhs_sub = sqlite3_value_subtype(argv[0]);
     bool lhs_bool = (lhs_sub == GQL_SUBTYPE_BOOLEAN) ||
         (lhs_sub == GQL_SUBTYPE_JSON && (strcmp(lhs_s, "true") == 0 || strcmp(lhs_s, "false") == 0));
@@ -966,7 +967,7 @@ void gql_in_func(
         bool elem_bool = etype && (strcmp(etype, "true") == 0 || strcmp(etype, "false") == 0);
         tval t = TVAL_FALSE;
         /* A boolean equals only a boolean. The left side comes in value form
-         * (GQLITE-T-0422), so a stored boolean carries its tag; an untagged
+         * (GQLITE-T-0422), so a stored boolean carries its tag. An untagged
          * 1 / 0 on the left is a number. */
         if (lhs_bool || elem_bool) {
             if (lhs_bool && elem_bool) {
@@ -1040,9 +1041,9 @@ void gql_to_bool_strict_func(
 }
 
 /* A double as a long long. False for NaN, Infinity or a value outside the
- * long long range: a C cast of those is undefined behaviour (GQLITE-T-0499,
- * found by UBSan: toInteger(1e30), duration({days: 1 / 0.0})). Truncates
- * toward zero, as the cast does. */
+ * long long range, because a C cast of those is undefined behaviour.
+ * (GQLITE-T-0499, found by UBSan: toInteger(1e30), duration({days: 1 / 0.0}).)
+ * Truncates toward zero, as the cast does. */
 static bool gql_double_to_ll(double d, long long *out)
 {
     if (!(d >= -9223372036854775808.0 && d < 9223372036854775808.0)) return false;
@@ -1078,7 +1079,7 @@ void gql_to_integer_strict_func(
     /* Text: try parse */
     const char *s = (const char*)sqlite3_value_text(argv[0]);
     if (!s) { sqlite3_result_null(context); return; }
-    /* NaN arrives as the NaN sentinel text; like Infinity it has no
+    /* NaN arrives as the NaN sentinel text. Like Infinity it has no
      * integer (GQLITE-T-0499). */
     if (strcmp(s, GQL_NAN_SENTINEL) == 0) {
         sqlite3_result_error(context, GQL_ERR_INT_RANGE, -1);
@@ -1147,9 +1148,9 @@ void gql_to_string_strict_func(
     int t = sqlite3_value_type(argv[0]);
     if (t == SQLITE_NULL) { sqlite3_result_null(context); return; }
     if (is_json_container(argv[0])) {
-        /* Duration JSON has an _iso8601 field — render that. Vertex JSON
-         * has 'id'+'labels'; edge JSON has 'type'+'startNode'/'startNodeId';
-         * path JSON has 'nodes'+'rels'; reject those. */
+        /* Duration JSON has an _iso8601 field: render that. Vertex JSON
+         * has 'id'+'labels', edge JSON has 'type'+'startNode'/'startNodeId',
+         * and path JSON has 'nodes'+'rels'. Reject those. */
         const char *s = (const char*)sqlite3_value_text(argv[0]);
         if (s && strstr(s, "\"_iso8601\"")) {
             sqlite3 *db = sqlite3_context_db_handle(context);
@@ -1177,9 +1178,9 @@ void gql_to_string_strict_func(
         return;
     }
     if (t == SQLITE_TEXT) {
-        /* Copy the text without preserving subtype — toString() always
+        /* Copy the text without preserving the subtype. toString() always
          * produces a plain string, even when fed a boolean-tagged value
-         * (e.g. toString(m.bool_prop)). (I-0040 M13.) */
+         * (for example, toString(m.bool_prop)). (I-0040 M13.) */
         const char *s = (const char*)sqlite3_value_text(argv[0]);
         sqlite3_result_text(context, s ? s : "", -1, SQLITE_TRANSIENT);
         return;
@@ -1200,16 +1201,16 @@ void gql_to_string_strict_func(
 }
 
 /* Map a boolean-ish value to the string 'true' or 'false' (NULL passes
- * through). Used to make the result of NOT / AND / OR / XOR consistent
- * with the rest of the system, where booleans flow as 'true'/'false'
- * text — so downstream `= true` comparisons work. */
+ * through). This makes the result of NOT / AND / OR / XOR consistent with
+ * the rest of the system, where booleans flow as 'true'/'false' text.
+ * Downstream `= true` comparisons then work. */
 /* _gql_typetag(x): the Cypher type of a value while its subtype is still
  * attached: 'null', 'bool' (boolean subtype), 'json' (JSON subtype), 'int'
- * or 'real'. Text without a subtype gives NULL (unknown): some functions
- * return JSON text without the subtype, so only a source that knows it has
- * a string (a literal, a text property, a parameter) tags 'text'. A SET
- * stores the value in the table of this type (GQLITE-T-0406); a CTE carries
- * it in a tag column (GQLITE-A-0007). */
+ * or 'real'. Text without a subtype gives NULL (unknown), because some
+ * functions return JSON text without the subtype. Only a source that knows
+ * it has a string (a literal, a text property, a parameter) tags 'text'. A
+ * SET stores the value in the table of this type (GQLITE-T-0406). A CTE
+ * carries it in a tag column (GQLITE-A-0007). */
 void gql_typetag_func(sqlite3_context *context, int argc, sqlite3_value **argv)
 {
     if (argc != 1) { sqlite3_result_null(context); return; }
@@ -1227,8 +1228,8 @@ void gql_typetag_func(sqlite3_context *context, int argc, sqlite3_value **argv)
     sqlite3_result_text(context, tag, -1, SQLITE_STATIC);
 }
 
-/* _gql_json_elem(x): x as an element for json_group_array / json_object:
- * a boolean (boolean subtype) becomes JSON true/false; anything else is
+/* _gql_json_elem(x): x as an element for json_group_array / json_object.
+ * A boolean (boolean subtype) becomes JSON true/false. Anything else is
  * returned with its subtype, so JSON stays JSON (GQLITE-T-0404). */
 void gql_json_elem_func(sqlite3_context *context, int argc, sqlite3_value **argv)
 {
@@ -1246,8 +1247,8 @@ void gql_json_elem_func(sqlite3_context *context, int argc, sqlite3_value **argv
 }
 
 /* _gql_subscript_tag(list, index): the type tag of list[index] ('bool',
- * 'json' or 'text' for a JSON list element; NULL otherwise), so a string
- * element that looks like JSON stays a string (GQLITE-A-0007). */
+ * 'json' or 'text' for a JSON list element, NULL otherwise). A string
+ * element that looks like JSON therefore stays a string (GQLITE-A-0007). */
 void gql_subscript_tag_func(sqlite3_context *context, int argc, sqlite3_value **argv)
 {
     sqlite3_result_null(context);
@@ -1274,9 +1275,9 @@ void gql_subscript_tag_func(sqlite3_context *context, int argc, sqlite3_value **
     sqlite3_finalize(st);
 }
 
-/* Look up `key` in the JSON object `obj` with json_each (any key text; a
- * JSON path cannot carry a key with `"` on SQLite before 3.47) and set the
- * result by `mode` (GQLITE-T-0414):
+/* Look up `key` in the JSON object `obj` with json_each and set the result
+ * by `mode`. json_each takes any key text. A JSON path cannot carry a key
+ * with `"` on SQLite before 3.47. (GQLITE-T-0414.) The modes are:
  *   0: as json_extract: a boolean is 1/0, a list or map JSON text
  *   2: typed: a boolean is 'true'/'false' with the boolean subtype, a list
  *      or map JSON text with the JSON subtype
@@ -1339,9 +1340,9 @@ void gql_map_get_func(sqlite3_context *context, int argc, sqlite3_value **argv)
     gql_map_get_result(context, argv[0], argv[1], sqlite3_value_int(argv[2]));
 }
 
-/* _gql_retag(x, tag): x with the subtype its tag names put back: 'bool'
- * gives 'true'/'false' with the boolean subtype, 'json' gives the text with
- * the JSON subtype; any other tag returns x unchanged (GQLITE-A-0007). */
+/* _gql_retag(x, tag): x with the subtype its tag names put back. 'bool'
+ * gives 'true'/'false' with the boolean subtype. 'json' gives the text with
+ * the JSON subtype. Any other tag returns x unchanged (GQLITE-A-0007). */
 void gql_retag_func(sqlite3_context *context, int argc, sqlite3_value **argv)
 {
     if (argc != 2) { sqlite3_result_null(context); return; }
@@ -1382,11 +1383,11 @@ void gql_bool_str_func(
         sqlite3_result_subtype(context, GQL_SUBTYPE_BOOLEAN);
         return;
     }
-    /* Already text — pass through if it's 'true'/'false', else NULL.
-     * Preserve the boolean subtype if the source value carried it; also
-     * apply the subtype unconditionally for the canonical literals so a
-     * comparison whose result was already converted to text once still
-     * renders as a JSON boolean. */
+    /* Already text: pass through if it is 'true'/'false', else NULL.
+     * Preserve the boolean subtype if the source value carried it. Also
+     * apply the subtype unconditionally for the canonical literals. A
+     * comparison whose result was already converted to text once then
+     * still renders as a JSON boolean. */
     const char *s = (const char*)sqlite3_value_text(argv[0]);
     if (s && (strcmp(s, "true") == 0 || strcmp(s, "false") == 0)) {
         sqlite3_result_text(context, s, -1, SQLITE_TRANSIENT);
@@ -1415,7 +1416,7 @@ void gql_bool_func(
             if (strcmp(s, "false") == 0) { sqlite3_result_int(context, 0); return; }
         }
     }
-    /* Numeric or unknown - pass through */
+    /* Numeric or unknown: pass through */
     sqlite3_result_value(context, argv[0]);
 }
 
@@ -1431,7 +1432,7 @@ void gql_bool_func(
  *
  * For datetimes/times with TZ, convert local components to UTC and reformat
  * so lexicographic sort matches chronological order. We do NOT attempt to
- * fully validate input; bad strings just pass through. */
+ * fully validate input. Bad strings pass through. */
 static int parse_int_n(const char *s, int n) {
     int v = 0;
     for (int i = 0; i < n; i++) {
@@ -1504,8 +1505,8 @@ static int parse_tz(const char *p, int *consumed) {
 /* --- Order-preserving sort-key encoding for JSON lists (WithOrderBy1
  * [9]/[10]/[31]). Cypher orders lists element-wise, shorter-prefix first.
  * SQLite ORDER BY needs a scalar key whose BINARY (byte) comparison matches
- * that order, so we encode each list element into a token whose lexicographic
- * byte order matches Cypher orderability. --- */
+ * that order. We therefore encode each list element into a token whose
+ * lexicographic byte order matches Cypher orderability. --- */
 static void okey_append(char **b, size_t *n, size_t *cap, const char *s, size_t slen) {
     if (*n + slen + 1 > *cap) {
         size_t nc = (*cap ? *cap : 64);
@@ -1538,8 +1539,8 @@ static void okey_encode_list(sqlite3 *db, const char *json,
         okey_append(b, n, cap, "\x02", 1);   /* element marker (> terminator) */
         const char *type = (const char*)sqlite3_column_text(st, 1);
         if (!type) { okey_append(b, n, cap, "9", 1); continue; }
-        /* Leading digit = cross-type group order; constant within a type so
-         * same-typed elements compare by their payload. Per Cypher
+        /* Leading digit = cross-type group order. It is constant within a type,
+         * so same-typed elements compare by their payload. Per Cypher
          * orderability (ascending): map/object < list < string < boolean
          * < number < null (WithOrderBy1 [9]/[10]). */
         if (strcmp(type, "object") == 0) {
@@ -1581,7 +1582,7 @@ void gql_order_key_func(
     const char *s = (const char*)sqlite3_value_text(argv[0]);
     if (!s) { sqlite3_result_null(context); return; }
 
-    /* JSON list → order-preserving element-wise key. */
+    /* JSON list: order-preserving element-wise key. */
     if (s[0] == '[') {
         char *buf = NULL; size_t n = 0, cap = 0;
         okey_encode_list(sqlite3_context_db_handle(context), s, &buf, &n, &cap);
@@ -1662,7 +1663,7 @@ void gql_order_key_func(
             int tz_consumed = 0;
             int tz_min = parse_tz(s+p, &tz_consumed);
             /* Seconds of the day minus the offset, not wrapped at midnight
-             * (as Neo4j and the < comparison do): 00:06+01:00 sorts before
+             * (as Neo4j and the < comparison do). 00:06+01:00 sorts before
              * 08:27+01:00 (GQLITE-T-0544). Shifted by 18 h to stay >= 0. */
             long secs = (long)h * 3600 + mi * 60 + sec - (tz_consumed > 0 ? (long)tz_min * 60 : 0) + 18L * 3600;
             char out[40];
@@ -1683,12 +1684,12 @@ void gql_order_key_func(
  * sorts follow Cypher's total order:
  *   map < node < rel < list < path < string < bool < number < NaN < null
  * The secondary key (_gql_order_key) then orders within a homogeneous rank.
- * Values arrive as untyped SQLite cells; JSON entity/map/path shapes are told
+ * Values arrive as untyped SQLite cells. JSON entity/map/path shapes are told
  * apart by their distinctive keys (heuristic, sufficient for the value shapes
  * this engine emits). GQLITE-T-0340. */
 /* Normalize a numeric tz offset string: drop a zero seconds suffix, keep
  * non-zero seconds (Temporal1 [13]: '+02:05:00' -> '+02:05', '+02:05:59' kept).
- * Non-offset inputs (e.g. 'Z', a named zone) pass through unchanged. */
+ * Non-offset inputs (for example 'Z', a named zone) pass through unchanged. */
 void gql_fmt_offset_func(sqlite3_context *context, int argc, sqlite3_value **argv) {
     if (argc != 1) { sqlite3_result_null(context); return; }
     const char *tz = (const char*)sqlite3_value_text(argv[0]);
@@ -1719,7 +1720,7 @@ void gql_order_rank_func(
     if (t == SQLITE_TEXT) {
         const char *s = (const char*)sqlite3_value_text(argv[0]);
         if (!s) { sqlite3_result_int(context, 9); return; }
-        /* NaN sentinel — ranks just after numbers. */
+        /* The NaN sentinel ranks just after numbers. */
         if (strcmp(s, GQL_NAN_SENTINEL) == 0) { sqlite3_result_int(context, 8); return; }
         /* Boolean: subtype-tagged or the canonical literals. */
         if (sqlite3_value_subtype(argv[0]) == GQL_SUBTYPE_BOOLEAN ||
@@ -1727,10 +1728,11 @@ void gql_order_rank_func(
             sqlite3_result_int(context, 6); return;                      /* bool */
         }
         if (s[0] == '{') {
-            /* Entity/path/map JSON. Path carries both "nodes" and "rels"
-             * arrays; a node carries "labels"; a relationship carries
-             * "startNode"/"startNodeId"; otherwise it is a plain map. Order of
-             * checks matters because a path's text contains the inner keys. */
+            /* Entity/path/map JSON. A path carries both "nodes" and "rels"
+             * arrays. A node carries "labels". A relationship carries
+             * "startNode"/"startNodeId". Otherwise it is a plain map. The
+             * order of the checks matters because a path's text contains
+             * the inner keys. */
             bool has_nodes = strstr(s, "\"nodes\"") != NULL;
             bool has_rels  = strstr(s, "\"rels\"")  != NULL;
             if (has_nodes && has_rels) { sqlite3_result_int(context, 4); return; }   /* path */
@@ -1741,16 +1743,17 @@ void gql_order_rank_func(
         if (s[0] == '[') { sqlite3_result_int(context, 3); return; }     /* list */
         sqlite3_result_int(context, 5); return;                          /* string */
     }
-    /* BLOB / unknown — treat as string-ish. */
+    /* BLOB / unknown: treat it like a string. */
     sqlite3_result_int(context, 5);
 }
 
 /* --- Cypher-orderability min()/max() aggregates (Aggregation2 [9]/[11]/[12]).
  * SQLite's native MIN/MAX use storage-class order, which mis-orders mixed-type
  * and list values. These custom aggregates keep the element whose Cypher
- * order-key (same total order as _gql_order_key: object < list < text < bool
- * < number < null) is smallest/largest, ignoring nulls, and return the
- * original typed value via sqlite3_value_dup so type is preserved. --- */
+ * order-key is smallest/largest, ignoring nulls. The total order is the same
+ * as for _gql_order_key: object < list < text < bool < number < null. They
+ * return the original typed value via sqlite3_value_dup, so the type is
+ * preserved. --- */
 
 /* Build a Cypher order-key for any single value into a malloc'd string. */
 static char *okey_for_value(sqlite3 *db, sqlite3_value *v) {
@@ -1768,7 +1771,7 @@ static char *okey_for_value(sqlite3 *db, sqlite3_value *v) {
             okey_append(&b, &n, &cap, strcmp(s, "true") == 0 ? "61" : "60", 2);
         } else { okey_append(&b, &n, &cap, "5", 1); if (s) okey_append(&b, &n, &cap, s, strlen(s)); }
     } else {
-        okey_append(&b, &n, &cap, "9", 1);  /* unknown → sort last */
+        okey_append(&b, &n, &cap, "9", 1);  /* unknown: sort last */
     }
     if (!b) { b = malloc(1); if (b) b[0] = '\0'; }
     return b;
@@ -1853,7 +1856,7 @@ void gql_strip_tz_func(
     const char *p = start;
     while (*p && !(*p == '+' || (*p == '-' && p > start) || *p == 'Z' || *p == '[')) p++;
     if (!*p) { sqlite3_result_text(context, s, -1, SQLITE_TRANSIENT); return; }
-    /* Truncate at p — preserve everything before. */
+    /* Truncate at p. Preserve everything before it. */
     int len = (int)(p - s);
     sqlite3_result_text(context, s, len, SQLITE_TRANSIENT);
 }
@@ -1870,15 +1873,16 @@ void gql_extract_tz_func(
     if (!s) { sqlite3_result_text(context, "", 0, SQLITE_TRANSIENT); return; }
     /* For datetime strings ('YYYY-MM-DDT...'), scan after the 'T'.
      * For time-only strings ('HH:MM:SS...'), scan from the start.
-     * Pure date strings ('YYYY-MM-DD') have no tz; return ''.
+     * Pure date strings ('YYYY-MM-DD') have no tz: return ''.
      */
     const char *t = strchr(s, 'T');
     const char *start;
     if (t) {
         start = t + 1;
     } else if (strlen(s) >= 5 && s[2] == ':') {
-        /* Time-only 'HH:MM[...]' — a 'Z' or offset can follow as early as
-         * position 5 (e.g. '21:40Z'), so require only HH:MM, not HH:MM:SS. */
+        /* Time-only 'HH:MM[...]'. A 'Z' or offset can follow as early as
+         * position 5 (for example '21:40Z'), so require only HH:MM, not
+         * HH:MM:SS. */
         start = s;
     } else {
         sqlite3_result_text(context, "", 0, SQLITE_TRANSIENT); return;
@@ -1900,10 +1904,10 @@ static long long days_from_civil(int y, int m, int d);  /* defined below */
 
 /* Parse the leading calendar-date portion of an ISO temporal string.
  * Accepts the plain `YYYY-MM-DD` form and openCypher's extended-year form
- * `[+-]YYYYYYYYY-MM-DD` (an explicit sign followed by 4..9 year digits, so
- * years outside 0000..9999 such as `-999999999-01-01` are representable).
- * Month and day take one or two digits. On success stores the fields, sets
- * *after to the first character past the day and returns true. */
+ * `[+-]YYYYYYYYY-MM-DD`. That form has an explicit sign followed by 4..9 year
+ * digits, so years outside 0000..9999 such as `-999999999-01-01` are
+ * representable. Month and day take one or two digits. On success stores the
+ * fields, sets *after to the first character past the day and returns true. */
 static bool parse_iso_date_head(const char *s, int *y, int *mo, int *d,
                                 const char **after) {
     if (!s) return false;
@@ -1931,8 +1935,8 @@ static bool parse_iso_date_head(const char *s, int *y, int *mo, int *d,
     return true;
 }
 
-/* Render a calendar date in ISO form. Years 0000..9999 print as four digits;
- * years outside that range carry an explicit sign (`+10000-01-01`,
+/* Render a calendar date in ISO form. Years 0000..9999 print as four digits.
+ * Years outside that range carry an explicit sign (`+10000-01-01`,
  * `-999999999-01-01`), matching Java's SignStyle.EXCEEDS_PAD that Neo4j uses. */
 static int format_iso_date(char *buf, size_t cap, int y, int mo, int d) {
     if (y < 0)        return snprintf(buf, cap, "-%04d-%02d-%02d", -y, mo, d);
@@ -2228,7 +2232,7 @@ static int64_t time_ns_of_utc(const tparts *p) {
     return t;
 }
 
-/* Strict ordering of temporals — by date if both have one, else by
+/* Strict ordering of temporals: by date if both have one, else by
  * time-of-day (date-less inputs sort as if at 1970-01-01). */
 static int compare_temporal(const tparts *a, const tparts *b) {
     if (a->has_date && b->has_date) {
@@ -2247,7 +2251,7 @@ static int compare_temporal(const tparts *a, const tparts *b) {
 static void compute_calendar_duration(const tparts *a, const tparts *b,
                                       int64_t *out_months, int *out_days,
                                       int64_t *out_time_ns) {
-    /* Pick (lo, hi) so the diff is non-negative; negate at the end if we
+    /* Pick (lo, hi) so the diff is non-negative. Negate at the end if we
      * swapped. This matches Java Period.between semantics where date and
      * time components share sign per-section. */
     int cmp = compare_temporal(a, b);
@@ -2271,24 +2275,24 @@ static void compute_calendar_duration(const tparts *a, const tparts *b,
     }
 
     /* Apply tz normalization when BOTH sides carry tz info (the datetime/time
-     * families). Mixed pairings involving localtime/localdatetime — which are
-     * tz-naive — use the local clock face directly. */
+     * families). Mixed pairings with localtime/localdatetime (which are
+     * tz-naive) use the local clock face directly. */
     if (lo->has_tz && hi->has_tz) {
         time_ns = time_ns_of_utc(hi) - time_ns_of_utc(lo);
     } else {
         time_ns = time_ns_of(hi) - time_ns_of(lo);
     }
     /* Borrow a day into the time portion when time is negative but the
-     * calendar diff has at least one day — keeps components same-signed
+     * calendar diff has at least one day. This keeps components same-signed
      * within a (lo, hi) forward pair. */
     if (time_ns < 0 && d > 0) {
         d -= 1;
         time_ns += 86400LL * NS;
     }
-    /* Borrow a month → ~30 days; only triggers when m > 0 and d == 0 and
+    /* Borrow a month (~30 days). This only triggers when m > 0 and d == 0 and
      * time_ns < 0 (rare, mostly defensive). */
     if (time_ns < 0 && d == 0 && m > 0) {
-        /* Borrow from month — use prev-month length of hi. */
+        /* Borrow from month: use the prev-month length of hi. */
         int pm = hi->mo - 1, py = hi->y;
         if (pm == 0) { pm = 12; py -= 1; }
         int dim = days_in_month_c(py, pm);
@@ -2306,11 +2310,11 @@ static void compute_calendar_duration(const tparts *a, const tparts *b,
 }
 
 /* Format ISO 8601 Duration `PnYnMnDTnHnMnS` with per-component signs.
- * Each non-zero component appears; if every component is zero, output PT0S.
- * The time part arrives as a (whole seconds, nanoseconds) pair so spans far
+ * Each non-zero component appears. If every component is zero, output PT0S.
+ * The time part arrives as a (whole seconds, nanoseconds) pair. Spans far
  * beyond the int64 nanosecond range (Temporal10 [10]: 17.5 trillion hours)
- * never pass through a total-ns value. `subns` may carry any sign or
- * magnitude; it is carried into `secs` first. */
+ * therefore never pass through a total-ns value. `subns` may carry any sign
+ * or magnitude. It is carried into `secs` first. */
 static void format_iso_duration(int64_t total_months, int64_t days,
                                  int64_t secs, int64_t subns,
                                  char *out, size_t cap) {
@@ -2362,8 +2366,8 @@ static void format_iso_duration(int64_t total_months, int64_t days,
     *p = 0;
 }
 
-/* duration.inDays — total whole days between two temporals.
- * Returns 0 (i.e., PT0S Duration) when either side lacks a date. */
+/* duration.inDays: total whole days between two temporals.
+ * Returns 0 (that is, PT0S Duration) when either side lacks a date. */
 void gql_duration_in_days_func(sqlite3_context *ctx, int argc, sqlite3_value **argv) {
     if (argc != 2) { sqlite3_result_null(ctx); return; }
     const char *sa = (const char*)sqlite3_value_text(argv[0]);
@@ -2372,10 +2376,11 @@ void gql_duration_in_days_func(sqlite3_context *ctx, int argc, sqlite3_value **a
     if (!parse_temporal_parts(sa, &a) || !parse_temporal_parts(sb, &b)) { sqlite3_result_null(ctx); return; }
     int64_t days = 0;
     if (a.has_date && b.has_date) {
-        /* Whole days in the elapsed period — the calendar day difference,
-         * reduced by one when the later instant's time-of-day falls short of
-         * the earlier one (so a partial trailing day isn't counted). Compare in
-         * UTC when both sides carry a tz offset (Temporal10 [4] example 17). */
+        /* Whole days in the elapsed period. This is the calendar day
+         * difference, reduced by one when the later instant's time-of-day
+         * falls short of the earlier one. A partial trailing day is thus not
+         * counted. Compare in UTC when both sides carry a tz offset
+         * (Temporal10 [4] example 17). */
         int cmp = compare_temporal(&a, &b);
         bool forward = (cmp <= 0);
         const tparts *lo = forward ? &a : &b;
@@ -2398,7 +2403,7 @@ void gql_duration_in_days_func(sqlite3_context *ctx, int argc, sqlite3_value **a
     sqlite3_result_text(ctx, json, -1, SQLITE_TRANSIENT);
 }
 
-/* duration.inMonths — calendar months between two date-bearing temporals.
+/* duration.inMonths: calendar months between two date-bearing temporals.
  * Returns PT0S when either side lacks a date. */
 void gql_duration_in_months_func(sqlite3_context *ctx, int argc, sqlite3_value **argv) {
     if (argc != 2) { sqlite3_result_null(ctx); return; }
@@ -2415,8 +2420,8 @@ void gql_duration_in_months_func(sqlite3_context *ctx, int argc, sqlite3_value *
         int y = hi->y - lo->y, m = hi->mo - lo->mo, dd = hi->d - lo->d;
         /* When days equal, also account for time-of-day: a full month is
          * only reached when hi.time >= lo.time. Compare in UTC when both sides
-         * carry a tz offset so a tz difference doesn't spuriously drop a month
-         * (Temporal10 [3] example 19). */
+         * carry a tz offset, so that a tz difference does not wrongly drop a
+         * month (Temporal10 [3] example 19). */
         int64_t lo_t, hi_t;
         if (lo->has_tz && hi->has_tz) { lo_t = time_ns_of_utc(lo); hi_t = time_ns_of_utc(hi); }
         else { lo_t = time_ns_of(lo); hi_t = time_ns_of(hi); }
@@ -2447,7 +2452,7 @@ static void emit_duration_json_split(sqlite3_context *ctx, long long total_month
 static void emit_duration_json(sqlite3_context *ctx, long long total_months,
                                 long long total_days, long long total_ns);
 
-/* duration.inSeconds — total elapsed seconds, PT-form. */
+/* duration.inSeconds: total elapsed seconds, PT-form. */
 void gql_duration_in_seconds_func(sqlite3_context *ctx, int argc, sqlite3_value **argv) {
     if (argc != 2) { sqlite3_result_null(ctx); return; }
     const char *sa = (const char*)sqlite3_value_text(argv[0]);
@@ -2455,9 +2460,9 @@ void gql_duration_in_seconds_func(sqlite3_context *ctx, int argc, sqlite3_value 
     tparts a, b;
     if (!parse_temporal_parts(sa, &a) || !parse_temporal_parts(sb, &b)) { sqlite3_result_null(ctx); return; }
 
-    /* One side in a named zone, the other local: the local side is a wall
-     * clock in that zone (its date from the zoned side when it has none),
-     * and the elapsed time counts a daylight-saving change between them:
+    /* One side is in a named zone, the other is local. The local side is a
+     * wall clock in that zone (its date from the zoned side when it has
+     * none). The elapsed time counts a daylight-saving change between them:
      * 00:00 to 04:00 Stockholm on 2017-10-29 is PT5H (Temporal10 [8]). */
     {
         const char *ra = strchr(sa, '['), *rb = strchr(sb, '[');
@@ -2493,11 +2498,11 @@ void gql_duration_in_seconds_func(sqlite3_context *ctx, int argc, sqlite3_value 
     }
 
     /* Calendar day diff (when both have a date) + time-of-day diff.
-     * Time-of-day uses local clock unless BOTH inputs are full datetimes
-     * (date+time), in which case tz offsets are applied for true UTC diff.
+     * Time-of-day uses the local clock unless BOTH inputs are full datetimes
+     * (date+time). In that case tz offsets are applied for true UTC diff.
      * The day delta is carried in whole seconds and the time-of-day delta in
-     * nanoseconds (each side < 1e14 ns), so billion-year spans never form a
-     * total-nanosecond int64 (Temporal10 [10]). */
+     * nanoseconds (each side < 1e14 ns). Billion-year spans therefore never
+     * form a total-nanosecond int64 (Temporal10 [10]). */
     int64_t secs = 0, tod_ns = 0;
     bool both_tz = (a.has_tz && b.has_tz);
     if (a.has_date && b.has_date) {
@@ -2507,9 +2512,10 @@ void gql_duration_in_seconds_func(sqlite3_context *ctx, int argc, sqlite3_value 
         if (both_tz) tod_ns = time_ns_of_utc(&b) - time_ns_of_utc(&a);
         else         tod_ns = time_ns_of(&b) - time_ns_of(&a);
     } else if (a.has_time || b.has_time) {
-        /* At least one side has time. Mixed (date + time-only) → use the
-         * time-bearing side's clock as the diff; e.g. date → localtime('16:30')
-         * = 'PT16H30M'. When both sides have tz, normalize to UTC. */
+        /* At least one side has time. For a mix (date + time-only), use the
+         * time-bearing side's clock as the diff. For example,
+         * date → localtime('16:30') = 'PT16H30M'. When both sides have tz,
+         * normalize to UTC. */
         if (both_tz) tod_ns = time_ns_of_utc(&b) - time_ns_of_utc(&a);
         else         tod_ns = time_ns_of(&b) - time_ns_of(&a);
     }
@@ -2531,7 +2537,7 @@ void gql_duration_calendar_func(
     int64_t time_ns = 0;
     compute_calendar_duration(&a, &b, &total_months, &days, &time_ns);
     /* time_ns is a sub-day delta here (< 2 * 86400e9), so the ns form is
-     * safe; emit_duration_json floor-normalises seconds/nanos for the JSON
+     * safe. emit_duration_json floor-normalises seconds/nanos for the JSON
      * fields (Java Duration-style, nanos in [0, 1e9)). */
     emit_duration_json(ctx, total_months, days, time_ns);
 }
@@ -2539,9 +2545,9 @@ void gql_duration_calendar_func(
 static long long days_from_civil(int y, int m, int d);
 
 /* The offset of a named zone at a local wall-clock time, from the IANA time
- * zone table (gql_tz.c): daylight saving and historical offsets, e.g.
- * Europe/Stockholm +02:00 on 1984-03-28 and +00:53:28 in 1818. "+00:00"
- * for an unknown name. The text is thread-local storage. */
+ * zone table (gql_tz.c). It includes daylight saving and historical offsets,
+ * for example Europe/Stockholm +02:00 on 1984-03-28 and +00:53:28 in 1818.
+ * "+00:00" for an unknown name. The text is thread-local storage. */
 static const char *named_tz_offset_at(const char *tz, int y, int mo, int d, int h, int mi, int s) {
     static GQL_THREAD_LOCAL char buf[16];
     const gql_tz_zone *z = gql_tz_find(tz);
@@ -2579,7 +2585,7 @@ void gql_tz_offset_for_func(sqlite3_context *ctx, int argc, sqlite3_value **argv
     sqlite3_result_text(ctx, named_tz_offset(tz, y, m, d), -1, SQLITE_TRANSIENT);
 }
 
-/* Days from 1970-01-01 to (y, m, d). Howard Hinnant's algorithm — works
+/* Days from 1970-01-01 to (y, m, d). Howard Hinnant's algorithm works
  * for any proleptic Gregorian year (positive or negative), unlike timegm
  * which is bounded by the platform's epoch range. */
 static long long days_from_civil(int y, int m, int d) {
@@ -2626,11 +2632,12 @@ static long long dur_field_ll(const char *s, const char *key) {
 }
 
 /* Build a Duration JSON object from months/days and a (seconds, nanos) pair.
- * Does NOT normalize overflow between the months/days/seconds fields —
- * duration arithmetic preserves the components as specified ('28D + 32H'
+ * Does NOT normalize overflow between the months/days/seconds fields.
+ * Duration arithmetic preserves the components as specified ('28D + 32H'
  * stays as such instead of becoming '29DT8H'). Only the nanos are carried
- * into seconds and floor-normalised to [0, 1e9) (Java Duration convention),
- * so `seconds` may be any int64 without an intermediate total-ns value. */
+ * into seconds and floor-normalised to [0, 1e9) (Java Duration convention).
+ * `seconds` may therefore be any int64 without an intermediate total-ns
+ * value. */
 static void emit_duration_json_split(sqlite3_context *ctx, long long total_months,
                                      long long total_days, long long secs,
                                      long long nanos) {
@@ -2668,7 +2675,7 @@ static bool is_duration_value(sqlite3_value *v, const char **out_text) {
 
 /* How a temporal string wrote its time: whether it wrote seconds, and its
  * timezone suffix as written ("Z", "+01:00", "+02:00[Europe/Stockholm]",
- * or ""). The result of arithmetic keeps both, so d + dur - dur prints as
+ * or ""). The result of arithmetic keeps both, so `d + dur - dur` prints as
  * d does and compares equal (GQLITE-T-0544: it printed +00:00 for Z). */
 static void temporal_src_style(const char *t, bool *had_sec, const char **tz_suffix)
 {
@@ -2687,9 +2694,9 @@ static void temporal_src_style(const char *t, bool *had_sec, const char **tz_suf
 }
 
 /* GQLITE-T-0550: the one printed form of a time or a datetime, so equal
- * values print the same and compare equal: trailing zeros of a fraction
- * dropped (and the fraction when nothing is left), zero seconds without a
- * fraction dropped, a zero offset without a zone name written Z. Dates,
+ * values print the same and compare equal. Trailing zeros of a fraction are
+ * dropped (and the fraction when nothing is left). Zero seconds without a
+ * fraction are dropped. A zero offset without a zone name is written Z. Dates,
  * durations and other text are copied as they are. Writes into out. */
 static void gql_tcanon_into(const char *s, char *out, size_t outsz)
 {
@@ -2806,9 +2813,9 @@ static void apply_duration_to_temporal(sqlite3_context *ctx, const char *tempora
             }
         } else {
             /* Pure date + duration: the duration's sub-day time still
-             * contributes its WHOLE days (truncated toward zero); the sub-day
-             * remainder is dropped since a date has no time-of-day. The
-             * duration value itself is not normalized — only this date
+             * contributes its WHOLE days (truncated toward zero). The
+             * sub-day remainder is dropped since a date has no time-of-day.
+             * The duration value itself is not normalized. Only this date
              * arithmetic rolls the hours into days. (Temporal8 [1] example 3.) */
             long long DAY_NS = 86400LL * 1000000000LL;
             base_days += add_total_ns / DAY_NS;
@@ -2920,7 +2927,7 @@ static void gql_dyn_addsub_func(sqlite3_context *ctx, int argc, sqlite3_value **
         if (lhs_dur && sign > 0) {
             apply_duration_to_temporal(ctx, (const char*)sqlite3_value_text(argv[1]), dur_v, +1);
         } else if (lhs_dur && sign < 0) {
-            /* duration - temporal is not a defined operation; return NULL. */
+            /* `duration - temporal` is not a defined operation: return NULL. */
             sqlite3_result_null(ctx);
         } else {
             apply_duration_to_temporal(ctx, temp_v, dur_v, sign);
@@ -2948,7 +2955,7 @@ static void gql_dyn_addsub_func(sqlite3_context *ctx, int argc, sqlite3_value **
              * (list/map). json_insert defaults to quoting text values
              * as strings, which corrupts `[1,2] + [3]` into
              * `[1,2,"[3]"]`. Wrapping with `json(?)` embeds the value
-             * verbatim — but json() is malformed-JSON-strict on bare
+             * verbatim. But json() is malformed-JSON-strict on bare
              * scalars, so only wrap when the value looks like a JSON
              * container. T-0304 / I-0042-followup. */
             bool l_is_json_container = l_text && (l_text[0] == '[' || l_text[0] == '{');
@@ -2972,7 +2979,7 @@ static void gql_dyn_addsub_func(sqlite3_context *ctx, int argc, sqlite3_value **
                       "END";
             } else if (l_is_arr) {
                 /* list + value: append. Embed the value verbatim when
-                 * it's a JSON container (map literal, nested list).
+                 * it is a JSON container (map literal, nested list).
                  * Otherwise json_insert string-quotes it. */
                 sql = r_is_json_container
                     ? "SELECT json_insert(?1, '$[#]', json(?2))"
@@ -2980,7 +2987,7 @@ static void gql_dyn_addsub_func(sqlite3_context *ctx, int argc, sqlite3_value **
             } else {
                 /* value + list: prepend (Cypher allows this). Splice
                  * via substr to preserve the leading scalar's JSON
-                 * subtype when it's a container. */
+                 * subtype when it is a container. */
                 if (l_is_json_container) {
                     sql = "SELECT CASE "
                           "  WHEN ?2 = '[]' THEN '[' || ?1 || ']' "
@@ -3049,10 +3056,10 @@ void gql_dyn_sub_func(sqlite3_context *ctx, int argc, sqlite3_value **argv) {
 }
 
 /* Scale a Duration by a numeric factor (Temporal8 [7]). Cypher multiplies each
- * component (months, days, seconds, nanos) by the factor and cascades the
- * fractional remainder of each larger unit down into the next smaller one, using
- * the duration-arithmetic conversions 1 month = 30.436875 days and 1 day = 86400
- * seconds. Components are NOT otherwise normalized across each other. */
+ * component (months, days, seconds, nanos) by the factor. It then cascades the
+ * fractional remainder of each larger unit down into the next smaller one. The
+ * duration-arithmetic conversions are 1 month = 30.436875 days and 1 day =
+ * 86400 seconds. Components are NOT otherwise normalized across each other. */
 static void scale_duration(sqlite3_context *ctx, const char *dur, double factor) {
     double months_f = (double)dur_field_ll(dur, "months") * factor;
     double days_f   = (double)dur_field_ll(dur, "days") * factor;
@@ -3071,8 +3078,9 @@ static void scale_duration(sqlite3_context *ctx, const char *dur, double factor)
     /* Cypher truncates the final nanosecond toward zero. But the carries above
      * accumulate floating-point noise (~0.02 ULP at this magnitude), so an
      * exact-integer result can read as x.9999. Snap to the nearest integer when
-     * within a small tolerance (absorbs the noise), otherwise truncate toward
-     * zero (so a genuine half like *0.5 of an odd nanosecond drops, not rounds). */
+     * within a small tolerance, which absorbs the noise. Otherwise truncate
+     * toward zero, so a genuine half like *0.5 of an odd nanosecond drops and
+     * does not round. */
     double rounded = round(total_ns);
     long long ns_ll, months_ll, days_ll;
     if (!gql_double_to_ll((fabs(total_ns - rounded) < 0.05) ? rounded : trunc(total_ns), &ns_ll) ||
@@ -3119,7 +3127,7 @@ static void gql_dyn_muldiv_func(sqlite3_context *ctx, int argc, sqlite3_value **
         return;
     }
     if (l_is_dur || r_is_dur) {
-        /* num / duration, duration * duration, etc. — undefined. */
+        /* num / duration, duration * duration, and so on: undefined. */
         sqlite3_result_null(ctx);
         return;
     }
@@ -3136,7 +3144,7 @@ static void gql_dyn_muldiv_func(sqlite3_context *ctx, int argc, sqlite3_value **
         } else {
             gql_result_float(ctx, sqlite3_value_double(argv[0]) * sqlite3_value_double(argv[1]));
         }
-    } else { /* '/' — Cypher integer division truncates toward zero. */
+    } else { /* '/': Cypher integer division truncates toward zero. */
         if (t0 == SQLITE_INTEGER && t1 == SQLITE_INTEGER) {
             long long b = sqlite3_value_int64(argv[1]);
             if (b == 0) { sqlite3_result_null(ctx); return; }
@@ -3148,7 +3156,7 @@ static void gql_dyn_muldiv_func(sqlite3_context *ctx, int argc, sqlite3_value **
             sqlite3_result_int64(ctx, a / b);
         } else {
             /* A float division by zero gives Infinity, -Infinity or NaN
-             * (openCypher); SQLite's / gives NULL (GQLITE-T-0484). */
+             * (openCypher). SQLite's / gives NULL (GQLITE-T-0484). */
             gql_result_float(ctx, sqlite3_value_double(argv[0]) / sqlite3_value_double(argv[1]));
         }
     }
@@ -3209,10 +3217,10 @@ void gql_date_compose_func(sqlite3_context *ctx, int argc, sqlite3_value **argv)
         y = t->tm_year + 1900;
     }
 
-    /* When computing a week date and the year was inherited from a base
-     * value (not explicitly set), the ISO standard requires using the
-     * week-year of the base, not its calendar year. (E.g., 1816-12-30 is
-     * Mon of ISO week 1 of 1817 even though calendar year is 1816.) */
+    /* This is for a week date whose year was inherited from a base value
+     * (not explicitly set). The ISO standard requires using the week-year of
+     * the base, not its calendar year. (For example, 1816-12-30 is Mon of ISO
+     * week 1 of 1817 even though the calendar year is 1816.) */
     if (year_from_base && sqlite3_value_type(argv[3]) != SQLITE_NULL) {
         int base_dow = weekday_of(base_y, base_mo, base_d);
         /* Thursday of week = base + (3 - ((base_dow-1+7)%7)). */
@@ -3227,14 +3235,14 @@ void gql_date_compose_func(sqlite3_context *ctx, int argc, sqlite3_value **argv)
     char buf[16];
     int oy, omm, odd;
     if (sqlite3_value_type(argv[3]) != SQLITE_NULL) {
-        /* ISO week date — use pure-arithmetic day math so old years like
+        /* ISO week date: use pure-arithmetic day math so old years like
          * 1817 work (timegm wraps before 1970). */
         int week = sqlite3_value_int(argv[3]);
         int dow;
         if (sqlite3_value_type(argv[4]) != SQLITE_NULL) {
             dow = sqlite3_value_int(argv[4]);
         } else if (has_base) {
-            /* Inherit dayOfWeek from base — '{date: other, week: N}' or
+            /* Inherit dayOfWeek from base. '{date: other, week: N}' or
              * '{date: other, year: Y, week: N}' should resolve to the same
              * dayOfWeek as the base date in the new week. Use the
              * *original* base (base_y/mo/d), not the overwritten
@@ -3265,9 +3273,9 @@ void gql_date_compose_func(sqlite3_context *ctx, int argc, sqlite3_value **argv)
             civil_from_days(start_days + (doq - 1), &oy, &omm, &odd);
             snprintf(buf, sizeof(buf), "%04d-%02d-%02d", oy, omm, odd);
         } else {
-            /* Only `quarter` is selected — preserve the month-within-quarter and
-             * day from the base value (or month/day scalar overrides). E.g.
-             * quarter 3 over 1984-11-11 (Q4 month-2, day 11) -> 1984-08-11.
+            /* Only `quarter` is selected: preserve the month-within-quarter and
+             * day from the base value (or month/day scalar overrides). For
+             * example, quarter 3 over 1984-11-11 (Q4 month-2, day 11) -> 1984-08-11.
              * (Temporal3 [1] quarter examples.) */
             int src_mo = (sqlite3_value_type(argv[1]) != SQLITE_NULL)
                              ? sqlite3_value_int(argv[1]) : mo;
@@ -3304,8 +3312,8 @@ void gql_time_compose_func(sqlite3_context *ctx, int argc, sqlite3_value **argv)
         const char *ds = (const char*)sqlite3_value_text(argv[13]);
         if (ds && sscanf(ds, "%d-%d-%d", &cy, &cmo, &cd) == 3) have_date = true;
     }
-    /* drop_region: a Cypher time/localtime value never carries a named zone —
-     * keep only the numeric offset. datetime() passes 0 to retain it. */
+    /* drop_region: a Cypher time/localtime value never carries a named zone.
+     * Keep only the numeric offset. datetime() passes 0 to retain it. */
     int drop_region = (sqlite3_value_type(argv[12]) != SQLITE_NULL)
                           ? sqlite3_value_int(argv[12]) : 0;
     int h = 0, mi = 0, sec = 0;
@@ -3381,7 +3389,7 @@ void gql_time_compose_func(sqlite3_context *ctx, int argc, sqlite3_value **argv)
     /* If both the base has a tz and the map specifies a new `timezone`,
      * convert the clock time to the new offset (preserving the absolute
      * instant). This matches openCypher OffsetTime.withOffsetSameInstant /
-     * ZonedDateTime semantics — '12:31+01:00' viewed in '+05:00' becomes
+     * ZonedDateTime semantics: '12:31+01:00' viewed in '+05:00' becomes
      * '16:31+05:00'. */
     if (base_has_tz && sqlite3_value_type(argv[6]) != SQLITE_NULL) {
         const char *new_tz = (const char*)sqlite3_value_text(argv[6]);
@@ -3420,7 +3428,7 @@ void gql_time_compose_func(sqlite3_context *ctx, int argc, sqlite3_value **argv)
             h = total_min / 60; mi = total_min - h * 60;
         }
     }
-    /* Sub-second: explicit override of ns/us/ms wins; else inherited if base. */
+    /* Sub-second: an explicit override of ns/us/ms wins, else inherited if base. */
     int subsec_digits = 0; /* 0 = none, 3 = ms, 6 = us, 9 = ns */
     if (sqlite3_value_type(argv[5]) != SQLITE_NULL) { ns = sqlite3_value_int64(argv[5]); subsec_digits = 9; }
     else if (sqlite3_value_type(argv[4]) != SQLITE_NULL) { ns = sqlite3_value_int64(argv[4]) * 1000; subsec_digits = 6; }
@@ -3436,7 +3444,7 @@ void gql_time_compose_func(sqlite3_context *ctx, int argc, sqlite3_value **argv)
     char buf[64];
     char *p = buf;
     if (subsec_digits == 0 && sec == 0 && sqlite3_value_type(argv[2]) == SQLITE_NULL && !inherit_subsec) {
-        /* No explicit second and no sub-second → 'HH:MM' (matches TCK style). */
+        /* No explicit second and no sub-second: 'HH:MM' (matches TCK style). */
         p += snprintf(p, sizeof(buf), "%02d:%02d", h, mi);
     } else if (subsec_digits == 0) {
         p += snprintf(p, sizeof(buf), "%02d:%02d:%02d", h, mi, sec);
@@ -3451,7 +3459,7 @@ void gql_time_compose_func(sqlite3_context *ctx, int argc, sqlite3_value **argv)
         if (sqlite3_value_type(argv[6]) != SQLITE_NULL) {
             const char *tz = (const char*)sqlite3_value_text(argv[6]);
             if (tz && strchr(tz, '/')) {
-                /* Named tz — DST-aware offset via shared lookup. The time
+                /* Named tz: DST-aware offset via shared lookup. The time
                  * composer lacks the date directly, so we approximate with
                  * a summer date (most TCK tests with named zones use one).
                  * For datetime() the outer SQL replaces this when needed. */
@@ -3490,8 +3498,8 @@ void gql_time_compose_func(sqlite3_context *ctx, int argc, sqlite3_value **argv)
  * argv: 0=years, 1=months, 2=weeks, 3=days, 4=hours, 5=minutes, 6=seconds,
  *       7=milliseconds, 8=microseconds, 9=nanoseconds.
  *
- * Fractional values cascade into smaller units (e.g., years=12.5 contributes
- * 6 months). The result is the same Duration JSON used elsewhere with
+ * Fractional values cascade into smaller units (for example, years=12.5
+ * contributes 6 months). The result is the same Duration JSON used elsewhere:
  * `_iso8601` plus months/days/seconds/nanosecondsOfSecond accessor fields. */
 void gql_duration_compose_func(sqlite3_context *ctx, int argc, sqlite3_value **argv) {
     if (argc != 10) { sqlite3_result_null(ctx); return; }
@@ -3508,7 +3516,7 @@ void gql_duration_compose_func(sqlite3_context *ctx, int argc, sqlite3_value **a
     long long total_ns;   /* nanoseconds beyond total_secs (signed) */
 
     if (!has_frac) {
-        /* Pure-integer path — exact arithmetic. */
+        /* Pure-integer path: exact arithmetic. */
         long long years = sqlite3_value_int64(argv[0]);
         long long months = sqlite3_value_int64(argv[1]);
         long long weeks = sqlite3_value_int64(argv[2]);
@@ -3531,7 +3539,7 @@ void gql_duration_compose_func(sqlite3_context *ctx, int argc, sqlite3_value **a
             return;
         }
     } else {
-        /* Fractional path — cascade via double, watching for tiny drift.
+        /* Fractional path: cascade via double, watching for tiny drift.
          * Fractional months convert to days at 30 days/month (openCypher
          * convention). */
         double years = sqlite3_value_double(argv[0]);
@@ -3577,13 +3585,13 @@ void gql_duration_compose_func(sqlite3_context *ctx, int argc, sqlite3_value **a
         }
     }
 
-    /* Cypher durations do NOT normalize sub-day time into the days field — the
-     * seconds component keeps hours even past 24 (e.g. `PT67H`, Temporal8 [6]).
-     * Only weeks→days and the fractional month/day carries above feed `days`;
-     * the time residue stays in (`total_secs`, `total_ns`). The accessor
-     * fields .days/.seconds/.nanos are NOT calendar-decomposed — they reflect
-     * the stored components; emit_duration_json_split (also used by duration
-     * addition) only floor-normalises nanos into [0, 1e9). */
+    /* Cypher durations do NOT normalize sub-day time into the days field. The
+     * seconds component keeps hours even past 24 (for example `PT67H`,
+     * Temporal8 [6]). Only weeks→days and the fractional month/day carries
+     * above feed `days`. The time residue stays in (`total_secs`, `total_ns`).
+     * The accessor fields .days/.seconds/.nanos are NOT calendar-decomposed.
+     * They reflect the stored components. emit_duration_json_split (also used
+     * by duration addition) only floor-normalises nanos into [0, 1e9). */
     emit_duration_json_split(ctx, total_months, total_days, total_secs, total_ns);
 }
 
@@ -3598,7 +3606,7 @@ void gql_duration_parse_iso_func(sqlite3_context *ctx, int argc, sqlite3_value *
     bool in_time = false;
     const char *p = s + 1;
     /* Alternate ISO form P[YYYY]-[MM]-[DD]T[hh]:[mm]:[ss] (Temporal2 [7] ex8).
-     * Detected by date-style dashes after 'P'; the unit-letter form below has
+     * Detected by date-style dashes after 'P'. The unit-letter form below has
      * none. */
     {
         int Y = 0, Mo = 0, D = 0, H = 0, Mi = 0; double S = 0;
@@ -3641,7 +3649,8 @@ void gql_duration_parse_iso_func(sqlite3_context *ctx, int argc, sqlite3_value *
     sqlite3_value *vals[10];
     for (int i = 0; i < 10; i++) vals[i] = NULL;
     double inputs[10] = { years, months, weeks, days, hours, minutes, seconds, 0, 0, 0 };
-    /* We need sqlite3_value objects to pass; simpler: inline the compose logic. */
+    /* We need sqlite3_value objects to pass. It is simpler to inline the
+     * compose logic. */
     double total_months_d = years * 12.0 + months;
     long long total_months, total_days, total_secs, total_ns_from_secs, total_ns;
     /* Each cast and the nanosecond total are checked: a too-large component
@@ -3656,7 +3665,7 @@ void gql_duration_parse_iso_func(sqlite3_context *ctx, int argc, sqlite3_value *
     double total_seconds_d = frac_days * 86400.0 + hours * 3600.0 + minutes * 60.0 + seconds;
     if (!gql_double_to_ll(total_seconds_d, &total_secs)) { sqlite3_result_error(ctx, GQL_ERR_DURATION_RANGE, -1); return; }
     double frac_secs = total_seconds_d - total_secs;
-    /* Round half away from zero — the constant +0.5 truncated negative
+    /* Round half away from zero. The constant +0.5 truncated negative
      * fractional seconds the wrong way (PT-1.999S → -1.998999999S). */
     if (!gql_double_to_ll(frac_secs * 1e9 + (frac_secs >= 0 ? 0.5 : -0.5), &total_ns_from_secs) ||
         __builtin_mul_overflow(total_secs, 1000000000LL, &total_ns) ||
@@ -3665,8 +3674,8 @@ void gql_duration_parse_iso_func(sqlite3_context *ctx, int argc, sqlite3_value *
         return;
     }
     /* Durations keep days and the sub-day time part as independent signed
-     * components — do NOT carry sub-day seconds into days (a day is not always
-     * 86400s, and PT-1.999S must stay a time duration, not -1 day + 23:59:58).
+     * components. Do NOT carry sub-day seconds into days: a day is not always
+     * 86400s, and PT-1.999S must stay a time duration, not `-1 day + 23:59:58`.
      * emit_duration_json applies the same floor-normalization as the
      * duration(map) path, so ISO round-trips equal the original. (Temporal6 [6].) */
     emit_duration_json(ctx, total_months, total_days, total_ns);
@@ -3728,10 +3737,10 @@ void gql_temporal_field_func(sqlite3_context *ctx, int argc, sqlite3_value **arg
     const char *field = (const char*)sqlite3_value_text(argv[1]);
     if (!s || !field) { sqlite3_result_null(ctx); return; }
 
-    /* Duration object: pass through via simple JSON extraction. */
+    /* Duration object: pass through via JSON extraction. */
     if (s[0] == '{') {
-        /* The caller already wraps with COALESCE(json_extract(...), ...) — so
-         * fall through to null on this path; the JSON extract handles it. */
+        /* The caller already wraps with COALESCE(json_extract(...), ...), so
+         * fall through to null on this path. The JSON extract handles it. */
         sqlite3_result_null(ctx);
         return;
     }
@@ -3805,7 +3814,7 @@ void gql_temporal_field_func(sqlite3_context *ctx, int argc, sqlite3_value **arg
         if (strcmp(field, "offsetMinutes") == 0) { sqlite3_result_int(ctx, p.tz_offset_min); return; }
         if (strcmp(field, "offsetSeconds") == 0) { sqlite3_result_int(ctx, p.tz_offset_min * 60); return; }
         if (strcmp(field, "timezone") == 0) {
-            /* `.timezone` returns the named zone when present (e.g.
+            /* `.timezone` returns the named zone when present (for example
              * 'Europe/Stockholm'), otherwise the numeric offset (Temporal5 [6]). */
             const char *lb = s ? strchr(s, '[') : NULL;
             if (lb) {
@@ -3853,8 +3862,8 @@ void gql_normalize_date_func(sqlite3_context *ctx, int argc, sqlite3_value **arg
     if (argc != 1) { sqlite3_result_null(ctx); return; }
     const char *s = (const char*)sqlite3_value_text(argv[0]);
     if (!s) { sqlite3_result_null(ctx); return; }
-    /* date(datetime/localdatetime): keep only the date portion before the 'T'
-     * so '1984-11-11T12:31:14' yields '1984-11-11' rather than failing the
+    /* date(datetime/localdatetime): keep only the date portion before the 'T'.
+     * '1984-11-11T12:31:14' then yields '1984-11-11' and does not fail the
      * length checks below (Temporal3 [1] ex8/15). */
     char datebuf[32];
     const char *Tpos = strchr(s, 'T');
@@ -3939,8 +3948,8 @@ void gql_normalize_date_func(sqlite3_context *ctx, int argc, sqlite3_value **arg
 }
 
 /* Normalize a time string to canonical 'HH:MM[:SS[.fff]][tz]'.
- * Accepts an optional leading 'YYYY-MM-DDT' (datetime input — we extract
- * just the time portion). */
+ * Accepts an optional leading 'YYYY-MM-DDT' (datetime input), from which we
+ * extract only the time portion. */
 void gql_normalize_time_func(sqlite3_context *ctx, int argc, sqlite3_value **argv) {
     if (argc != 1) { sqlite3_result_null(ctx); return; }
     const char *s = (const char*)sqlite3_value_text(argv[0]);
@@ -4008,9 +4017,10 @@ void gql_normalize_time_func(sqlite3_context *ctx, int argc, sqlite3_value **arg
                 if (strlen(tz_main + 1) >= 4) sscanf(tz_main + 1, "%2d%2d", &oh, &om);
                 else sscanf(tz_main + 1, "%d", &oh);
             }
-            /* A `time` value carries only the numeric offset — the named-zone
-             * bracket (e.g. [Europe/Stockholm], already resolved to the offset)
-             * is dropped (only datetime keeps the zone name). Temporal3 [3].
+            /* A `time` value carries only the numeric offset. The named-zone
+             * bracket (for example [Europe/Stockholm], already resolved to
+             * the offset) is dropped. Only datetime keeps the zone name.
+             * Temporal3 [3].
              * A zero offset renders as `Z`, not `±00:00` (Temporal2 [3]). */
             if (oh == 0 && om == 0)
                 snprintf(tz_out, sizeof(tz_out), "Z");
@@ -4025,7 +4035,7 @@ void gql_normalize_time_func(sqlite3_context *ctx, int argc, sqlite3_value **arg
     if (subsec_digits > 0) {
         int width = subsec_digits;
         int64_t shown = ns;
-        /* ns is already padded to 9 digits in the parser; reduce to width. */
+        /* ns is already padded to 9 digits in the parser. Reduce it to width. */
         int divisor = 1;
         for (int i = width; i < 9; i++) divisor *= 10;
         shown = ns / divisor;
@@ -4047,7 +4057,7 @@ void gql_normalize_datetime_func(sqlite3_context *ctx, int argc, sqlite3_value *
     if (!s) { sqlite3_result_null(ctx); return; }
     const char *t = strchr(s, 'T');
     if (!t) {
-        /* No time portion — defer to date normalize and append T00:00. */
+        /* No time portion: defer to date normalize and append T00:00. */
         sqlite3_value *one[1] = { (sqlite3_value*)argv[0] };
         gql_normalize_date_func(ctx, 1, one);
         return;
@@ -4111,9 +4121,10 @@ void gql_normalize_datetime_func(sqlite3_context *ctx, int argc, sqlite3_value *
         }
         /* Week and ordinal dates go through the same proleptic-Gregorian
          * integer arithmetic as gql_normalize_date_func (days_from_civil /
-         * civil_from_days / weekday_of) rather than timegm()/gmtime(), so
-         * the rendering does not depend on the platform's libc time range or
-         * behaviour (GQLITE-T-0301: byte-identical output on macOS and Linux). */
+         * civil_from_days / weekday_of), not timegm()/gmtime(). The
+         * rendering therefore does not depend on the platform's libc time
+         * range or behaviour (GQLITE-T-0301: byte-identical output on macOS
+         * and Linux). */
         int oy, omm, odd;
         if (from_week) {
             int monday_off = (weekday_of(y, 1, 4) + 6) % 7;
@@ -4137,10 +4148,10 @@ void gql_normalize_datetime_func(sqlite3_context *ctx, int argc, sqlite3_value *
     }
     sqlite3_value_free(one[0]);
 
-    /* Normalize time portion: rebuild argv with just the time portion. */
+    /* Normalize time portion: rebuild argv with only the time portion. */
     sqlite3_value *tv = sqlite3_value_dup(argv[0]);
     sqlite3_value_free(tv);
-    /* Just call our time normalizer inline by allocating a value. */
+    /* Call our time normalizer inline by allocating a value. */
     /* Simpler: manually do the time normalize here. */
     const char *time_str = t + 1;
     /* Re-use same logic: find tz, parse h/mi/sec/ns, compose. */
@@ -4195,15 +4206,16 @@ void gql_normalize_datetime_func(sqlite3_context *ctx, int argc, sqlite3_value *
                 else if (strlen(tz_main + 1) >= 4) sscanf(tz_main + 1, "%2d%2d", &oh, &om);
                 else sscanf(tz_main + 1, "%d", &oh);
                 /* A zero numeric offset with no named zone renders as `Z`
-                 * (Temporal2 [5]); a named zone keeps the explicit offset. */
+                 * (Temporal2 [5]). A named zone keeps the explicit offset. */
                 if (oh == 0 && om == 0 && !bracket)
                     snprintf(tz_out, sizeof(tz_out), "Z");
                 else
                     snprintf(tz_out, sizeof(tz_out), "%c%02d:%02d%s", tz_main[0], oh, om, bracket ? bracket : "");
             } else if (*tz_start == '[') {
                 /* A named zone with no offset: insert the zone's offset at
-                 * this local time, e.g. +01:00 for London in July, +00:53:28
-                 * (local mean time) for Stockholm in 1818 (Temporal2 [6]). */
+                 * this local time. Examples are +01:00 for London in July
+                 * and +00:53:28 (local mean time) for Stockholm in 1818
+                 * (Temporal2 [6]). */
                 char zname[64] = "";
                 const char *ze = strchr(tz_start + 1, ']');
                 int zl = ze ? (int)(ze - tz_start - 1) : (int)strlen(tz_start + 1);
@@ -4245,7 +4257,7 @@ void gql_normalize_datetime_func(sqlite3_context *ctx, int argc, sqlite3_value *
     }
 }
 
-/* Diff (b - a) in nanoseconds between two ISO temporal strings. */
+/* Diff `(b - a)` in nanoseconds between two ISO temporal strings. */
 void gql_temporal_diff_ns_func(
     sqlite3_context *ctx, int argc, sqlite3_value **argv
 ) {
@@ -4295,7 +4307,7 @@ void regexp_func(
     }
 
     /* =~ matches the whole string, as in openCypher: '1_.*' does not
-     * match '21_val' (GQLITE-T-0519; regexec finds a match anywhere). */
+     * match '21_val' (GQLITE-T-0519). regexec finds a match anywhere. */
     size_t plen = strlen(pattern);
     char *anchored = malloc(plen + 5);
     if (!anchored) { sqlite3_result_error_nomem(context); return; }
@@ -4347,7 +4359,7 @@ static void validate_result_error(sqlite3_context *context, const char *message,
         sqlite3_result_error_nomem(context);
         return;
     }
-    /* err starts with '{'; splice the valid flag in front of its keys. */
+    /* err starts with '{'. Splice the valid flag in front of its keys. */
     char *out = sqlite3_mprintf("{\"valid\":false,%s", err + 1);
     sqlite3_free(err);
     if (!out) {
@@ -4357,9 +4369,9 @@ static void validate_result_error(sqlite3_context *context, const char *message,
     sqlite3_result_text(context, out, -1, sqlite3_free);
 }
 
-/* cypher_validate() - Parse and statically validate a Cypher query without
+/* cypher_validate(): Parse and statically validate a Cypher query without
  * executing it (issue #16). Runs the scanner, the grammar and the same
- * compile-time semantic pass the executor runs before transform; it never
+ * compile-time semantic pass the executor runs before transform. It never
  * touches the graph. Returns a JSON object:
  *   {"valid": true}
  *   {"valid":false,"error":"...","code":"PARSE_ERROR","line":N,"column":M}
@@ -4416,7 +4428,7 @@ void cypher_validate_func(sqlite3_context *context, int argc, sqlite3_value **ar
 }
 
 /* ============================================================================
- * Percentile aggregates — percentileCont / percentileDisc
+ * Percentile aggregates: percentileCont / percentileDisc
  *
  * Cypher signatures:
  *   percentileCont(expr, p)  -- linear interpolation between adjacent values
@@ -4425,8 +4437,8 @@ void cypher_validate_func(sqlite3_context *context, int argc, sqlite3_value **ar
  * Implementation: collect every non-null numeric value into a dynamically
  * grown double[] in the aggregate context. xFinal sorts the array and
  * computes the result. Percentile (second arg) must be the same constant
- * for every row in a group — we read it from each xStep call but only
- * keep the last; openCypher requires it constant.
+ * for every row in a group. We read it from each xStep call but only
+ * keep the last, because openCypher requires it constant.
  *
  * Memory: sqlite3_aggregate_context() allocates a small header that
  * survives the lifetime of the aggregate group. The values array is
@@ -4463,8 +4475,8 @@ static void percentile_step_common(sqlite3_context *ctx, int argc, sqlite3_value
     percentile_agg *agg = (percentile_agg*)sqlite3_aggregate_context(ctx, sizeof(*agg));
     if (!agg) return;
 
-    /* Record percentile (constant per group; last write wins, openCypher
-     * requires the parameter be a literal/constant). */
+    /* Record the percentile. It is constant per group and the last write
+     * wins, because openCypher requires the parameter be a literal/constant. */
     int p_type = sqlite3_value_type(argv[1]);
     if (p_type == SQLITE_INTEGER || p_type == SQLITE_FLOAT) {
         agg->percentile = sqlite3_value_double(argv[1]);
@@ -4478,8 +4490,8 @@ static void percentile_step_common(sqlite3_context *ctx, int argc, sqlite3_value
     int v_type = sqlite3_value_type(argv[0]);
     if (v_type == SQLITE_NULL) return;
     if (v_type != SQLITE_INTEGER && v_type != SQLITE_FLOAT) {
-        /* Type error — openCypher requires numeric input for percentile aggregates.
-         * Defer error to xFinal so the row count is still meaningful in tests. */
+        /* Type error: openCypher requires numeric input for percentile aggregates.
+         * Defer the error to xFinal so the row count is still meaningful in tests. */
         return;
     }
 
@@ -4487,7 +4499,7 @@ static void percentile_step_common(sqlite3_context *ctx, int argc, sqlite3_value
     if (agg->count == agg->capacity) {
         int new_cap = agg->capacity ? agg->capacity * 2 : 16;
         percentile_val *new_buf = (percentile_val*)sqlite3_realloc(agg->values, new_cap * (int)sizeof(percentile_val));
-        if (!new_buf) return; /* out of memory; result will be partial */
+        if (!new_buf) return; /* out of memory: result will be partial */
         agg->values = new_buf;
         agg->capacity = new_cap;
     }
@@ -4557,7 +4569,7 @@ static void percentile_disc_final(sqlite3_context *ctx) {
         if (i >= n) i = n - 1;
     }
     /* A value of the input: an integer input gives an integer
-     * (GQLITE-T-0485; it gave 2.0 for 2). */
+     * (GQLITE-T-0485: it gave 2.0 for 2). */
     if (agg->values[i].is_int) sqlite3_result_int64(ctx, agg->values[i].i);
     else sqlite3_result_double(ctx, agg->values[i].d);
     sqlite3_free(agg->values);
@@ -4577,7 +4589,7 @@ void gql_percentile_disc_final(sqlite3_context *ctx) {
 }
 
 /* =============================================================================
- * _gql_list / _gql_map — JSON array/object constructors that honor the
+ * _gql_list / _gql_map: JSON array/object constructors that honor the
  * boolean subtype.
  *
  * SQLite's native json_array / json_object preserve nested-JSON values
@@ -4679,7 +4691,7 @@ char *gql_result_float_tokens(const char *text) {
 static bool gql_value_looks_like_json(const char *s, int subtype) {
     if (!s) return false;
     /* Strict: only embed raw when the value is explicitly JSON-tagged
-     * (subtype 0x4A). Heuristic sniffing on the first character would
+     * (subtype 0x4A). A guess from the first character would
      * mis-classify user string literals like ' [ a ' as JSON and
      * corrupt the output (Literals7 [17] / Literals8 [17]). Anything
      * that legitimately needs embedding flows through json_array /
@@ -4712,7 +4724,7 @@ static void gql_json_append_value(dynamic_buffer *out,
         char buf[40];
         double d = sqlite3_value_double(v);
         /* Inside SQL, JSON holds an infinite float as 9e999 (what SQLite's
-         * JSON functions read and write); the result writer shows it as
+         * JSON functions read and write). The result writer shows it as
          * Infinity (GQLITE-T-0484). "inf.0" was not JSON. */
         if (isinf(d)) { dbuf_append(out, d > 0 ? "9e999" : "-9e999"); return; }
         snprintf(buf, sizeof(buf), "%.17g", d);
@@ -4776,7 +4788,7 @@ void gql_map_func(sqlite3_context *ctx, int argc, sqlite3_value **argv) {
     dbuf_append_char(&out, '{');
     for (int i = 0; i < argc; i += 2) {
         if (i > 0) dbuf_append_char(&out, ',');
-        /* Key — always emit as JSON string. */
+        /* Key: always emit as JSON string. */
         const char *k = (const char*)sqlite3_value_text(argv[i]);
         dbuf_append_char(&out, '"');
         if (k) {
@@ -4800,8 +4812,8 @@ void gql_map_func(sqlite3_context *ctx, int argc, sqlite3_value **argv) {
 /* ------------------------------------------------------------------------
  * GQLITE-T-0100: cypher_capabilities()
  *
- * Returns a JSON object clients use to detect features at run time instead
- * of guessing from the version string:
+ * Returns a JSON object that clients use to detect features at run time
+ * instead of guessing from the version string:
  *
  *   {"schema_version": 1,
  *    "graphqlite_version": "0.9.1",
@@ -4810,9 +4822,9 @@ void gql_map_func(sqlite3_context *ctx, int argc, sqlite3_value **argv) {
  *    "neo4j_compat": false,
  *    "features": {"<flag>": true|false, ...}}
  *
- * `schema_version` changes only when a key is added, renamed or removed;
- * new feature flags may appear at any release and unknown flags must be
- * read as false. The flag list is static per build: it documents what this
+ * `schema_version` changes only when a key is added, renamed or removed.
+ * New feature flags may appear at any release, and unknown flags must be
+ * read as false. The flag list is static per build. It documents what this
  * version of the engine implements, not what the current graph contains.
  * ---------------------------------------------------------------------- */
 typedef struct { const char *name; int on; } gql_capability_flag;
@@ -4835,7 +4847,7 @@ static const gql_capability_flag gql_capability_flags[] = {
     {"merge_on_create_on_match",      1},
     {"union",                         1},
     {"call_subquery",                 1},  /* CALL { ... } */
-    {"call_procedures",               1},  /* CALL algorithm(...) YIELD ...; other names: ProcedureNotFound */
+    {"call_procedures",               1},  /* CALL algorithm(...) YIELD ... For other names: ProcedureNotFound */
     {"existential_subquery_pattern",  1},  /* EXISTS((p)), EXISTS { (p) WHERE ... } */
     {"existential_subquery_full",     1},  /* EXISTS { MATCH ... RETURN ... } */
     {"pattern_comprehension",         1},

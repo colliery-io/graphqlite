@@ -2,7 +2,7 @@
 title: Query Patterns in SQL
 ---
 
-This tutorial covers intermediate and advanced Cypher patterns using GraphQLite from the SQLite CLI. The examples use a movie database: movies, actors, directors, and the relationships between them.
+This tutorial covers intermediate and advanced Cypher patterns that you run with GraphQLite from the SQLite CLI. The examples use a movie database with movies, actors, directors, and the relationships between them.
 
 ## Setup: Build the Movie Database
 
@@ -55,7 +55,7 @@ SELECT cypher('MATCH (d:Director {name: "Christopher Nolan"}), (m:Movie {title: 
 
 ## 1. Multi-Hop Traversals
 
-Walk across more than one relationship in a single pattern.
+You can follow more than one relationship in a single pattern.
 
 ### Two-hop: actors who appeared in movies by the same director
 
@@ -84,7 +84,7 @@ Cillian Murphy    Tom Hardy           The Dark Knight
 
 ### Three-hop: director -> movie -> actor -> movie
 
-Which other movies have actors from a director's film appeared in?
+This query finds the other movies in which actors from a director's film appeared:
 
 ```sql
 SELECT
@@ -114,11 +114,11 @@ FROM json_each(cypher('
 '));
 ```
 
-The pattern `[:ACTED_IN*1..2]` matches one or two consecutive ACTED_IN edges, so it finds movies Tom Hardy acted in directly, and then movies those movies lead to (if there were further ACTED_IN from Movie nodes).
+The pattern `[:ACTED_IN*1..2]` matches one or two consecutive ACTED_IN edges, so it finds the movies that Tom Hardy acted in directly. It would then find the movies that those movies lead to, if there were ACTED_IN edges from Movie nodes.
 
 ### Shortest path between two actors (Bacon-number style)
 
-Variable-length paths with any relationship type:
+This query uses a variable-length path with any relationship type:
 
 ```sql
 SELECT cypher('
@@ -131,7 +131,7 @@ SELECT cypher('
 
 ## 3. OPTIONAL MATCH
 
-`OPTIONAL MATCH` returns `null` for missing parts of the pattern instead of dropping the row entirely. This is equivalent to a SQL LEFT JOIN.
+If a part of the pattern is missing, `OPTIONAL MATCH` returns `null` for it and keeps the row. This is equivalent to a SQL LEFT JOIN.
 
 ### List all movies with their director (null if not yet recorded)
 
@@ -188,7 +188,7 @@ Interstellar      0
 
 ## 4. WITH Clause for Pipelining
 
-`WITH` passes the results of one query stage as input to the next, similar to a SQL CTE. It lets you filter and reshape data mid-query.
+`WITH` passes the results of one query stage as input to the next, similar to a SQL CTE. You can use it to filter and change the shape of data within a query.
 
 ### Find actors who appeared in more than one film, then get their earliest role
 
@@ -238,7 +238,7 @@ FROM json_each(cypher('
 
 ## 5. UNWIND for List Processing
 
-`UNWIND` flattens a list into individual rows — useful for batch creation and list comprehensions.
+`UNWIND` flattens a list into individual rows. It is useful for batch creation and list comprehensions.
 
 ### Create multiple nodes from an inline list
 
@@ -327,7 +327,7 @@ FROM json_each(cypher('
 
 ## 7. CASE Expressions
 
-CASE works both inline and in return clauses.
+You can use CASE inline and in return clauses.
 
 ### Label movie quality tier
 
@@ -378,7 +378,7 @@ FROM json_each(cypher('
 
 ## 8. UNION Queries
 
-`UNION ALL` combines result sets, keeping duplicates. `UNION` deduplicates.
+`UNION ALL` combines result sets and keeps duplicates. `UNION` removes duplicates.
 
 ### List actors and directors in a unified "people" result
 
@@ -418,7 +418,7 @@ The `cypher()` function returns a JSON array. Use SQLite's `json_each()` and `js
 
 ### Join Cypher results with a regular SQL table
 
-Suppose you have a standard `reviews` table tracking critic scores:
+For this example, create a standard `reviews` table with critic scores:
 
 ```sql
 CREATE TABLE IF NOT EXISTS reviews (
@@ -434,7 +434,7 @@ INSERT OR IGNORE INTO reviews VALUES ('Memento',         93, 180);
 INSERT OR IGNORE INTO reviews VALUES ('Dunkirk',         92, 259);
 ```
 
-Now join graph data with SQL data:
+Then join the graph data with the SQL data:
 
 ```sql
 WITH movie_ratings AS (
@@ -484,7 +484,7 @@ FROM json_each(cypher('
 '));
 ```
 
-Use it like any table:
+Use the view like any table:
 
 ```sql
 SELECT * FROM actor_filmography WHERE actor = 'Tom Hardy' ORDER BY year;

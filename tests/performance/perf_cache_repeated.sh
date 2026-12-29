@@ -92,7 +92,7 @@ INSERT INTO edges (source_id, target_id, type)
 SELECT n.x, ((n.x - 1 + o.k) % $size) + 1, 'EDGE' FROM n, o;
 EOF
 
-    # Run benchmark - multiple algorithms in sequence (typical workflow)
+    # Run benchmark: multiple algorithms in sequence (typical workflow)
     result=$(sqlite3 "$db" 2>&1 <<EOF
 .load $EXTENSION
 .timer on

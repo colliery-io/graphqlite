@@ -1,7 +1,7 @@
 # Metamorphic query tests
 
 Generated queries checked against rewrites that must not change the result.
-The TCK tests one feature at a time; these tests combine features and need
+The TCK tests one feature at a time. These tests combine features and need
 no expected result: equivalent queries must agree.
 
 ```
@@ -68,7 +68,7 @@ there) is not required. A case id rebuilds the case exactly:
 | write_return | A write leaves the same graph with a trailing `RETURN count(*)` as without |
 
 Every query is valid Cypher on any generated graph, so any error is a
-finding. A result that does not parse is an error too; the bare tokens
+finding. A result that does not parse is an error too. The bare tokens
 `Infinity`, `-Infinity` and `NaN` are the one form of infinite and NaN floats
 (GQLITE-T-0484) and parse as floats.
 
@@ -95,9 +95,9 @@ Each entry maps a failure to the Kairos task of an open bug. It matches by:
 - and optionally regexes on the queries, the error text and the output
 
 The first entry that matches wins. A known failure is reported but does not
-fail the run. When a bug is fixed, delete its entry; when a run shows a new
-signature, reproduce it by hand, record a task and add an entry, or fix the
-relation if the harness was wrong.
+fail the run. When a bug is fixed, delete its entry. When a run shows a new
+signature, reproduce it by hand, then record a task and add an entry. If the
+harness was wrong, fix the relation.
 
 A case that fails for a known bug can hide a second bug in the same query,
 so the list should shrink: fix bugs rather than list them.

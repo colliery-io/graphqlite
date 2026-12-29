@@ -2,10 +2,10 @@
 -- Test 70: booleans, lists and entities read through scalar subqueries
 -- ========================================================================
 -- PURPOSE: from SQLite 3.54.1 a scalar subquery drops the subtype of its
---          value, so booleans and lists read by a subquery came back as text
+--          value. So booleans and lists read by a subquery came back as text
 --          ("true", "[1,2]") and entities lost their labels / properties
 --          objects (GQLITE-T-0453, GQLITE-A-0007). The CI job sqlite-latest
---          runs this file on that SQLite; on older ones it passes either way.
+--          runs this file on that SQLite. On older ones it passes either way.
 -- NOTE:    Assertions are hard: _assert has CHECK (ok = 1), so under
 --          `sqlite3 -bail` any failed expectation aborts the run.
 -- ========================================================================

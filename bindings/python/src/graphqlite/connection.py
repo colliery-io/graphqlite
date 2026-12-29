@@ -13,13 +13,13 @@ class CypherError(sqlite3.Error):
     """
     A Cypher query failed in the extension.
 
-    Subclasses ``sqlite3.Error`` so existing ``except sqlite3.Error`` handlers
-    keep working, and adds the structured fields the extension reports
+    Subclasses ``sqlite3.Error``, so existing ``except sqlite3.Error`` handlers
+    keep working. Adds the structured fields that the extension reports
     (GitHub #16):
 
     - ``code``: ``PARSE_ERROR``, ``VALIDATION_ERROR``, ``EXECUTION_ERROR``,
       ``NOT_IMPLEMENTED``, ``MEMORY_ERROR``, ``INTERNAL_ERROR`` or ``BUSY``
-      (another connection holds the write lock; see ``retryable``).
+      (another connection holds the write lock, see ``retryable``).
     - ``line`` / ``column``: 1-based location of the offending token for
       parse errors, else ``None``.
     """
@@ -40,7 +40,7 @@ class CypherError(sqlite3.Error):
     @property
     def retryable(self) -> bool:
         """True when the query failed because another connection was writing
-        (code ``BUSY``): run it again, or run writes inside
+        (code ``BUSY``). Run the query again, or run writes inside
         ``BEGIN IMMEDIATE`` ... ``COMMIT`` (GQLITE-T-0533)."""
         return self.code == "BUSY"
 
@@ -83,7 +83,7 @@ class Capabilities:
     """What this build of the extension supports (:meth:`Connection.capabilities`).
 
     ``schema_version`` changes only when a key of the document is added,
-    renamed or removed; new feature flags do not change it. A flag that is
+    renamed or removed. New feature flags do not change it. A flag that is
     missing from ``features`` must be read as ``False`` (see :meth:`supports`).
     """
 
@@ -277,8 +277,8 @@ class Connection:
             if isinstance(data[0], dict):
                 columns = list(data[0].keys()) if data else []
                 return CypherResult(data, columns)
-            # List of scalars - this happens when C returns raw JSON array
-            # for single-cell queries (e.g., range(), tail(), graph algorithms)
+            # List of scalars: this happens when C returns a raw JSON array
+            # for single-cell queries (for example range(), tail(), graph algorithms)
             # Treat as single row with the original JSON string as value
             return CypherResult([{"result": result_str}], ["result"])
         elif isinstance(data, dict):
@@ -290,10 +290,10 @@ class Connection:
         """
         Stream a Cypher query's rows through the ``cypher_rows`` virtual table.
 
-        Unlike :meth:`cypher`, which receives the whole result as one JSON
-        string and decodes it, this yields one dict per row as SQLite steps
-        the table, so peak memory is one row and consumers can stop early.
-        Each dict has the same keys and value shapes ``cypher()`` produces
+        :meth:`cypher` receives the whole result as one JSON string and
+        decodes it. This method yields one dict per row as SQLite steps the
+        table, so peak memory is one row and consumers can stop early.
+        Each dict has the same keys and value shapes that ``cypher()`` produces
         (nodes, relationships, paths, lists and maps decoded from JSON).
 
         A write query without RETURN yields one dict of modification counts.
@@ -314,7 +314,7 @@ class Connection:
         """
         Report what this build of the extension supports.
 
-        Wraps the SQL function ``cypher_capabilities()``; use it to detect
+        Wraps the SQL function ``cypher_capabilities()``. Use it to detect
         features at run time instead of comparing version strings.
 
         Example:
@@ -342,14 +342,14 @@ class Connection:
         Validate a Cypher query without executing it.
 
         Runs the scanner, the grammar and the extension's compile-time
-        semantic checks (the same pass ``cypher()`` runs before transform) and
-        returns the outcome as data. The graph is never read or written, so a
-        ``CREATE`` validates without creating anything.
+        semantic checks, and returns the outcome as data. These are the same
+        checks that ``cypher()`` runs before transform. The graph is never
+        read or written, so a ``CREATE`` validates without creating anything.
 
         Syntax failures carry ``PARSE_ERROR`` with a 1-based ``line`` and
-        ``column``; static semantic failures such as ``RETURN NOT 1`` carry
-        ``VALIDATION_ERROR``. Errors that only surface during transform or
-        execution (an unknown variable, for example) are not detected here.
+        ``column``. Static semantic failures such as ``RETURN NOT 1`` carry
+        ``VALIDATION_ERROR``. This method does not detect errors that occur
+        only during transform or execution, for example an unknown variable.
 
         Example:
             >>> v = db.validate("MATCH (n:Person RETURN n.name")

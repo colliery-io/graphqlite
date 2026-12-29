@@ -1,10 +1,10 @@
 /*
- * cypher_rows_vtab.c — see runtime/cypher_rows_vtab.h.
+ * cypher_rows_vtab.c: see runtime/cypher_rows_vtab.h.
  *
- * Phase A of ADR GQLITE-A-0006: the executor still materialises the result
- * in C (cypher_result), but everything after that streams — no output
+ * Phase A of ADR GQLITE-A-0006. The executor still materialises the result
+ * in C (cypher_result), but everything after that streams. There is no output
  * buffer assembly, no SQLITE_TRANSIENT copy of the whole result, no host
- * string, no JSON decode of the whole payload — and positional columns carry
+ * string and no JSON decode of the whole payload. Positional columns carry
  * native types. Phase B (stepping the underlying statement row by row) is a
  * follow-up on the same module boundary.
  */
@@ -112,8 +112,8 @@ static int render_cell_json(const cypher_result *r, int row, int col, gbuf *b) {
     }
     if (!val) return gb_puts(b, "null");
     int ct = (r->data_types && r->data_types[row]) ? r->data_types[row][col] : SQLITE_TEXT;
-    /* GQLITE-A-0007: a known string is quoted even when it looks like JSON;
-     * a boolean tagged on a 1/0 cell renders as true/false. */
+    /* GQLITE-A-0007: a known string is quoted even when it looks like JSON.
+     * A boolean tagged on a 1/0 cell renders as true/false. */
     if (ct == GQL_COL_TYPE_STRING) return gb_put_json_string(b, val);
     if (ct == GQL_COL_TYPE_BOOLEAN) {
         if (strcmp(val, "1") == 0) return gb_puts(b, "true");

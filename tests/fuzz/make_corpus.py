@@ -1,6 +1,6 @@
-"""Seed corpus for the libFuzzer target (GQLITE-T-0496): every query of the
-openCypher TCK features (vendor/tck/features) and every cypher('...') string
-of the functional tests, one file each, named by content hash.
+"""Seed corpus for the libFuzzer target (GQLITE-T-0496). It holds every query
+of the openCypher TCK features (vendor/tck/features) and every cypher('...')
+string of the functional tests, one file each, named by content hash.
 
     python tests/fuzz/make_corpus.py OUT_DIR
 """

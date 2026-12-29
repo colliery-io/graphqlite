@@ -119,8 +119,9 @@ graph_algo_result* execute_label_propagation(sqlite3 *db, csr_graph *cached, int
                 label_counts[label]++;
             }
 
-            /* Find best label: highest count; on a tie keep the current
-             * label, else take the smallest. */
+            /* Find the best label: the highest count. On a tie, keep the
+             * current label if it is one of the tied labels, else take the
+             * smallest. */
             int best_label = labels[i];
             int best_count = label_counts[labels[i]];
 
@@ -152,9 +153,9 @@ graph_algo_result* execute_label_propagation(sqlite3 *db, csr_graph *cached, int
     free(label_counts);
     free(touched_labels);
 
-    /* Split each label into its connected parts (undirected): a BFS over
-     * neighbors with the same label gives each part its own label.
-     * new_labels is reused as the part id (-1 = not yet visited). */
+    /* Split each label into its connected parts (undirected). A BFS over
+     * neighbors with the same label gives each part its own label. new_labels
+     * is reused as the part id (-1 = not yet visited). */
     {
         int *queue = malloc((n > 0 ? n : 1) * sizeof(int));
         if (queue) {

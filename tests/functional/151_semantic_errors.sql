@@ -1,11 +1,12 @@
 -- ========================================================================
 -- Test 151: semantic errors that were missing (GQLITE-T-0539)
 -- ========================================================================
--- PURPOSE: queries that Cypher refuses and GraphQLite ran: a CALL { } body
---          that reads a variable it did not import; SKIP / LIMIT that read
---          the graph; isEmpty() of a
---          node, relationship or path; a pattern expression that brings in
---          a variable; a property value used as a node.
+-- PURPOSE: queries that Cypher refuses and GraphQLite ran:
+--          - a CALL { } body that reads a variable it did not import
+--          - SKIP / LIMIT that read the graph
+--          - isEmpty() of a node, relationship or path
+--          - a pattern expression that brings in a variable
+--          - a property value used as a node
 --          Each is a validation error, so cypher_validate() reports it
 --          (cypher() raises an SQL error, which this runner cannot assert).
 --          trim() of a number is a run-time error: tests/test_executor_functions.c.

@@ -5,7 +5,7 @@ a random graph (uniform random edges, one label, one integer property).
     GRAPHQLITE_EXTENSION_PATH=build/graphqlite.dylib \
         python tests/performance/python/bench_reference.py --nodes 100000 --edges 500000
 
-Each query runs --reps times on a warm in-memory database; the median is
+Each query runs --reps times on a warm in-memory database, and the median is
 printed. The graph is written with SQL, so the load is not a measure of
 CREATE.
 """

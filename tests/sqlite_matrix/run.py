@@ -7,10 +7,10 @@ For each version: download the amalgamation from sqlite.org into
 build/sqlite-matrix/<version>/ (kept between runs), build a sqlite3 shell
 and a shared libsqlite3 from it, then
 
-  * run `make test-functional SQLITE=<that shell>`;
+  * run `make test-functional SQLITE=<that shell>`
   * run the TCK with Python loading that libsqlite3 (DYLD_LIBRARY_PATH on
-    macOS, LD_LIBRARY_PATH on Linux; Python's own sqlite3 module must link
-    libsqlite3 dynamically, as MacPorts and Ubuntu Pythons do).
+    macOS, LD_LIBRARY_PATH on Linux). Python's own sqlite3 module must link
+    libsqlite3 dynamically, as MacPorts and Ubuntu Pythons do.
 
 The extension under test (build/graphqlite) is the one built with the
 system headers: a loadable extension is called through the host's

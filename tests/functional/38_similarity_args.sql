@@ -10,7 +10,7 @@
 
 SELECT '=== Test 38: nodeSimilarity arguments ===' as test_section;
 
--- a-b share {c,d} (1.0); a-e and b-e share only c (0.5); pairs with c/d are 0.0
+-- a-b share {c,d} (1.0). a-e and b-e share only c (0.5). Pairs with c/d are 0.0
 SELECT cypher('CREATE (a:Node {id: ''a''}), (b:Node {id: ''b''}), (c:Node {id: ''c''}), (d:Node {id: ''d''}), (e:Node {id: ''e''})') AS setup;
 SELECT cypher('MATCH (a {id: ''a''}), (c {id: ''c''}) CREATE (a)-[:L]->(c)') AS setup;
 SELECT cypher('MATCH (a {id: ''a''}), (d {id: ''d''}) CREATE (a)-[:L]->(d)') AS setup;

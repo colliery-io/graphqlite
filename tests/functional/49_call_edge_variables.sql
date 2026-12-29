@@ -2,8 +2,8 @@
 -- Test 49: edge variables across CALL subqueries (GQLITE-T-0373)
 -- ========================================================================
 -- PURPOSE: An edge bound by the outer MATCH stays an edge after a CALL
---          subquery (property access and type() work), can be imported with
---          WITH l, and several imported variables build valid inner SQL.
+--          subquery (property access and type() work). It can be imported
+--          with WITH l, and several imported variables build valid inner SQL.
 -- COVERS:  GQLITE-T-0373.
 -- NOTE:    Assertions are hard: _assert has CHECK (ok = 1), so under
 --          `sqlite3 -bail` any failed expectation aborts the run.
@@ -17,8 +17,8 @@ CREATE TEMP TABLE _assert(name TEXT, ok INTEGER CHECK (ok = 1));
 
 SELECT cypher('CREATE (:A49 {id: "a"})-[:L49 {w: 3}]->(:F49 {id: "f"})') as setup;
 
--- Edge bound outside the CALL, read after it (values compared numerically;
--- exported aliases render as text today, see T-0373 second symptom).
+-- Edge bound outside the CALL, read after it. Values compare numerically,
+-- because exported aliases render as text today (see T-0373 second symptom).
 INSERT INTO _assert SELECT 'T-0373 1.1 edge property after CALL',
     CAST(json_extract(cypher('MATCH (a:A49)-[l:L49]->(f:F49) CALL { WITH a RETURN a.id AS x } RETURN f.id AS fid, l.w AS lw'), '$[0].lw') AS INTEGER) = 3
     AND json_extract(cypher('MATCH (a:A49)-[l:L49]->(f:F49) CALL { WITH a RETURN a.id AS x } RETURN f.id AS fid, l.w AS lw'), '$[0].fid') = 'f';

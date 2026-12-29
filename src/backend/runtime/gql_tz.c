@@ -34,7 +34,7 @@ int32_t gql_tz_offset_at_utc(const gql_tz_zone *zone, int64_t utc)
 int32_t gql_tz_offset_at_local(const gql_tz_zone *zone, int64_t local)
 {
     if (!zone) return 0;
-    /* An offset o is valid for the local time when local - o falls in the
+    /* An offset o is valid for the local time when `local - o` falls in the
      * span where o applies. Try the offset in effect a day earlier first
      * (the earlier offset in an overlap), then the one a day later. */
     int32_t before = gql_tz_offset_at_utc(zone, local - 86400 - 14 * 3600);

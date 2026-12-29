@@ -2,8 +2,8 @@
 -- Test 118: percentileDisc type, COUNT { }, EXISTS { } in RETURN,
 --           WITH *, items, n:A|B as an expression (GQLITE-T-0485)
 -- ========================================================================
--- PURPOSE: percentileDisc gave 2.0 for integer input; COUNT { ... },
---          WITH *, a.v AS x and n:A|B as an expression did not parse;
+-- PURPOSE: percentileDisc gave 2.0 for integer input. COUNT { ... },
+--          WITH *, a.v AS x and n:A|B as an expression did not parse.
 --          EXISTS { pattern } was rejected in RETURN and WITH.
 -- NOTE:    Assertions are hard: _assert has CHECK (ok = 1), so under
 --          `sqlite3 -bail` any failed expectation aborts the run.

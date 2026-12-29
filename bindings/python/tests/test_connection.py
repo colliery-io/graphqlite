@@ -273,7 +273,7 @@ def test_parameterized_no_match(db):
         {"name": "Nobody"}
     )
     # When no rows match, result may be empty or contain success message
-    # The key is that it doesn't return Alice
+    # The key is that it does not return Alice
     for row in results:
         if "n.name" in row:
             assert row["n.name"] != "Alice"
@@ -424,7 +424,7 @@ def test_remove_nonexistent_property(db):
     """Test REMOVE clause on a non-existent property (should not error)."""
     db.cypher("CREATE (n:RemoveNonexistTest {name: 'Test'})")
 
-    # Remove a property that doesn't exist - should succeed without error
+    # Remove a property that does not exist. This should succeed without error
     db.cypher("MATCH (n:RemoveNonexistTest) REMOVE n.nonexistent")
 
     # Original property should still exist
@@ -435,7 +435,7 @@ def test_remove_nonexistent_property(db):
 
 def test_remove_no_match(db):
     """Test REMOVE clause when no nodes match."""
-    # Remove property on non-existent nodes - should succeed (0 rows affected)
+    # Remove property on non-existent nodes. This should succeed (0 rows affected)
     db.cypher("MATCH (n:NonExistentLabel) REMOVE n.property")
     # No error should be raised
 
@@ -445,7 +445,7 @@ def test_remove_no_match(db):
 # =============================================================================
 
 def test_in_literal_list_match(db):
-    """Test IN operator with literal list - matching value."""
+    """Test IN operator with literal list: matching value."""
     results = db.cypher("RETURN 5 IN [1, 2, 5, 10]")
     assert len(results) == 1
     # Result should be truthy (1 or true)
@@ -453,7 +453,7 @@ def test_in_literal_list_match(db):
 
 
 def test_in_literal_list_no_match(db):
-    """Test IN operator with literal list - non-matching value."""
+    """Test IN operator with literal list: non-matching value."""
     results = db.cypher("RETURN 'x' IN ['a', 'b', 'c']")
     assert len(results) == 1
     # Result should be falsy (0 or false)
@@ -500,42 +500,42 @@ def test_in_empty_result(db):
 
 # Tests for STARTS WITH, ENDS WITH, CONTAINS operators
 def test_starts_with_match(db):
-    """Test STARTS WITH operator - matching prefix."""
+    """Test STARTS WITH operator: matching prefix."""
     results = db.cypher("RETURN 'hello world' STARTS WITH 'hello'")
     assert len(results) == 1
     assert results[0][list(results[0].keys())[0]] in [1, True, "1", "true"]
 
 
 def test_starts_with_no_match(db):
-    """Test STARTS WITH operator - non-matching prefix."""
+    """Test STARTS WITH operator: non-matching prefix."""
     results = db.cypher("RETURN 'hello world' STARTS WITH 'world'")
     assert len(results) == 1
     assert results[0][list(results[0].keys())[0]] in [0, False, "0", "false"]
 
 
 def test_ends_with_match(db):
-    """Test ENDS WITH operator - matching suffix."""
+    """Test ENDS WITH operator: matching suffix."""
     results = db.cypher("RETURN 'hello world' ENDS WITH 'world'")
     assert len(results) == 1
     assert results[0][list(results[0].keys())[0]] in [1, True, "1", "true"]
 
 
 def test_ends_with_no_match(db):
-    """Test ENDS WITH operator - non-matching suffix."""
+    """Test ENDS WITH operator: non-matching suffix."""
     results = db.cypher("RETURN 'hello world' ENDS WITH 'hello'")
     assert len(results) == 1
     assert results[0][list(results[0].keys())[0]] in [0, False, "0", "false"]
 
 
 def test_contains_match(db):
-    """Test CONTAINS operator - substring exists."""
+    """Test CONTAINS operator: substring exists."""
     results = db.cypher("RETURN 'hello world' CONTAINS 'lo wo'")
     assert len(results) == 1
     assert results[0][list(results[0].keys())[0]] in [1, True, "1", "true"]
 
 
 def test_contains_no_match(db):
-    """Test CONTAINS operator - substring does not exist."""
+    """Test CONTAINS operator: substring does not exist."""
     results = db.cypher("RETURN 'hello world' CONTAINS 'xyz'")
     assert len(results) == 1
     assert results[0][list(results[0].keys())[0]] in [0, False, "0", "false"]
@@ -1224,7 +1224,7 @@ def test_optional_match_found(db):
 
 
 def test_optional_match_not_found(db):
-    """Test OPTIONAL MATCH when pattern doesn't exist."""
+    """Test OPTIONAL MATCH when pattern does not exist."""
     db.cypher("CREATE (a:OptMN {name: 'Alice'})")  # no relationships
     results = db.cypher("""
         MATCH (a:OptMN {name: 'Alice'})
@@ -1311,7 +1311,7 @@ def test_unwind_with_index(db):
 
 def test_t0254_delete_connected_node_raises_and_leaves_graph_unchanged(db):
     """GQLITE-T-0254: DELETE without DETACH on a node with relationships raises
-    ConstraintVerificationFailed: DeleteConnectedNode; nothing in the statement
+    ConstraintVerificationFailed: DeleteConnectedNode. Nothing in the statement
     is applied (the free node matched by the same statement survives)."""
     db.cypher("CREATE (:Free254 {k: 1}), (x:Conn254)-[:R254]->(:Other254), (x)-[:R254]->(:Other254)")
     with pytest.raises(graphqlite.CypherError) as ei:
@@ -1332,7 +1332,7 @@ def test_t0254_delete_connected_node_raises_and_leaves_graph_unchanged(db):
 def test_t0253_access_of_deleted_entity_raises(db):
     """GQLITE-T-0253: reading a property or the labels of an entity deleted in
     the same statement raises EntityNotFound: DeletedEntityAccess and deletes
-    nothing; RETURN n / count(*) after DELETE stay legal."""
+    nothing. RETURN n / count(*) after DELETE stay legal."""
     db.cypher("CREATE (:Del253 {num: 0})-[:T253 {num: 7}]->(:Del253 {num: 1})")
     for q in ("MATCH (n:Del253) DETACH DELETE n RETURN n.num",
               "MATCH (n:Del253) DETACH DELETE n RETURN labels(n)",

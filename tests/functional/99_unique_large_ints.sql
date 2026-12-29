@@ -1,12 +1,12 @@
 -- ========================================================================
 -- Test 99: a unique key tells large integers apart (GQLITE-T-0441)
 -- ========================================================================
--- PURPOSE: the key of a unique check read numbers as REAL, so integers
+-- PURPOSE: the key of a unique check read numbers as REAL. So integers
 --          above 2^53 that differ (9007199254740992, 9007199254740993)
 --          were the same key: valid data was refused. An integer is now
 --          keyed by its exact value, and a whole-number float by the same
 --          integer, so 1 and 1.0 still collide. (Storing or dropping a
---          schema object on a read-only database is now an error; it was
+--          schema object on a read-only database is now an error. It was
 --          reported as done.)
 -- NOTE:    Assertions are hard: _assert has CHECK (ok = 1), so under
 --          `sqlite3 -bail` any failed expectation aborts the run.

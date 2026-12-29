@@ -3,7 +3,7 @@
 -- ========================================================================
 -- PURPOSE: RETURN p of a path from the read prefix of the row pipeline
 --          gave its ids. UNWIND of a value that is not a list failed
---          ("malformed JSON"); UNWIND of a CASE was refused. A literal
+--          ("malformed JSON"). UNWIND of a CASE was refused. A literal
 --          grouping key (RETURN 123, count(*)) was a column number to
 --          SQLite. A subquery that matches only outer variables
 --          (COUNT { MATCH (p) }, EXISTS { (p:L) }) failed. Assertions

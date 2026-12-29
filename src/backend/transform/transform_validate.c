@@ -1,15 +1,15 @@
 /* transform_validate.c - Compile-time argument-type validation.
  *
- * Phase A of [[GQLITE-T-0230]]: catch the openCypher compile-time errors
- * the grammar would otherwise let through. Today it handles:
+ * Phase A of [[GQLITE-T-0230]]: catch the openCypher compile-time errors the
+ * grammar would otherwise let through. Today it handles:
  *
  *   - Boolean operators: NOT <e>, <e> AND/OR/XOR <e> reject non-boolean
  *     literal operands (and non-null literals).
  *
- * Variables, function calls, and other dynamically-typed expressions are
- * NOT validated — we only flag operands whose type is statically obvious
- * from the literal. That avoids false positives on cases like
- * `WITH a.x AS b RETURN NOT b` where `b`'s type isn't known here.
+ * Variables, function calls, and other dynamically-typed expressions are NOT
+ * validated. We only flag operands whose type is statically obvious from the
+ * literal. That avoids false positives on cases like
+ * `WITH a.x AS b RETURN NOT b`, where the type of `b` is not known here.
  *
  * Validation walks the whole AST. On the first violation it sets
  * `*error_message` (caller frees) and returns -1.
@@ -29,9 +29,9 @@
 /* The error string we emit matches the openCypher TCK convention:
  *   "SyntaxError: InvalidArgumentType: <detail>"
  * The extension's existing classifier (extension.c line ~346) already
- * downgrades messages containing "syntax error" / "Line " into
- * code=PARSE_ERROR; we keep the SyntaxError prefix so users see a
- * stable category. */
+ * downgrades messages that contain "syntax error" / "Line " into
+ * code=PARSE_ERROR. We keep the SyntaxError prefix so users see a stable
+ * category. */
 #define VALIDATE_ERR_FMT "SyntaxError: InvalidArgumentType: %s"
 
 /* ---- helpers --------------------------------------------------------- */
@@ -39,7 +39,7 @@
 static void set_error(char **out, const char *fmt, ...)
 {
     if (!out || *out) {
-        /* Already populated — preserve the first error. */
+        /* Already populated: preserve the first error. */
         return;
     }
     char buf[512];
@@ -71,13 +71,13 @@ static const char *literal_type_name(const ast_node *e)
     return "Unknown";
 }
 
-/* A literal is "definitely not boolean" if it's a non-NULL literal of any
+/* A literal is "definitely not boolean" if it is a non-NULL literal of any
  * other type. NULL is acceptable because openCypher's three-valued logic
  * allows it everywhere. List/map literals are also rejected. */
 static bool literal_is_non_boolean(const ast_node *e)
 {
     if (!e) return false;
-    /* Composite literals — definitely not boolean. */
+    /* Composite literals are definitely not boolean. */
     if (e->type == AST_NODE_LIST || e->type == AST_NODE_MAP) return true;
     if (e->type != AST_NODE_LITERAL) return false;
     const cypher_literal *lit = (const cypher_literal *)e;
@@ -93,7 +93,8 @@ static bool literal_is_non_boolean(const ast_node *e)
     return false;
 }
 
-/* Type name for a literal-or-composite node (returns "Integer", "List", etc.) */
+/* Type name for a literal-or-composite node (returns "Integer", "List", and so
+ * on) */
 static const char *expr_type_name(const ast_node *e)
 {
     if (!e) return "expression";
@@ -104,11 +105,12 @@ static const char *expr_type_name(const ast_node *e)
 
 /* ---- variable-type tracker ------------------------------------------ */
 
-/* A tiny per-query map of variable name → known literal type. Populated
- * from WITH/UNWIND clauses that bind a variable to a literal expression
- * (`WITH 123 AS x`, `WITH [1,2] AS xs`, `UNWIND [1,2] AS x` — the unwound
- * element's type is List elem type which we approximate as Integer/etc).
- * Only used for negative-test validation; missing entries silently skip. */
+/* A tiny per-query map of variable name → known literal type. Populated from
+ * WITH/UNWIND clauses that bind a variable to a literal expression:
+ * `WITH 123 AS x`, `WITH [1,2] AS xs`, `UNWIND [1,2] AS x`. For UNWIND, the
+ * unwound element's type is the List element type, which we approximate as
+ * Integer and so on.
+ * Only used for negative-test validation. Missing entries silently skip. */
 
 typedef enum {
     VTYPE_UNKNOWN = 0,
@@ -210,9 +212,9 @@ static int validate_expr(ast_node *expr, char **error_message);
 
 /* GQLITE-T-0339 follow-up: does this expression tree contain any pattern
  * (AST_NODE_PATH or EXISTS_TYPE_PATTERN), at any depth? openCypher forbids
- * pattern expressions in the SET RHS — `SET n.p = head(nodes((n)-[:R]->())).foo`
- * must be a compile-time SyntaxError (Pattern1 [24]). Recursive variant of the
- * shallow check the RETURN/WITH validators already do. */
+ * pattern expressions in the SET RHS. `SET n.p = head(nodes((n)-[:R]->())).foo`
+ * must be a compile-time SyntaxError (Pattern1 [24]). This is a recursive
+ * variant of the shallow check the RETURN/WITH validators already do. */
 static bool expr_contains_path_pattern(const ast_node *e)
 {
     if (!e) return false;
@@ -220,7 +222,7 @@ static bool expr_contains_path_pattern(const ast_node *e)
     if (e->type == AST_NODE_EXISTS_EXPR) {
         const cypher_exists_expr *ee = (const cypher_exists_expr *)e;
         /* EXISTS { pattern } is a subquery, valid in any expression
-         * (GQLITE-T-0485); a bare pattern is not (Pattern1 [22]-[24]). */
+         * (GQLITE-T-0485). A bare pattern is not (Pattern1 [22]-[24]). */
         if (ee->expr_type == EXISTS_TYPE_PATTERN && !ee->is_subquery) return true;
     }
     switch (e->type) {
@@ -348,7 +350,8 @@ static bool literal_incompatible_with(const ast_node *e, const char *fname)
         /* toFloat/toInteger accept Integer, Float, String, Null. Reject Boolean. */
         return lit->literal_type == LITERAL_BOOLEAN;
     }
-    /* toString accepts all primitives; nothing to reject at literal level. */
+    /* toString accepts all primitives. There is nothing to reject at literal
+     * level. */
     return false;
 }
 
@@ -391,12 +394,12 @@ static int validate_conversion_call(cypher_function_call *func, char **error_mes
     return 0;
 }
 
-/* T-0232 — list/map function arg validation at compile time.
- * - head/tail/last/reverse/size: require a list (or string for size/reverse);
- *   reject non-list scalar/map LITERAL.
- * - keys/values/properties: require map/node/edge; reject scalar/list LITERAL.
- * - range: integer args only; reject string/decimal/bool literals.
- * Only fires when args are literals — variable inputs require runtime checks. */
+/* T-0232: list/map function arg validation at compile time.
+ * - head/tail/last/reverse/size: require a list (or string for size/reverse).
+ *   Reject a non-list scalar/map LITERAL.
+ * - keys/values/properties: require map/node/edge. Reject a scalar/list LITERAL.
+ * - range: integer args only. Reject string/decimal/bool literals.
+ * Only fires when args are literals. Variable inputs require runtime checks. */
 static int validate_list_map_call(cypher_function_call *func, char **error_message)
 {
     if (!func || !func->function_name || !func->args || func->args->count == 0) return 0;
@@ -451,7 +454,7 @@ static int validate_list_map_call(cypher_function_call *func, char **error_messa
     }
 
     /* range(): all args must be integer literals (or non-literal expressions
-     * that we can't check statically). Reject string/decimal/bool literals. */
+     * that we cannot check statically). Reject string/decimal/bool literals. */
     if (strcasecmp(fname, "range") == 0) {
         for (int i = 0; i < func->args->count; i++) {
             ast_node *arg = func->args->items[i];
@@ -471,11 +474,12 @@ static int validate_list_map_call(cypher_function_call *func, char **error_messa
 }
 
 /* Detect homogeneously-typed literal lists. Returns the literal type
- * (LITERAL_STRING / LITERAL_BOOLEAN / LITERAL_INTEGER / LITERAL_DECIMAL)
- * when every element is a literal of the same type. Returns -1 for
- * heterogeneous, empty, or non-literal lists. (Used by quantifier
- * type-mismatch validation: a homogeneously non-numeric list bound to
- * the iteration variable lets us reject `x % 2` at compile time.) */
+ * (LITERAL_STRING / LITERAL_BOOLEAN / LITERAL_INTEGER / LITERAL_DECIMAL) when
+ * every element is a literal of the same type. Returns -1 for heterogeneous,
+ * empty, or non-literal lists.
+ * Used by quantifier type-mismatch validation: a homogeneously non-numeric
+ * list bound to the iteration variable lets us reject `x % 2` at compile
+ * time. */
 static int list_homogeneous_literal_type(const ast_node *expr)
 {
     if (!expr || expr->type != AST_NODE_LIST) return -1;
@@ -486,17 +490,17 @@ static int list_homogeneous_literal_type(const ast_node *expr)
         ast_node *el = lst->items->items[i];
         if (!el || el->type != AST_NODE_LITERAL) return -1;
         const cypher_literal *lit = (const cypher_literal *)el;
-        if (lit->literal_type == LITERAL_NULL) continue;  /* nulls don't constrain */
+            if (lit->literal_type == LITERAL_NULL) continue;  /* nulls do not constrain */
         if (common == -1) common = lit->literal_type;
         else if (common != lit->literal_type) return -1;
     }
     return common;
 }
 
-/* Walk `expr` looking for uses of `var_name` inside arithmetic
- * operations (MOD, ADD-other-than-string, SUB, MUL, DIV, POW) that
- * require numeric operands. If found with a known non-numeric var
- * type, raise InvalidArgumentType. */
+/* Walk `expr` to find uses of `var_name` inside arithmetic operations (MOD,
+ * ADD-other-than-string, SUB, MUL, DIV, POW) that require numeric operands.
+ * If one is found with a known non-numeric var type, raise
+ * InvalidArgumentType. */
 static int check_numeric_var_misuse(const ast_node *expr,
                                     const char *var_name,
                                     int var_literal_type,
@@ -547,10 +551,10 @@ static int check_numeric_var_misuse(const ast_node *expr,
     return 0;
 }
 
-/* Validate a list predicate (all/any/none/single): if the list is a
- * homogeneously non-numeric literal list, the iteration variable's
- * type is known, and arithmetic ops on it in the predicate are
- * InvalidArgumentType. (Quantifier1/2/3/4 [15] family.) */
+/* Validate a list predicate (all/any/none/single). If the list is a
+ * homogeneously non-numeric literal list, the iteration variable's type is
+ * known. Arithmetic ops on it in the predicate are then InvalidArgumentType.
+ * (Quantifier1/2/3/4 [15] family.) */
 static int validate_list_predicate_types(const cypher_list_predicate *lp,
                                          char **error_message)
 {
@@ -626,8 +630,8 @@ static int validate_expr(ast_node *expr, char **error_message)
             cypher_null_check *nc = (cypher_null_check *)expr;
             return validate_expr(nc->expr, error_message);
         }
-        /* Identifiers, literals, parameters, property access etc. have no
-         * sub-expressions to validate at this layer. */
+        /* Identifiers, literals, parameters, property access and similar
+         * nodes have no sub-expressions to validate at this layer. */
         default:
             return 0;
     }
@@ -640,7 +644,7 @@ static int validate_property_access(cypher_property *prop, const var_type_ctx *v
     if (prop->expr->type != AST_NODE_IDENTIFIER) return 0;
     const cypher_identifier *id = (const cypher_identifier *)prop->expr;
     var_type t = vctx_lookup(vctx, id->name);
-    /* Only reject when the binding's type is statically known AND it isn't a
+    /* Only reject when the binding's type is statically known AND it is not a
      * Map / Node / Relationship (those allow property access). */
     if (t == VTYPE_INTEGER || t == VTYPE_DECIMAL || t == VTYPE_STRING ||
         t == VTYPE_BOOLEAN || t == VTYPE_LIST) {
@@ -676,8 +680,8 @@ static int validate_subscript(cypher_subscript *sub, const var_type_ctx *vctx,
      *   - List:    index must be Integer
      *   - Map:     index must be String
      *   - Null:    passthrough (returns null per spec)
-     *   - Unknown: skip (we can't statically validate parameters etc.)
-     * Slices use slice_start/slice_end; only the index path applies here. */
+     *   - Unknown: skip (we cannot statically validate parameters and similar)
+     * Slices use slice_start/slice_end. Only the index path applies here. */
     if (!sub->is_slice && sub->index) {
         var_type idx_t = VTYPE_UNKNOWN;
         if (sub->index->type == AST_NODE_IDENTIFIER) {
@@ -746,8 +750,8 @@ static int validate_expr_typed(ast_node *expr, const var_type_ctx *vctx, char **
         case AST_NODE_FUNCTION_CALL: {
             cypher_function_call *func = (cypher_function_call *)expr;
             /* length() accepts paths, strings, and lists per the openCypher
-             * spec — but not nodes or relationships. Catch the common
-             * 'MATCH (n) RETURN length(n)' / 'length(r)' mistakes here. */
+             * spec, but not nodes or relationships. Catch the common 'MATCH
+             * (n) RETURN length(n)' / 'length(r)' mistakes here. */
             if (func->function_name && strcasecmp(func->function_name, "length") == 0 &&
                 func->args && func->args->count == 1) {
                 ast_node *a = func->args->items[0];
@@ -763,8 +767,8 @@ static int validate_expr_typed(ast_node *expr, const var_type_ctx *vctx, char **
                     }
                 }
             }
-            /* isEmpty() takes a string, a list or a map (GQLITE-T-0539; it
-             * gave false for a node, a relationship and a path). */
+            /* isEmpty() takes a string, a list or a map (GQLITE-T-0539). It
+             * gave false for a node, a relationship and a path. */
             if (func->function_name && strcasecmp(func->function_name, "isEmpty") == 0 &&
                 func->args && func->args->count == 1) {
                 ast_node *a = func->args->items[0];
@@ -802,10 +806,11 @@ static int validate_expr_typed(ast_node *expr, const var_type_ctx *vctx, char **
     }
 }
 
-/* True if `expr` contains any free variable reference (identifier or
- * property access whose base is an identifier). Walks function-call
- * args, binary ops, list/map literals, etc. Used by validate_skip_limit
- * to allow constant-valued expressions like `toInteger(ceil(1.7))`. */
+/* True if `expr` contains any free variable reference (an identifier, or a
+ * property access whose base is an identifier). Walks function-call args,
+ * binary ops, list/map literals and similar nodes. Used by
+ * validate_skip_limit to allow constant-valued expressions like
+ * `toInteger(ceil(1.7))`. */
 static bool expr_has_var_reference(const ast_node *expr)
 {
     if (!expr) return false;
@@ -859,9 +864,9 @@ static bool expr_has_var_reference(const ast_node *expr)
         case AST_NODE_PATTERN_COMPREHENSION:
         case AST_NODE_PATH:
             return true;
-        /* The variables of reduce() and of a list comprehension are its
-         * own; what it reads from outside is in the list and the start
-         * value: LIMIT reduce(sum = 0, x IN [p.age] | sum + x). */
+        /* The variables of reduce() and of a list comprehension are its own.
+         * What it reads from outside is in the list and the start value:
+         * LIMIT reduce(sum = 0, x IN [p.age] | sum + x). */
         case AST_NODE_REDUCE_EXPR: {
             const cypher_reduce_expr *r = (const cypher_reduce_expr *)expr;
             return expr_has_var_reference(r->initial_value) || expr_has_var_reference(r->list_expr);
@@ -875,10 +880,10 @@ static bool expr_has_var_reference(const ast_node *expr)
     }
 }
 
-/* SKIP / LIMIT must be a non-negative integer constant, a parameter, or
- * a constant expression that doesn't reference variables. Expressions
- * referencing variables (e.g. `LIMIT n.count`) and negative literals
- * are rejected at compile time per the openCypher spec.
+/* SKIP / LIMIT must be a non-negative integer constant, a parameter, or a
+ * constant expression that does not reference variables. Expressions that
+ * reference variables (for example `LIMIT n.count`) and negative literals are
+ * rejected at compile time per the openCypher spec.
  * `LIMIT toInteger(ceil(1.7))` is valid (ReturnSkipLimit2 [6]). */
 static int validate_skip_limit(ast_node *expr, const char *kw, char **error_message)
 {
@@ -895,7 +900,7 @@ static int validate_skip_limit(ast_node *expr, const char *kw, char **error_mess
             }
             return 0;
         }
-        /* Non-integer literal — wrong type. */
+        /* Non-integer literal: wrong type. */
         char buf[128];
         snprintf(buf, sizeof(buf),
                  "SyntaxError: InvalidArgumentType: %s expects Integer, got %s",
@@ -904,8 +909,9 @@ static int validate_skip_limit(ast_node *expr, const char *kw, char **error_mess
         return -1;
     }
     if (expr->type == AST_NODE_PARAMETER) return 0;
-    /* Constant-valued expression (no var reference) is OK; runtime checks
-     * value. References to variables are rejected at compile time. */
+    /* A constant-valued expression (no var reference) is OK, and runtime
+     * checks its value. References to variables are rejected at compile time.
+     */
     if (!expr_has_var_reference(expr)) return 0;
     char buf[160];
     snprintf(buf, sizeof(buf),
@@ -940,27 +946,29 @@ static void nset_add(name_set *s, const char *name) {
     s->names[s->count++] = name;
 }
 
-/* Aggregate-ambiguity helpers (Return6 [20], With6 [8] et al).
+/* Aggregate-ambiguity helpers (Return6 [20], With6 [8] and others).
  *
- * Cypher requires that when a RETURN / WITH item contains an aggregate
- * function inside a larger expression, every non-aggregate part must be
- * a grouping key — i.e. the expression must consist purely of aggregates
- * and references to variables that appear as bare items elsewhere in the
- * projection. Mixing `me.age + count(you.age)` is ambiguous.
+ * A RETURN / WITH item can contain an aggregate function inside a larger
+ * expression. Cypher then requires that every non-aggregate part is a
+ * grouping key. That is, the expression must consist purely of aggregates and
+ * references to variables that appear as bare items elsewhere in the
+ * projection. `me.age + count(you.age)` mixes the two and is ambiguous.
  *
- * The check below is conservative: if an expression has an aggregate
- * function somewhere AND there's a free identifier (or property access)
- * reference outside any aggregate call AND that reference isn't itself
- * the top-level expression, flag AmbiguousAggregationExpression.
+ * The check below is conservative. It flags AmbiguousAggregationExpression
+ * when all of these are true:
+ * - the expression has an aggregate function somewhere
+ * - there is a free identifier (or property access) reference outside any
+ *   aggregate call
+ * - that reference is not itself the top-level expression
  */
 static const char *kAggregateNames[] = {
     "count", "sum", "avg", "min", "max", "collect",
     "stdev", "stdevp", "percentilecont", "percentiledisc",
     NULL
 };
-/* Non-deterministic functions whose use inside an aggregate makes the
- * aggregate's result undefined per the openCypher spec. count(rand())
- * / sum(timestamp()) / etc. raise NonConstantExpression at compile
+/* Non-deterministic functions. Their use inside an aggregate makes the
+ * aggregate's result undefined per the openCypher spec. For example,
+ * count(rand()) and sum(timestamp()) raise NonConstantExpression at compile
  * time (Return6 [15]). */
 static const char *kNonDeterministicFuncs[] = {
     "rand", "random",
@@ -1089,19 +1097,20 @@ static void collect_free_var_names(const ast_node *expr, name_set *out) {
         default: return;
     }
 }
-/* Gather names introduced as "grouping keys" by a list of return/with
- * items: a bare identifier item like `RETURN me` or `me AS m`, OR
- * a bare property item like `RETURN me.age` / `me.age AS age`. The
- * alias (if present) and the base identifier both count. */
+/* Gather names introduced as "grouping keys" by a list of return/with items.
+ * An item is a bare identifier like `RETURN me` or `me AS m`, OR a bare
+ * property like `RETURN me.age` / `me.age AS age`. The alias (if present) and
+ * the base identifier both count. */
 static void collect_grouping_keys(ast_list *items, name_set *out) {
     if (!items) return;
     for (int i = 0; i < items->count; i++) {
         cypher_return_item *it = (cypher_return_item *)items->items[i];
         if (!it || !it->expr) continue;
-        /* Skip items that ARE aggregates — they aren't grouping keys. */
+        /* Skip items that ARE aggregates, because they are not grouping keys.
+         */
         if (ast_is_aggregate_func(it->expr)) continue;
         if (ast_contains_aggregate(it->expr)) continue;
-        /* Bare identifier or property access -> contributes a grouping key. */
+        /* A bare identifier or property access contributes a grouping key. */
         if (it->expr->type == AST_NODE_IDENTIFIER) {
             nset_add(out, ((cypher_identifier *)it->expr)->name);
         } else if (it->expr->type == AST_NODE_PROPERTY) {
@@ -1164,8 +1173,8 @@ static int check_nonconstant_in_aggregate(const ast_node *expr,
     }
 }
 
-/* AmbiguousAggregationExpression: an expression that mixes an aggregate
- * call with free variable references that aren't grouping keys. */
+/* AmbiguousAggregationExpression: an expression that mixes an aggregate call
+ * with free variable references that are not grouping keys. */
 static int check_ambiguous_aggregation(const ast_node *expr,
                                        const name_set *grouping_keys,
                                        char **error_message)
@@ -1194,12 +1203,13 @@ static int check_ambiguous_aggregation(const ast_node *expr,
     return 0;
 }
 
-/* An ORDER BY expression that wraps an aggregate together with a variable
- * the projection uses only inside a larger expression (`RETURN me.age +
- * you.age, count(*) ORDER BY me.age + you.age + count(*)`) is ambiguous
- * (ReturnOrderBy6 [5], WithOrderBy4 [20]). A projected column or property
- * path is fine (ReturnOrderBy6 [3]); a variable the projection does not use
- * at all is left to the UndefinedVariable check ([4]). */
+/* An ORDER BY expression is ambiguous when it wraps an aggregate together
+ * with a variable the projection uses only inside a larger expression. For
+ * example: `RETURN me.age + you.age, count(*) ORDER BY me.age + you.age +
+ * count(*)` (ReturnOrderBy6 [5], WithOrderBy4 [20]).
+ * A projected column or property path is fine (ReturnOrderBy6 [3]). A
+ * variable the projection does not use at all is left to the
+ * UndefinedVariable check ([4]). */
 static int order_by_ambiguous_walk(const ast_node *expr, const name_set *available,
                                    const name_set *available_props, const name_set *projected_vars,
                                    char **error_message)
@@ -1259,12 +1269,11 @@ static int order_by_ambiguous_check(const ast_node *expr, const name_set *availa
     return rc;
 }
 
-/* Recursive walker for ORDER BY: accept if every non-aggregate free
- * reference is in `available` or, in property-path form,
- * `available_props`. Skips inside aggregate calls — but the aggregate
- * itself must be one whose function name appears in the projection
- * (passed as `projected_agg_names`); otherwise it's a "new" aggregate
- * which is invalid in restricted mode. */
+/* Recursive walker for ORDER BY. Accept if every non-aggregate free reference
+ * is in `available` or, in property-path form, in `available_props`.
+ * Skips inside aggregate calls, but the aggregate's function name must appear
+ * in the projection (passed as `projected_agg_names`). Otherwise it is a
+ * "new" aggregate, which is invalid in restricted mode. */
 static int order_by_walk_check(const ast_node *expr,
                                const name_set *available,
                                const name_set *available_props,
@@ -1339,14 +1348,14 @@ static int order_by_walk_check(const ast_node *expr,
 
 /* Validate ORDER BY items against a projection. With DISTINCT or any
  * aggregation in the projection, ORDER BY can only reference projected
- * columns (aliases or bare identifiers/properties projected). Free
- * references to pre-projection variables become UndefinedVariable.
+ * columns (aliases or bare identifiers/properties projected). Free references
+ * to pre-projection variables become UndefinedVariable.
  *
- * Without DISTINCT or aggregation, pre-projection variables remain
- * visible — bypass the check.
+ * Without DISTINCT or aggregation, pre-projection variables remain visible,
+ * so bypass the check.
  *
  * Covers ReturnOrderBy2 [13], ReturnOrderBy6 [4]/[5], WithOrderBy4
- * [13]/[14]/[19], etc.
+ * [13]/[14]/[19], and others.
  */
 static int validate_order_by_with_projection(ast_list *order_by,
                                               ast_list *projection,
@@ -1369,20 +1378,19 @@ static int validate_order_by_with_projection(ast_list *order_by,
      *   - explicit aliases of any projection item
      *   - bare identifiers (RETURN n -> "n" is available)
      *
-     * Bare property projections (RETURN a.name) do NOT expose `a` as
-     * a whole — DISTINCT may collapse rows that share a.name but
-     * differ on other a properties, so a.age in ORDER BY is undefined.
-     * They DO expose the specific path: tracked separately in
-     * `available_props` as "base.prop" strings. */
+     * Bare property projections (RETURN a.name) do NOT expose `a` as a whole.
+     * DISTINCT may collapse rows that share a.name but differ on other
+     * properties of a, so a.age in ORDER BY is undefined. They DO expose the
+     * specific path. It is tracked separately in `available_props` as
+     * "base.prop" strings. */
     name_set available; nset_init(&available);
     name_set available_props; nset_init(&available_props);
-    /* Aggregate function names that appear at top-level in the
-     * projection. ORDER BY may only repeat aggregates that match
-     * these names; introducing a new aggregate (sum(x) when
-     * projection has min(x)) is invalid. */
+    /* Aggregate function names that appear at top level in the projection.
+     * ORDER BY may only repeat aggregates that match these names. A new
+     * aggregate (sum(x) when the projection has min(x)) is invalid. */
     name_set projected_agg_names; nset_init(&projected_agg_names);
-    /* Storage for synthesized "base.prop" strings — kept alive while
-     * we run the order-by walk, then freed below. */
+    /* Storage for synthesized "base.prop" strings. It is kept alive while we
+     * run the order-by walk, then freed below. */
     char **prop_storage = NULL;
     int prop_storage_count = 0;
     int prop_storage_cap = 0;
@@ -1409,8 +1417,8 @@ static int validate_order_by_with_projection(ast_list *order_by,
                 }
             }
         }
-        /* Catch top-level aggregate calls in the projection — their
-         * function name is what ORDER BY is allowed to reuse. */
+        /* Catch top-level aggregate calls in the projection. Their function
+         * name is what ORDER BY is allowed to reuse. */
         if (ast_is_aggregate_func(it->expr)) {
             const cypher_function_call *fc = (const cypher_function_call *)it->expr;
             if (fc->function_name) nset_add(&projected_agg_names, fc->function_name);
@@ -1434,12 +1442,13 @@ static int validate_order_by_with_projection(ast_list *order_by,
     return rc;
 }
 
-/* Walk a clause's expressions with the given var-type context, also
- * picking up new var bindings from WITH items along the way. */
-/* Where an aggregate may stand (GQLITE-T-0429): not inside another
- * aggregate (NestedAggregation, `count(count(*))`), and not in the filter or
- * projection of a list comprehension (InvalidAggregation, `[x IN l |
- * count(*)]`); its source list may aggregate. */
+/* Walk a clause's expressions with the given var-type context. Also pick up
+ * new var bindings from WITH items along the way. */
+/* Where an aggregate may stand (GQLITE-T-0429). It may not stand inside
+ * another aggregate (NestedAggregation, `count(count(*))`). It may not stand
+ * in the filter or projection of a list comprehension (InvalidAggregation,
+ * `[x IN l | count(*)]`). The source list of the comprehension may aggregate.
+ */
 static int check_aggregate_placement(const ast_node *expr, char **error_message)
 {
     if (!expr) return 0;
@@ -1525,10 +1534,10 @@ static int validate_return_clause(cypher_return *ret, const var_type_ctx *vctx,
             cypher_return_item *item = (cypher_return_item *)ret->items->items[i];
             if (!item) continue;
             /* Patterns are not valid expressions in RETURN projection
-             * (Pattern1 [22]). The parser routes a bare pattern in
-             * expression context to AST_NODE_EXISTS_EXPR (pattern-type);
-             * Cypher 9 only permits that inside a WHERE / boolean
-             * context, not as a RETURN value. */
+             * (Pattern1 [22]). The parser routes a bare pattern in expression
+             * context to AST_NODE_EXISTS_EXPR (pattern-type). Cypher 9 only
+             * permits that inside a WHERE / boolean context, not as a RETURN
+             * value. */
             if (item->expr &&
                 (item->expr->type == AST_NODE_PATH ||
                  (item->expr->type == AST_NODE_EXISTS_EXPR &&
@@ -1605,7 +1614,7 @@ static int validate_with_clause(cypher_with *with, var_type_ctx *vctx_out,
                 return -1;
             }
             /* Every non-identifier expression in WITH must be aliased.
-             * `WITH a` is fine (carries the bare variable forward), but
+             * `WITH a` is fine (it carries the bare variable forward), but
              * `WITH a, count(*)` requires `count(*) AS c` (With4 [5]). */
             if (!item->alias && item->expr->type != AST_NODE_IDENTIFIER) {
                 /* An ambiguous ORDER BY is the error the TCK names first
@@ -1648,7 +1657,7 @@ static int validate_with_clause(cypher_with *with, var_type_ctx *vctx_out,
                 var_type at = type_of_literal_expr(item->expr);
                 /* a property is never a node or a relationship */
                 if (at == VTYPE_UNKNOWN && item->expr->type == AST_NODE_PROPERTY) {
-                    /* ... of a node or a relationship; a map can hold one */
+                    /* ... of a node or a relationship. A map can hold one */
                     ast_node *base = ((cypher_property *)item->expr)->expr;
                     if (base && base->type == AST_NODE_IDENTIFIER) {
                         var_type bt = vctx_lookup(vctx_out, ((cypher_identifier *)base)->name);
@@ -1675,11 +1684,11 @@ static int validate_match_clause(cypher_match *match, const var_type_ctx *vctx,
                                   char **error_message)
 {
     if (!match) return 0;
-    /* A path variable named as a node or a relationship inside its own
-     * path or in an earlier part of the MATCH (`MATCH p = (p)-->()`,
-     * `MATCH (p)-->(), p = ()-->()`, Match6 [23]/[24]), or a second path
-     * of that name. A later use is a VariableTypeConflict (Match1 [10]),
-     * reported where the pattern is transformed. */
+    /* A path variable named as a node or a relationship inside its own path
+     * or in an earlier part of the MATCH (`MATCH p = (p)-->()`,
+     * `MATCH (p)-->(), p = ()-->()`, Match6 [23]/[24]). A second path of that
+     * name is also caught here. A later use is a VariableTypeConflict (Match1
+     * [10]), reported where the pattern is transformed. */
     for (int i = 0; match->pattern && i < match->pattern->count; i++) {
         ast_node *pi = match->pattern->items[i];
         if (!pi || pi->type != AST_NODE_PATH || !((cypher_path *)pi)->var_name) continue;
@@ -1716,8 +1725,8 @@ already_bound:
     }
     if (match->where) {
         /* Pattern1 [11]: `MATCH (n) WHERE (n) RETURN n`. After paren
-         * stripping the WHERE expression is the bare identifier `n`,
-         * which is a Node — not a valid Boolean predicate. Raise
+         * stripping, the WHERE expression is the bare identifier `n`. It is a
+         * Node, which is not a valid Boolean predicate. Raise
          * InvalidArgumentType. */
         if (match->where->type == AST_NODE_IDENTIFIER) {
             cypher_identifier *id = (cypher_identifier *)match->where;
@@ -1791,10 +1800,10 @@ static void register_pattern_kinds(ast_list *patterns, var_type_ctx *vctx)
     }
 }
 
-/* Walk an expression looking for patterns (paths) used in a WHERE/predicate
+/* Walk an expression to find patterns (paths) used in a WHERE/predicate
  * context. Every variable inside such a pattern must already be bound in
- * `bound` — otherwise emit SyntaxError(UndefinedVariable). Pattern
- * existence checks aren't allowed to introduce fresh variables.
+ * `bound`. Otherwise emit SyntaxError(UndefinedVariable). Pattern existence
+ * checks are not allowed to introduce fresh variables.
  *
  * Anonymous elements (no variable name) are always allowed. */
 static int validate_where_pattern_vars(ast_node *expr, const name_set *bound,
@@ -1806,11 +1815,11 @@ static int validate_where_pattern_vars(ast_node *expr, const name_set *bound,
         /* The brace form EXISTS { (n:L) } is a subquery: a single node and
          * new variables are allowed there (GQLITE-T-0520). */
         if (ex->expr_type == EXISTS_TYPE_PATTERN && ex->expr.pattern && !ex->is_subquery) {
-            /* Pattern1 [11]: `WHERE (n)` — pattern predicate with a
+            /* Pattern1 [11]: `WHERE (n)` is a pattern predicate with a
              * single-node path (no relationships). openCypher requires
-             * pattern predicates to have at least one relationship;
-             * otherwise the predicate is meaningless ("does n exist?"
-             * but n is already bound by MATCH). Raise InvalidArgumentType. */
+             * pattern predicates to have at least one relationship. Otherwise
+             * the predicate is meaningless ("does n exist?" but n is already
+             * bound by MATCH). Raise InvalidArgumentType. */
             for (int i = 0; i < ex->expr.pattern->count; i++) {
                 ast_node *path_node = ex->expr.pattern->items[i];
                 if (path_node && path_node->type == AST_NODE_PATH) {
@@ -1831,7 +1840,7 @@ static int validate_where_pattern_vars(ast_node *expr, const name_set *bound,
                 }
             }
             /* The brace form `EXISTS { (n)-->(m) ... }` is an existential
-             * subquery — it MAY introduce fresh pattern variables (`m`), so
+             * subquery. It MAY introduce fresh pattern variables (`m`), so
              * skip the fresh-variable recursion for it. The paren
              * pattern-predicate form keeps the stricter rule. */
             if (!ex->is_subquery) {
@@ -1926,11 +1935,11 @@ static int validate_where_pattern_vars(ast_node *expr, const name_set *bound,
  * already in `bound`, emit a "VariableAlreadyBound" error.
  *
  * Re-binding rules per openCypher:
- *  - `CREATE (a)` (single-node path) where `a` is already bound → error.
- *  - `CREATE (a {prop:1})` or `CREATE (a:Label)` where `a` is bound → error.
- *  - `CREATE (a)-[:R]->(b)` where `a`/`b` are already bound → OK (reference).
- *  - `CREATE (a)-[r:T]->(b)` where `r` was already bound to a relationship
- *    variable → error.
+ *   - `CREATE (a)` (single-node path) where `a` is already bound: error.
+ *   - `CREATE (a {prop:1})` or `CREATE (a:Label)` where `a` is bound: error.
+ *   - `CREATE (a)-[:R]->(b)` where `a`/`b` are already bound: OK (reference).
+ *   - `CREATE (a)-[r:T]->(b)` where `r` was already bound to a relationship
+ *     variable: error.
  */
 /* CREATE and MERGE make the labels they name: `(n:A|B)` names no label to
  * make (GQLITE-T-0125). */
@@ -1976,8 +1985,8 @@ static int check_create_rebinds_ex(ast_list *patterns, const name_set *bound,
 {
     if (!patterns) return 0;
     /* Track variables introduced *within* this CREATE/MERGE that have
-     * labels/props, so a second occurrence with new labels/props on the
-     * same name (e.g. `CREATE (n:Foo), (n:Bar)`) raises an error too. */
+     * labels/props. A second occurrence with new labels/props on the same
+     * name (for example `CREATE (n:Foo), (n:Bar)`) then raises an error too. */
     name_set local_labeled; nset_init(&local_labeled);
     for (int i = 0; i < patterns->count; i++) {
         ast_node *node = patterns->items[i];
@@ -1986,7 +1995,7 @@ static int check_create_rebinds_ex(ast_list *patterns, const name_set *bound,
         if (!p->elements) continue;
 
         /* A path with a single NODE_PATTERN element is a "create this node"
-         * statement — re-binding the only var is always an error. */
+         * statement. To re-bind its only var is always an error. */
         bool single_node = (p->elements->count == 1 &&
                             p->elements->items[0] &&
                             p->elements->items[0]->type == AST_NODE_NODE_PATTERN);
@@ -2024,8 +2033,8 @@ static int check_create_rebinds_ex(ast_list *patterns, const name_set *bound,
                     return -1;
                 }
             }
-            /* Remember this var with labels/props so a later occurrence
-             * in this same pattern flags. */
+            /* Remember this var with labels/props, so a later occurrence in
+             * this same pattern is flagged. */
             if (has_labels || has_props || is_rel) nset_add(&local_labeled, var);
 
             if (!nset_contains(bound, var)) continue;
@@ -2039,7 +2048,7 @@ static int check_create_rebinds_ex(ast_list *patterns, const name_set *bound,
              *  - Re-binding a relationship variable: always error. */
             if (is_merge && !is_rel && !single_node && !has_labels && !has_props) continue;
             /* A relationship variable in CREATE always means "create this
-             * relationship" — re-binding is an error. */
+             * relationship", so to re-bind it is an error. */
             if (is_rel || single_node || has_labels || has_props) {
                 char buf[200];
                 snprintf(buf, sizeof(buf),
@@ -2054,9 +2063,9 @@ static int check_create_rebinds_ex(ast_list *patterns, const name_set *bound,
     return 0;
 }
 
-/* Walk an expression; if any AST_NODE_IDENTIFIER references a name
- * not in `bound`, emit a SyntaxError(UndefinedVariable). Used by
- * CREATE/MERGE property-map validation so things like
+/* Walk an expression. If any AST_NODE_IDENTIFIER references a name not in
+ * `bound`, emit a SyntaxError(UndefinedVariable). Used by CREATE/MERGE
+ * property-map validation, so things like
  *   CREATE (b {name: missing}) RETURN b
  * are rejected (the value `missing` is a reference, not a literal). */
 static int check_undef_in_expr(ast_node *expr, const name_set *bound,
@@ -2115,13 +2124,12 @@ static int check_undef_in_expr(ast_node *expr, const name_set *bound,
     }
 }
 
-/* Walk every property-map value in a CREATE/MERGE pattern checking for
- * identifier references that aren't bound. Per openCypher: variables
- * bound in an earlier path of the same CREATE are in scope for later
- * paths. We process paths in order and merge each path's bindings
- * into a local copy of `bound` before validating the next path —
- * forward references work, backward references don't. (With2 [1],
- * WithSkipLimit1 [1].) */
+/* Walk every property-map value in a CREATE/MERGE pattern and check for
+ * identifier references that are not bound. Per openCypher, variables bound
+ * in an earlier path of the same CREATE are in scope for later paths. We
+ * process paths in order and merge each path's bindings into a local copy of
+ * `bound` before we validate the next path. Forward references work. Backward
+ * references do not. (With2 [1], WithSkipLimit1 [1].) */
 static int validate_write_undef_in_props(ast_list *patterns, const name_set *bound,
                                          const char *kw, char **error_message)
 {
@@ -2227,11 +2235,11 @@ static int validate_write_no_null_props(ast_list *patterns, const char *kw,
     return 0;
 }
 
-/* CREATE / MERGE must use a single explicit relationship type, no
- * multi-type (`[:T1|T2]`), and no variable-length range. MATCH allows
- * all of those — this validator is only for writes. */
+/* CREATE / MERGE must use a single explicit relationship type, no multi-type
+ * (`[:T1|T2]`), and no variable-length range. MATCH allows all of those. This
+ * validator is only for writes. */
 /* T-0339 follow-up: a relationship variable may not be re-used within the
- * same MATCH pattern. `MATCH (a)-[r]->()-[r]->(a)` is a SyntaxError —
+ * same MATCH pattern. `MATCH (a)-[r]->()-[r]->(a)` is a SyntaxError,
  * "RelationshipUniquenessViolation" (Match3 [29]). Cross-clause re-use
  * (`MATCH …-[r]-… MATCH …-[r]-…`) is allowed (binding-then-reuse). */
 static int validate_rel_uniqueness_in_match(ast_list *patterns, char **error_message)
@@ -2284,11 +2292,11 @@ static int validate_write_rel_patterns(ast_list *patterns, const char *kw,
                           kw);
                 return -1;
             }
-            /* CREATE requires a single explicit direction.
-             * MERGE allows undirected `()-[:T]-()` per Cypher 9 spec —
-             * match in either direction, default to outgoing if a new
-             * rel must be created. Bidirectional `()<-[:T]->()` is
-             * still rejected for both. */
+            /* CREATE requires a single explicit direction. MERGE allows
+             * undirected `()-[:T]-()` per the Cypher 9 spec: match in either
+             * direction, and default to outgoing if a new rel must be
+             * created. Bidirectional `()<-[:T]->()` is still rejected for
+             * both. */
             bool undirected = (!rp->left_arrow && !rp->right_arrow);
             bool bidirectional = (rp->left_arrow && rp->right_arrow);
             if (bidirectional ||
@@ -2323,8 +2331,8 @@ static int validate_unwind_clause(cypher_unwind *uw, var_type_ctx *vctx_out,
 {
     if (!uw) return 0;
     if (uw->expr && validate_expr(uw->expr, error_message) < 0) return -1;
-    /* UNWIND [1,2,3] AS x — best-effort: if elements are uniform, register
-     * x with that type. Otherwise leave it Unknown. */
+    /* UNWIND [1,2,3] AS x, best effort: if elements are uniform, register x
+     * with that type. Otherwise leave it Unknown. */
     if (uw->alias && uw->expr && uw->expr->type == AST_NODE_LIST) {
         cypher_list *lst = (cypher_list *)uw->expr;
         var_type elem_t = VTYPE_UNKNOWN;
@@ -2364,9 +2372,9 @@ static int collect_branch_columns(cypher_query *q, ast_list **out_items)
     return 0;
 }
 
-/* Effective column name for a RETURN item: explicit alias if present,
- * else the rendered expression (bare identifier, property access, …).
- * Returns a temporary buffer pointer per call; not thread-safe. */
+/* Effective column name for a RETURN item: explicit alias if present, else
+ * the rendered expression (bare identifier, property access, …). Returns a
+ * temporary buffer pointer per call. Not thread-safe. */
 static const char *column_name_of(cypher_return_item *it)
 {
     if (!it) return NULL;
@@ -2402,7 +2410,7 @@ static int validate_union_recursive(cypher_union *u, bool *first_all_seen,
                   "SyntaxError: InvalidClauseComposition: cannot mix UNION and UNION ALL");
         return -1;
     }
-    /* Recurse left if it's another UNION; otherwise treat as query. */
+    /* Recurse left if it is another UNION. Otherwise treat it as a query. */
     if (u->left && u->left->type == AST_NODE_UNION) {
         if (validate_union_recursive((cypher_union *)u->left, first_all_seen,
                                      first_all, first_items, error_message) < 0)
@@ -2481,9 +2489,9 @@ static int union_branches(ast_node *n, cypher_query **out, int cap, int count)
 
 /* UNION matches the columns of its branches by name, not by position:
  * `RETURN 1 AS x, 2 AS y UNION RETURN 3 AS y, 2 AS x` (GQLITE-T-0537). SQL
- * matches by position, so the RETURN items of a later branch that has the
- * names of the first branch in another order are put in the order of the
- * first. A branch with other names is left for the validation to refuse. */
+ * matches by position. A later branch can have the names of the first branch
+ * in another order. Its RETURN items are then put in the order of the first.
+ * A branch with other names is left for the validation to refuse. */
 void cypher_union_align_columns(ast_node *root)
 {
     if (!root || root->type != AST_NODE_UNION) return;
@@ -2636,8 +2644,9 @@ static int validate_call_body(ast_node *body, const name_set *outer, char **erro
                 cypher_with *w = (cypher_with *)c;
                 if (i == 0) {
                     /* The leading WITH reads the outer scope. Neo4j takes
-                     * only bare variables here; GraphQLite also ran `WITH a
-                     * AS b` and `WITH a, a.x AS y`, so they stay valid. */
+                     * only bare variables here. GraphQLite also ran
+                     * `WITH a AS b` and `WITH a, a.x AS y`, so they stay
+                     * valid. */
                     if (w->pass_all || w->star_plus) {
                         nset_free(&scope);      /* every outer variable: not followed */
                         return 0;
@@ -2710,10 +2719,10 @@ static int validate_call_body(ast_node *body, const name_set *outer, char **erro
                             it->alias = strdup(((cypher_identifier *)base)->name);
                     }
                     /* No alias is asked for. Neo4j refuses an unaliased
-                     * expression here (NoExpressionAlias); openCypher has
-                     * no CALL { } and asks for aliases only in WITH, and
-                     * GraphQLite 1.0.0 ran `CALL { RETURN 5 }` with the
-                     * column `5` (decision on GQLITE-T-0539, 2026-11-22). */
+                     * expression here (NoExpressionAlias). openCypher has no
+                     * CALL { } and asks for aliases only in WITH. GraphQLite
+                     * 1.0.0 ran `CALL { RETURN 5 }` with the column `5`
+                     * (decision on GQLITE-T-0539, 2026-11-22). */
                     rc = check_undef_in_expr(it->expr, &scope, "RETURN", error_message);
                 }
                 break;
@@ -2751,7 +2760,7 @@ int transform_validate_query(cypher_query *query, char **error_message)
             }
             case AST_NODE_RETURN: {
                 cypher_return *r = (cypher_return *)clause;
-                /* A pattern expression may not bring in a variable; say so
+                /* A pattern expression may not bring in a variable. Say so
                  * before "not valid in RETURN" (GQLITE-T-0539). */
                 for (int ri = 0; rc == 0 && r->items && ri < r->items->count; ri++) {
                     cypher_return_item *it = (cypher_return_item *)r->items->items[ri];
@@ -2766,11 +2775,11 @@ int transform_validate_query(cypher_query *query, char **error_message)
                     rc = -1;
                     break;
                 }
-                /* RETURN * of a write query: the write handlers read the
-                 * items, which RETURN * leaves empty, so it returned only
-                 * the statistics or [] (GQLITE-T-0522). Expand it to the
-                 * variables in scope, in scope order as the read path does.
-                 * The outputs of CALL { } are not tracked, so not after one. */
+                /* RETURN * of a write query: the write handlers read the items,
+                 * which RETURN * leaves empty. It thus returned only the
+                 * statistics or [] (GQLITE-T-0522). Expand it to the variables
+                 * in scope, in scope order as the read path does. The outputs
+                 * of CALL { } are not tracked, so do not expand after one. */
                 if (r->return_all && !saw_call_subquery && query_writes(query)) {
                     ast_list *items = ast_list_create();
                     for (int bi = 0; items && bi < bound.count; bi++) {
@@ -2795,9 +2804,9 @@ int transform_validate_query(cypher_query *query, char **error_message)
             case AST_NODE_WITH: {
                 cypher_with *w = (cypher_with *)clause;
                 /* WITH *, items (GQLITE-T-0485): the bound variables, then
-                 * the items; an item's own name wins over a variable. The
-                 * outputs of CALL { } are not tracked here, so after one
-                 * the variables are not all known. */
+                 * the items. An item's own name wins over a variable. The
+                 * outputs of CALL { } are not tracked here, so after one the
+                 * variables are not all known. */
                 if (w->star_plus) {
                     if (saw_call_subquery) {
                         set_error(error_message,
@@ -2825,10 +2834,10 @@ int transform_validate_query(cypher_query *query, char **error_message)
                     w->star_plus = false;
                 }
                 rc = validate_with_clause(w, &vctx, error_message);
-                /* WITH projects a new scope: clear previously-bound names
-                 * and add only the names this WITH carries forward. Items
-                 * with an explicit alias use that alias; bare-identifier
-                 * items (e.g. 'WITH a') carry the variable's name. */
+                /* WITH projects a new scope: clear previously-bound names and
+                 * add only the names this WITH carries forward. Items with an
+                 * explicit alias use that alias. Bare-identifier items (for
+                 * example 'WITH a') carry the variable's name. */
                 if (rc == 0 && w->items) {
                     nset_free(&bound);
                     nset_init(&bound);
@@ -2851,17 +2860,17 @@ int transform_validate_query(cypher_query *query, char **error_message)
                 rc = validate_rel_uniqueness_in_match(m->pattern, error_message);
                 if (rc != 0) break;
                 /* Register the MATCH pattern's variable types BEFORE
-                 * validating its WHERE expression, so type-aware checks
-                 * (e.g. "WHERE n where n is a node") can see n's type. */
+                 * validating its WHERE expression, so type-aware checks (for
+                 * example "WHERE n where n is a node") can see n's type. */
                 rc = check_pattern_value_vars(m->pattern, &bound, &vctx, error_message);
                 if (rc != 0) break;
                 collect_pattern_names(m->pattern, &bound);
                 register_pattern_kinds(m->pattern, &vctx);
                 rc = validate_match_clause(m, &vctx, error_message);
-                /* WHERE patterns may not introduce fresh variables — every
-                 * var in a pattern predicate must already be bound. Run
-                 * after collect_pattern_names so the current MATCH's own
-                 * variables count as bound. */
+                /* WHERE patterns may not introduce fresh variables: every var
+                 * in a pattern predicate must already be bound. Run after
+                 * collect_pattern_names, so the current MATCH's own variables
+                 * count as bound. */
                 if (rc == 0 && m->where) {
                     rc = validate_where_pattern_vars(m->where, &bound, error_message);
                 }
@@ -2874,8 +2883,8 @@ int transform_validate_query(cypher_query *query, char **error_message)
                 break;
             }
             case AST_NODE_CALL_PROCEDURE: {
-                /* YIELD binds its outputs (GQLITE-T-0389); an in-query use
-                 * of an output needs YIELD, as in Cypher. */
+                /* YIELD binds its outputs (GQLITE-T-0389). An in-query use of
+                 * an output needs YIELD, as in Cypher. */
                 cypher_call_procedure *cp = (cypher_call_procedure *)clause;
                 for (int yi = 0; cp->yields && yi < cp->yields->count; yi++) {
                     cypher_return_item *y = (cypher_return_item *)cp->yields->items[yi];
@@ -2950,19 +2959,20 @@ int transform_validate_query(cypher_query *query, char **error_message)
                             if (pr->expr && check_undef_in_expr(pr->expr, &bound, "SET", error_message) < 0) { rc = -1; break; }
                         }
                         /* Pattern1 [24]: a pattern expression is not a valid
-                         * RHS in SET — recursive check (the pattern can be
-                         * nested inside function calls and property access). */
+                         * RHS in SET. The check is recursive, because the
+                         * pattern can be nested inside function calls and
+                         * property access. */
                         if (it->expr && expr_contains_path_pattern(it->expr)) {
                             set_error(error_message,
                                       "SyntaxError: UnexpectedSyntax: a path pattern is not a valid expression in SET");
                             rc = -1; break;
                         }
-                        /* A *property*-target SET (n.prop = value) rejects
-                         * a list-of-maps RHS (Set1 [10]) because the
-                         * storage layer can't represent it. Bulk SET on
-                         * a variable (SET n = {…}) is a different
-                         * shape — its property is a bare IDENTIFIER, not
-                         * AST_NODE_PROPERTY — so it's untouched here. */
+                        /* A *property*-target SET (n.prop = value) rejects a
+                         * list-of-maps RHS (Set1 [10]) because the storage
+                         * layer cannot represent it. Bulk SET on a variable
+                         * (SET n = {…}) is a different shape: its property is
+                         * a bare IDENTIFIER, not AST_NODE_PROPERTY. It is
+                         * therefore untouched here. */
                         if (it->expr && it->expr->type == AST_NODE_LIST &&
                             it->property && it->property->type == AST_NODE_PROPERTY) {
                             cypher_list *l = (cypher_list *)it->expr;
@@ -2984,31 +2994,32 @@ int transform_validate_query(cypher_query *query, char **error_message)
             }
             case AST_NODE_MERGE: {
                 cypher_merge *m = (cypher_merge *)clause;
-                /* MERGE shares the same re-binding rules as CREATE except
-                 * single-node and label/prop predicates on an already-bound
-                 * node are legal (matches the existing binding). */
+                /* MERGE shares the same re-binding rules as CREATE, with one
+                 * exception. Single-node and label/prop predicates on an
+                 * already-bound node are legal (matches the existing
+                 * binding). */
                 rc = check_no_label_alternatives(m->pattern, "MERGE", error_message);
                 if (rc == 0) rc = check_create_rebinds_ex(m->pattern, &bound, true, error_message);
                 if (rc == 0) rc = validate_write_rel_patterns(m->pattern, "MERGE", error_message);
                 if (rc == 0) rc = validate_write_undef_in_props(m->pattern, &bound, "MERGE", error_message);
                 /* MERGE rejects null property values at runtime per spec
-                 * (SemanticError: MergeReadOwnWrites) — Merge1 [17] /
-                 * Merge5 [29]. CREATE has different semantics (cluster
-                 * silently dropped them historically) so we only invoke
-                 * the check for MERGE. */
+                 * (SemanticError: MergeReadOwnWrites): Merge1 [17] / Merge5
+                 * [29]. CREATE has different semantics (cluster silently
+                 * dropped them historically), so we only invoke the check for
+                 * MERGE. */
                 if (rc == 0) rc = validate_write_no_null_props(m->pattern, "MERGE", error_message);
                 if (rc == 0) collect_pattern_names(m->pattern, &bound);
-                /* ON CREATE SET / ON MATCH SET reference variables that
-                 * must already be bound (either from earlier clauses or
-                 * by the MERGE pattern itself, which we just collected). */
+                /* ON CREATE SET / ON MATCH SET reference variables that must
+                 * already be bound. They are bound by earlier clauses or by
+                 * the MERGE pattern itself, which we just collected. */
                 if (rc == 0 && m->on_create) {
                     for (int si = 0; si < m->on_create->count; si++) {
                         cypher_set_item *it = (cypher_set_item *)m->on_create->items[si];
                         if (it && it->expr && check_undef_in_expr(it->expr, &bound, "ON CREATE SET", error_message) < 0) { rc = -1; break; }
                         if (rc < 0) break;
-                        /* Also: the SET target itself must reference a
-                         * bound variable (e.g. 'x.num = 1' where 'x' is
-                         * not in scope). */
+                        /* Also: the SET target itself must reference a bound
+                         * variable (for example, 'x.num = 1' where 'x' is not
+                         * in scope is an error). */
                         if (it && it->property && it->property->type == AST_NODE_PROPERTY) {
                             cypher_property *pr = (cypher_property *)it->property;
                             if (pr->expr && check_undef_in_expr(pr->expr, &bound, "ON CREATE SET", error_message) < 0) { rc = -1; break; }

@@ -130,11 +130,11 @@ typedef struct ast_list {
 typedef struct cypher_query {
     ast_node base;
     ast_list *clauses;  /* List of clauses */
-    bool explain;       /* EXPLAIN prefix - return SQL instead of executing */
-    bool profile;       /* PROFILE prefix - run, then return the plan, rows and time */
+    bool explain;       /* EXPLAIN prefix: return SQL instead of executing */
+    bool profile;       /* PROFILE prefix: run, then return the plan, rows and time */
 } cypher_query;
 
-/* UNION query - combines multiple queries */
+/* UNION query: combines multiple queries */
 typedef struct cypher_union {
     ast_node base;
     ast_node *left;     /* Left query (cypher_query or cypher_union) */
@@ -155,18 +155,18 @@ typedef struct cypher_match {
 typedef struct cypher_return {
     ast_node base;
     bool distinct;        /* RETURN DISTINCT */
-    bool return_all;      /* RETURN * - return all bound variables */
+    bool return_all;      /* RETURN *: return all bound variables */
     ast_list *items;      /* List of return items (NULL if return_all) */
     ast_list *order_by;   /* Optional ORDER BY */
     ast_node *skip;       /* Optional SKIP */
     ast_node *limit;      /* Optional LIMIT */
 } cypher_return;
 
-/* WITH clause - similar to RETURN but creates new variable scope */
+/* WITH clause: similar to RETURN but creates new variable scope */
 typedef struct cypher_with {
     ast_node base;
     bool distinct;        /* WITH DISTINCT */
-    bool pass_all;        /* WITH * - pass all variables through */
+    bool pass_all;        /* WITH *: pass all variables through */
     bool star_plus;       /* WITH *, items: the validator adds the bound
                            * variables to items (GQLITE-T-0485) */
     ast_list *items;      /* List of projection items (NULL if pass_all) */
@@ -176,14 +176,14 @@ typedef struct cypher_with {
     ast_node *where;      /* Optional WHERE (applied after projection) */
 } cypher_with;
 
-/* UNWIND clause - expands list into rows */
+/* UNWIND clause: expands a list into rows */
 typedef struct cypher_unwind {
     ast_node base;
-    ast_node *expr;       /* Expression producing the list (list literal, property, etc.) */
+    ast_node *expr;       /* Expression producing the list (list literal, property and so on) */
     char *alias;          /* Variable name for each element (AS alias) */
 } cypher_unwind;
 
-/* FOREACH clause - iterate and update */
+/* FOREACH clause: iterate and update */
 typedef struct cypher_foreach {
     ast_node base;
     char *variable;       /* Iteration variable name */
@@ -201,13 +201,13 @@ typedef struct cypher_call_subquery {
 typedef struct cypher_call_procedure {
     ast_node base;
     char *name;           /* procedure name, dots kept (`db.labels`) */
-    ast_list *args;       /* argument expressions; NULL when written without parentheses */
-    ast_list *yields;     /* return items: an identifier (the output) and its alias; NULL for none / YIELD * */
+    ast_list *args;       /* argument expressions (NULL when written without parentheses) */
+    ast_list *yields;     /* return items: an identifier (the output) and its alias (NULL for none / YIELD *) */
     bool yield_all;       /* YIELD * */
     ast_node *where;      /* YIELD ... WHERE */
 } cypher_call_procedure;
 
-/* LOAD CSV clause - import data from CSV files */
+/* LOAD CSV clause: import data from CSV files */
 typedef struct cypher_load_csv {
     ast_node base;
     char *file_path;      /* Path to CSV file */
@@ -236,7 +236,7 @@ typedef struct cypher_set {
     ast_list *items;      /* List of set items */
 } cypher_set;
 
-/* SET item (e.g., n.prop = value) */
+/* SET item (for example, n.prop = value) */
 typedef struct cypher_set_item {
     ast_node base;
     ast_node *property;   /* Property to set (n.prop) or variable (n) for bulk SET */
@@ -251,7 +251,7 @@ typedef struct cypher_delete {
     bool detach;          /* TRUE for DETACH DELETE, FALSE for regular DELETE */
 } cypher_delete;
 
-/* DELETE item (e.g., n or r) */
+/* DELETE item (for example, n or r) */
 typedef struct cypher_delete_item {
     ast_node base;
     char *variable;       /* Variable name to delete (NULL for an expression) */
@@ -264,7 +264,7 @@ typedef struct cypher_remove {
     ast_list *items;      /* List of remove items (properties or labels) */
 } cypher_remove;
 
-/* REMOVE item - can be property (n.prop) or label (n:Label) */
+/* REMOVE item: can be property (n.prop) or label (n:Label) */
 typedef struct cypher_remove_item {
     ast_node base;
     ast_node *target;     /* Property access (n.prop) or label expr (n:Label) */
@@ -295,10 +295,10 @@ typedef struct cypher_order_by_item {
 typedef struct cypher_node_pattern {
     ast_node base;
     char *variable;       /* Variable name (optional) */
-    ast_list *labels;     /* List of node labels (optional) - supports :A:B:C syntax */
+    ast_list *labels;     /* List of node labels (optional). Supports :A:B:C syntax */
     ast_node *properties; /* Property map (optional) */
     ast_list *label_alternatives; /* `:A|B|C`: the node has one of these labels
-                                   * (string literals; labels is NULL then) */
+                                   * (string literals, and labels is NULL then) */
     ast_node *where;      /* (n WHERE expr): set by the parser only until the
                            * clause takes it into its own WHERE (GQLITE-T-0538) */
 } cypher_node_pattern;
@@ -307,7 +307,7 @@ typedef struct cypher_node_pattern {
 typedef struct cypher_rel_pattern {
     ast_node base;
     char *variable;       /* Variable name (optional) */
-    char *type;           /* Single relationship type (optional) - deprecated, use types */
+    char *type;           /* Single relationship type (optional). Deprecated: use types */
     ast_list *types;      /* List of relationship types (optional) for [:TYPE1|TYPE2] syntax */
     ast_node *properties; /* Property map (optional) */
     bool left_arrow;      /* <- direction */
@@ -326,8 +326,8 @@ typedef struct cypher_varlen_range {
 /* Path type for shortest path queries */
 typedef enum {
     PATH_TYPE_NORMAL,       /* Regular path matching */
-    PATH_TYPE_SHORTEST,     /* shortestPath() - single shortest path */
-    PATH_TYPE_ALL_SHORTEST  /* allShortestPaths() - all paths of minimum length */
+    PATH_TYPE_SHORTEST,     /* shortestPath(): single shortest path */
+    PATH_TYPE_ALL_SHORTEST  /* allShortestPaths(): all paths of minimum length */
 } path_type;
 
 /* Path pattern */
@@ -398,7 +398,7 @@ typedef struct cypher_null_check {
 /* Binary operation: expr OP expr */
 typedef struct cypher_binary_op {
     ast_node base;
-    binary_op_type op_type;  /* Operation type (AND, OR, EQ, etc.) */
+    binary_op_type op_type;  /* Operation type (AND, OR, EQ and so on) */
     ast_node *left;          /* Left expression */
     ast_node *right;         /* Right expression */
 } cypher_binary_op;
@@ -416,9 +416,9 @@ typedef struct cypher_exists_expr {
     ast_node base;
     exists_expr_type expr_type;  /* Pattern or property */
     union {
-        ast_list *pattern;       /* For EXISTS((pattern)) - list of path elements */
-        ast_node *property;      /* For EXISTS(property) - property access expression */
-        ast_node *query;         /* For EXISTS { <single query> } - a cypher_query */
+        ast_list *pattern;       /* For EXISTS((pattern)): list of path elements */
+        ast_node *property;      /* For EXISTS(property): property access expression */
+        ast_node *query;         /* For EXISTS { <single query> }: a cypher_query */
     } expr;
     ast_node *where_clause;      /* Optional inner WHERE for brace form
                                   * EXISTS { (n)-->(m) WHERE <expr> } (NULL otherwise) */
@@ -433,7 +433,7 @@ typedef struct cypher_exists_expr {
 typedef struct cypher_list_predicate {
     ast_node base;
     list_predicate_type pred_type;   /* ALL, ANY, NONE, or SINGLE */
-    char *variable;                   /* Iteration variable (e.g., 'x') */
+    char *variable;                   /* Iteration variable (for example, 'x') */
     ast_node *list_expr;             /* List expression to iterate */
     ast_node *predicate;             /* WHERE predicate */
 } cypher_list_predicate;
@@ -443,7 +443,7 @@ typedef struct cypher_reduce_expr {
     ast_node base;
     char *accumulator;               /* Accumulator variable name */
     ast_node *initial_value;         /* Initial accumulator value */
-    char *variable;                  /* Iteration variable (e.g., 'x') */
+    char *variable;                  /* Iteration variable (for example, 'x') */
     ast_node *list_expr;             /* List expression to iterate */
     ast_node *expression;            /* Expression using acc and x */
 } cypher_reduce_expr;

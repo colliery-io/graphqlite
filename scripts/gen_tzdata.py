@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Generate src/backend/runtime/gql_tzdata.c: UTC offset transitions of the
-named time zones GraphQLite resolves, from the IANA time zone database
-(public domain) through Python's zoneinfo.
+named time zones that GraphQLite resolves. The source is the IANA time zone
+database (public domain), read through Python's zoneinfo.
 
 Usage: python3 scripts/gen_tzdata.py > src/backend/runtime/gql_tzdata.c
 

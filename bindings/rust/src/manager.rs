@@ -1,6 +1,6 @@
 //! Multi-graph management for GraphQLite.
 //!
-//! The `GraphManager` struct provides management of multiple graph databases
+//! The `GraphManager` struct manages multiple graph databases
 //! in a directory, with cross-graph query support via ATTACH.
 
 use crate::{Connection, CypherResult, Error, Graph, Result};
@@ -10,8 +10,7 @@ use std::path::{Path, PathBuf};
 
 /// Manager for multiple graph databases in a directory.
 ///
-/// Provides ergonomic multi-graph management using separate SQLite files
-/// per graph, with cross-graph query support via ATTACH.
+/// Each graph is a separate SQLite file. Cross-graph queries use ATTACH.
 ///
 /// # Example
 ///
@@ -64,10 +63,10 @@ impl GraphManager {
 
     /// Get the file path for a graph, validating the name first.
     ///
-    /// Graph names are plain identifiers (`^[A-Za-z_][A-Za-z0-9_]*$`): they
+    /// Graph names are plain identifiers (`^[A-Za-z_][A-Za-z0-9_]*$`). They
     /// become both a file name under `base_path` and the schema name in
-    /// `ATTACH DATABASE ... AS name`. The resolved path is additionally
-    /// required to stay directly inside `base_path` (GitHub #111).
+    /// `ATTACH DATABASE ... AS name`. The resolved path must also
+    /// stay directly inside `base_path` (GitHub #111).
     fn graph_path(&self, name: &str) -> Result<PathBuf> {
         if !crate::utils::is_identifier(name) {
             return Err(Error::InvalidGraphName(name.to_string()));
@@ -157,7 +156,7 @@ impl GraphManager {
     ///
     /// # Errors
     ///
-    /// Returns an error if the graph doesn't exist.
+    /// Returns an error if the graph does not exist.
     pub fn open_graph(&mut self, name: &str) -> Result<&Graph> {
         // Return cached graph if already open
         if self.open_graphs.contains_key(name) {
@@ -178,7 +177,7 @@ impl GraphManager {
         Ok(self.open_graphs.get(name).unwrap())
     }
 
-    /// Open a graph, creating it if it doesn't exist.
+    /// Open a graph, creating it if it does not exist.
     ///
     /// # Arguments
     ///
@@ -212,7 +211,7 @@ impl GraphManager {
     ///
     /// # Errors
     ///
-    /// Returns an error if the graph doesn't exist.
+    /// Returns an error if the graph does not exist.
     pub fn drop(&mut self, name: &str) -> Result<()> {
         let path = self.graph_path(name)?;
         if !path.exists() {
@@ -242,9 +241,9 @@ impl GraphManager {
     /// Execute a cross-graph Cypher query.
     ///
     /// Uses the FROM clause syntax to query across multiple graphs. Every
-    /// graph named in a FROM clause must be listed in `graph_names` so it can
-    /// be attached to the coordinator connection; the binding does not parse
-    /// the query to discover them.
+    /// graph named in a FROM clause must be listed in `graph_names`, so that
+    /// it can be attached to the coordinator connection. The binding does not
+    /// parse the query to discover them.
     ///
     /// # Arguments
     ///
@@ -315,7 +314,7 @@ impl GraphManager {
 
     /// Execute a raw SQL query across attached graphs.
     ///
-    /// For power users who need direct SQL access to cross-graph data.
+    /// For users who need direct SQL access to cross-graph data.
     ///
     /// # Arguments
     ///

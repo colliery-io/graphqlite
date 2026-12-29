@@ -1,7 +1,7 @@
 """
 Analyze the HotpotQA graph structure.
 
-Shows community detection and graph statistics to demonstrate
+Shows community detection and graph statistics, to demonstrate
 why graph structure matters for multi-hop reasoning.
 """
 

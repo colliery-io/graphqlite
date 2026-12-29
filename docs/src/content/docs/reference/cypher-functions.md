@@ -2,7 +2,7 @@
 title: Cypher Functions
 ---
 
-Every function available in GraphQLite Cypher queries, organized by category.
+This page lists every function available in GraphQLite Cypher queries, by category.
 
 ---
 
@@ -57,8 +57,8 @@ RETURN left('abcdef', 3)          -- 'abc'
 | `e()` | Float | Euler's number (2.718…) |
 | `pi()` | Float | Pi (3.141…) |
 | `rand()` | Float | Random float in [0, 1) |
-| `toInteger(val)` | Integer | Convert to integer; `null` on failure |
-| `toFloat(val)` | Float | Convert to float; `null` on failure |
+| `toInteger(val)` | Integer | Convert to integer (`null` on failure) |
+| `toFloat(val)` | Float | Convert to float (`null` on failure) |
 
 **Examples**
 
@@ -78,9 +78,9 @@ RETURN rand()           -- e.g. 0.7341...
 | `sin(n)` | Float | Sine (radians) |
 | `cos(n)` | Float | Cosine (radians) |
 | `tan(n)` | Float | Tangent (radians) |
-| `asin(n)` | Float | Arcsine; result in radians |
-| `acos(n)` | Float | Arccosine; result in radians |
-| `atan(n)` | Float | Arctangent; result in radians |
+| `asin(n)` | Float | Arcsine, result in radians |
+| `acos(n)` | Float | Arccosine, result in radians |
+| `atan(n)` | Float | Arctangent, result in radians |
 | `atan2(y, x)` | Float | Two-argument arctangent |
 | `degrees(n)` | Float | Radians to degrees |
 | `radians(n)` | Float | Degrees to radians |
@@ -106,9 +106,9 @@ RETURN atan2(1.0, 1.0) -- 0.7853...
 | Signature | Returns | Description |
 |-----------|---------|-------------|
 | `size(list)` | Integer | Number of elements |
-| `head(list)` | Any | First element; `null` if empty |
-| `tail(list)` | List | All elements except the first; empty list if input has 0 or 1 elements |
-| `last(list)` | Any | Last element; `null` if empty |
+| `head(list)` | Any | First element (`null` if empty) |
+| `tail(list)` | List | All elements except the first (an empty list if the input has 0 or 1 elements) |
+| `last(list)` | Any | Last element (`null` if empty) |
 | `range(start, end)` | List\<Integer\> | Inclusive integer range with step 1 |
 | `range(start, end, step)` | List\<Integer\> | Inclusive integer range with given step |
 | | | A null `start`, `end` or `step` gives null (Neo4j raises a TypeError) |
@@ -187,14 +187,14 @@ MATCH p = (a)-[*]->(b) RETURN length(p), nodes(p)
 
 | Signature | Returns | Description |
 |-----------|---------|-------------|
-| `toString(val)` | String | Convert to string; error on unconvertible types |
-| `toInteger(val)` | Integer | Convert to integer; error on unconvertible types |
-| `toFloat(val)` | Float | Convert to float; error on unconvertible types |
-| `toBoolean(val)` | Boolean | Convert to boolean; error on unconvertible types |
-| `toStringOrNull(val)` | String \| null | Convert to string; `null` on failure |
-| `toIntegerOrNull(val)` | Integer \| null | Convert to integer; `null` on failure |
-| `toFloatOrNull(val)` | Float \| null | Convert to float; `null` on failure |
-| `toBooleanOrNull(val)` | Boolean \| null | Convert to boolean; `null` on failure |
+| `toString(val)` | String | Convert to string (error on unconvertible types) |
+| `toInteger(val)` | Integer | Convert to integer (error on unconvertible types) |
+| `toFloat(val)` | Float | Convert to float (error on unconvertible types) |
+| `toBoolean(val)` | Boolean | Convert to boolean (error on unconvertible types) |
+| `toStringOrNull(val)` | String \| null | Convert to string (`null` on failure) |
+| `toIntegerOrNull(val)` | Integer \| null | Convert to integer (`null` on failure) |
+| `toFloatOrNull(val)` | Float \| null | Convert to float (`null` on failure) |
+| `toBooleanOrNull(val)` | Boolean \| null | Convert to boolean (`null` on failure) |
 | `valueType(val)` | String | Returns a string naming the Cypher type: `"INTEGER"`, `"FLOAT"`, `"STRING"`, `"BOOLEAN"`, `"NULL"`, `"LIST"`, `"MAP"`, `"NODE"`, `"RELATIONSHIP"`, `"PATH"` |
 
 **Examples**
@@ -216,7 +216,7 @@ RETURN toBoolean('true')       -- true
 | `time({hour, minute, second})` | Time | Construct a time |
 | `datetime({year, month, day, hour, minute, second})` | DateTime | Construct a datetime |
 | `localdatetime({year, month, day, hour, minute, second})` | LocalDateTime | Construct a local datetime (no timezone) |
-| `duration({days, hours, minutes, seconds})` | Duration | Construct a duration; all fields optional |
+| `duration({days, hours, minutes, seconds})` | Duration | Construct a duration (all fields are optional) |
 | `datetime.fromepoch(seconds)` | DateTime | DateTime from Unix epoch seconds |
 | `datetime.fromepochmillis(ms)` | DateTime | DateTime from Unix epoch milliseconds |
 | `duration.inDays(d1, d2)` | Duration | Duration between two dates in days |
@@ -265,9 +265,9 @@ RETURN point.withinBBox(
 |-----------|---------|-------------|
 | `exists(expr)` | Boolean | `true` if the property or pattern exists and is not `null` |
 | `exists{pattern}` | Boolean | `true` if the pattern matches at least one result (full pattern syntax) |
-| `COUNT { pattern }` | Integer | Number of matches of the pattern, with an optional `WHERE`; `COUNT { MATCH ... }` counts the rows of the subquery |
-| `coalesce(v1, v2, ...)` | Any | First non-null argument; `null` if all arguments are `null` |
-| `nullIf(v1, v2)` | Any \| null | Returns `null` if `v1 = v2`; otherwise returns `v1` |
+| `COUNT { pattern }` | Integer | Number of matches of the pattern, with an optional `WHERE`. `COUNT { MATCH ... }` counts the rows of the subquery |
+| `coalesce(v1, v2, ...)` | Any | First non-null argument (`null` if all arguments are `null`) |
+| `nullIf(v1, v2)` | Any \| null | Returns `null` if `v1 = v2`, otherwise returns `v1` |
 
 **Examples**
 
@@ -306,7 +306,7 @@ CASE
 END
 ```
 
-`ELSE` is optional; omitting it returns `null` for unmatched rows.
+`ELSE` is optional. Without it, unmatched rows return `null`.
 
 **Examples**
 
@@ -332,7 +332,7 @@ END AS ageGroup
 
 ## Graph Algorithm Functions
 
-Called inside Cypher queries using `CALL` syntax or inline. See [Graph Algorithms](../algorithms/) for full parameter and return type documentation.
+Call these functions inside Cypher queries, with the `CALL` syntax or inline. For full parameter and return type documentation, see [Graph Algorithms](../algorithms/).
 
 | Signature | Description |
 |-----------|-------------|

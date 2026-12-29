@@ -47,18 +47,18 @@ static void replace_all_in(char **field, const char *from, const char *to)
 
 /* T-0370: snapshot the pipeline before a write.
  *
- * A SET that follows WITH/UNWIND is executed as pre-exec DML, and the
- * trailing RETURN is a separate statement that re-evaluates the pipeline's
- * CTEs AFTER the write. Any value computed before the SET — `WITH a,
- * a.name AS old SET a.name = 'x' RETURN old`, or the `collect(a)` entity
- * snapshots in List12 [1]/[2] — therefore saw the post-write state.
+ * A SET that follows WITH/UNWIND is executed as pre-exec DML. The trailing
+ * RETURN is a separate statement that re-evaluates the pipeline's CTEs AFTER
+ * the write. Any value computed before the SET therefore saw the post-write
+ * state. Examples are `WITH a, a.name AS old SET a.name = 'x' RETURN
+ * old`, or the `collect(a)` entity snapshots in List12 [1]/[2].
  *
- * When the pipeline at the SET is exactly one CTE (`FROM _with_N` /
- * `FROM _unwind_N`, no joins, no pending ORDER/LIMIT/GROUP), materialize
- * it into a temp table as the first pre-exec statement, point the builder
- * and every variable at that table, and let the DML and the RETURN both
- * read the frozen rows. cypher_transform_query defers the final prepare
- * so the table exists when the SELECT is compiled. */
+ * The snapshot applies when the pipeline at the SET is exactly one CTE
+ * (`FROM _with_N` / `FROM _unwind_N`, no joins, no pending ORDER/LIMIT/GROUP).
+ * Materialize it into a temp table as the first pre-exec statement, and point
+ * the builder and every variable at that table. The DML and the RETURN then
+ * both read the frozen rows. cypher_transform_query defers the final prepare,
+ * so that the table exists when the SELECT is compiled. */
 static int set_snapshot_pipeline(cypher_transform_context *ctx)
 {
     sql_builder *b = ctx->unified_builder;
@@ -83,8 +83,8 @@ static int set_snapshot_pipeline(cypher_transform_context *ctx)
     sql_raw(b, "DROP TABLE IF EXISTS temp.%s; CREATE TEMP TABLE %s AS SELECT * FROM %s", snap, snap, from);
     if (where && where[0]) sql_raw(b, " WHERE %s", where);
 
-    /* Rebind every variable from `<cte>.` to `<snap>.` — aliases are either
-     * a plain column ref (`_with_0.n`) or an expression over one
+    /* Rebind every variable from `<cte>.` to `<snap>.`. An alias is either a
+     * plain column ref (`_with_0.n`) or an expression over one
      * (`json_extract(_unwind_0.value, '$.id')`). */
     char from_dot[48], snap_dot[48];
     snprintf(from_dot, sizeof(from_dot), "%s.", from);
@@ -120,9 +120,9 @@ int transform_set_clause(cypher_transform_context *ctx, cypher_set *set)
         ctx->query_type = QUERY_TYPE_MIXED;
     }
 
-    /* T-0370: only a property SET is split into pre-exec DML (it emits
-     * INSERT OR REPLACE); a label-only SET stays in the legacy compound,
-     * where a snapshot table would never be created. */
+    /* T-0370: only a property SET is split into pre-exec DML (it emits INSERT
+     * OR REPLACE). A label-only SET stays in the legacy compound, where a
+     * snapshot table would never be created. */
     bool has_property_item = false;
     for (int i = 0; set->items && i < set->items->count; i++) {
         cypher_set_item *item = (cypher_set_item*)set->items->items[i];
@@ -150,7 +150,7 @@ int transform_set_clause(cypher_transform_context *ctx, cypher_set *set)
     return 0;
 }
 
-/* Transform a single SET item (e.g., n.prop = value or n:Label) */
+/* Transform a single SET item (for example n.prop = value or n:Label) */
 static int transform_set_item(cypher_transform_context *ctx, cypher_set_item *item)
 {
     CYPHER_DEBUG("Transforming SET item");
@@ -214,11 +214,11 @@ static int transform_set_item(cypher_transform_context *ctx, cypher_set_item *it
     return generate_property_update(ctx, var_id->name, prop->property_name, item->expr);
 }
 
-/* T-0370: the id expression for a SET target. A variable bound by MATCH has
- * a table alias (`n` -> `n.id`); a post-WITH / post-UNWIND entity has
- * alias_is_id set and its "alias" already IS the id expression (e.g.
- * `_with_0.n` or `json_extract(_unwind_0.value, '$.id')`), so appending
- * `.id` produced `no such column` / syntax errors (List12 [1]/[2]). */
+/* T-0370: the id expression for a SET target. A variable bound by MATCH has a
+ * table alias (`n` -> `n.id`). A post-WITH / post-UNWIND entity has alias_is_id
+ * set, and its "alias" already IS the id expression (for example `_with_0.n` or
+ * `json_extract(_unwind_0.value, '$.id')`). Appending `.id` to that produced
+ * `no such column` / syntax errors (List12 [1]/[2]). */
 static const char *set_entity_id_expr(cypher_transform_context *ctx, const char *variable,
                                       const char *table_alias, char *buf, size_t buflen)
 {
@@ -236,8 +236,8 @@ static int generate_property_update(cypher_transform_context *ctx,
     
     /* Check if variable is bound (from a previous MATCH) */
     if (!transform_var_is_bound(ctx->var_ctx, variable)) {
-        /* For now, assume the variable exists - in a real implementation
-         * we'd need to handle unbound variables properly */
+        /* For now, assume that the variable exists. A real implementation would
+         * need to handle unbound variables properly. */
         CYPHER_DEBUG("Warning: Variable %s not bound, assuming it exists", variable);
     }
     
@@ -258,12 +258,12 @@ static int generate_property_update(cypher_transform_context *ctx,
     
     /* GQLITE-T-0406: the value's type decides its table, at run time. The
      * value, the entity id and a type tag are staged in one pass over the
-     * MATCH (so a WHERE on the property being set is read once, before the
-     * write), then each row goes to the table of its type and is removed
-     * from the others. A null removes the property. The tag comes from the
+     * MATCH, so a WHERE on the property being set is read once, before the
+     * write. Then each row goes to the table of its type and is removed from
+     * the others. A null removes the property. The tag comes from the
      * expression's shape when that is enough (literal, comparison, list or
-     * map), else from _gql_typetag, which reads the boolean and JSON
-     * subtypes. Before, every expression that was not a literal was stored
+     * map). Otherwise it comes from _gql_typetag, which reads the boolean and
+     * JSON subtypes. Before, every expression that was not a literal was stored
      * as text, booleans too. */
     bool is_edge = transform_var_is_edge(ctx->var_ctx, variable);
     const char *entity_col = is_edge ? "edge_id" : "node_id";
@@ -299,9 +299,9 @@ static int generate_property_update(cypher_transform_context *ctx,
     if (!dbuf_is_empty(&ctx->unified_builder->raw_output)) {
         sql_raw(ctx->unified_builder, "; ");
     }
-    /* T-0370: a key first seen in this SET has no property_keys row yet;
-     * the specialized MATCH+SET executor registers keys itself, the
-     * generic transform path (SET after WITH/UNWIND) did not. */
+    /* T-0370: a key first seen in this SET has no property_keys row yet. The
+     * specialized MATCH+SET executor registers keys itself, but the generic
+     * transform path (SET after WITH/UNWIND) did not. */
     sql_raw(ctx->unified_builder,
         "CREATE TEMP TABLE IF NOT EXISTS _gql_set_stage (eid INTEGER, v, t TEXT); "
         "DELETE FROM temp._gql_set_stage; "
@@ -325,7 +325,8 @@ static int generate_property_update(cypher_transform_context *ctx,
             sql_raw(ctx->unified_builder, " WHERE %s", where_str);
         }
     } else {
-        /* Fallback for non-builder mode - shouldn't happen after migration */
+        /* Fallback for non-builder mode. This should not happen after
+         * migration. */
         sql_raw(ctx->unified_builder, " FROM nodes AS %s", table_alias);
     }
     /* _gql_typetag gives no tag for null: a null removes the property. */
@@ -389,7 +390,7 @@ static int generate_bulk_property_update(cypher_transform_context *ctx,
             }
             sql_raw(ctx->unified_builder, "DELETE FROM %s WHERE %s = ", tables[i], entity_col);
 
-            /* Get entity ID — use subquery from unified builder */
+            /* Get the entity ID with a subquery from the unified builder */
             if (ctx->unified_builder && !dbuf_is_empty(&ctx->unified_builder->from)) {
                 sql_raw(ctx->unified_builder, "(SELECT %s FROM %s", id_expr, dbuf_get(&ctx->unified_builder->from));
                 if (!dbuf_is_empty(&ctx->unified_builder->joins)) {
@@ -411,7 +412,8 @@ static int generate_bulk_property_update(cypher_transform_context *ctx,
             cypher_map_pair *pair = (cypher_map_pair*)map->pairs->items[i];
             if (!pair || !pair->key || !pair->value) continue;
 
-            /* Use generate_property_update for each pair — it handles type routing */
+            /* Use generate_property_update for each pair, because it handles
+             * type routing */
             if (generate_property_update(ctx, variable, pair->key, pair->value) < 0) {
                 return -1;
             }
@@ -428,7 +430,8 @@ static int generate_label_add(cypher_transform_context *ctx,
 {
     CYPHER_DEBUG("Generating label add for %s:%s", variable, label_name);
     
-    /* Get the table alias for the variable - if it doesn't exist, this is an error */
+    /* Get the table alias for the variable. If it does not exist, this is an
+     * error. */
     const char *table_alias = transform_var_get_alias(ctx->var_ctx, variable);
     if (!table_alias) {
         ctx->has_error = true;

@@ -1,5 +1,5 @@
 -- ========================================================================
--- Test 139: SET += a $map with a null value; UNWIND of any expression
+-- Test 139: SET += a $map with a null value, and UNWIND of any expression
 --           (GQLITE-T-0508)
 -- ========================================================================
 -- PURPOSE: SET n += $m kept a property that m sets to null (the literal

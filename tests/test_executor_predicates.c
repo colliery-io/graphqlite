@@ -196,7 +196,7 @@ static void test_starts_with_function(void)
     }
 }
 
-/* Test startsWith function - negative case */
+/* Test startsWith function: negative case */
 static void test_starts_with_function_false(void)
 {
     const char *query = "RETURN startsWith('Hello World', 'World') AS result";
@@ -242,7 +242,7 @@ static void test_contains_function(void)
     }
 }
 
-/* Test contains function - negative case */
+/* Test contains function: negative case */
 static void test_contains_function_false(void)
 {
     const char *query = "RETURN contains('Hello World', 'xyz') AS result";
@@ -521,7 +521,7 @@ static void test_in_list_predicate(void)
     }
 }
 
-/* Test IN list predicate - no match */
+/* Test IN list predicate: no match */
 static void test_in_list_no_match(void)
 {
     const char *query = "MATCH (p:Person) WHERE p.name IN ['Unknown', 'Nobody'] RETURN p.name AS name";

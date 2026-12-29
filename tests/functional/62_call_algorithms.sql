@@ -2,8 +2,8 @@
 -- Test 62: CALL algo(...) YIELD ... (GQLITE-T-0389)
 -- ========================================================================
 -- PURPOSE: the graph algorithms as procedures: one row per result object,
---          YIELD selects and renames, YIELD ... WHERE filters, clauses can
---          follow; RETURN algo() AS x names the column.
+--          YIELD selects and renames, YIELD ... WHERE filters, and clauses
+--          can follow. RETURN algo() AS x names the column.
 -- NOTE:    Assertions are hard: _assert has CHECK (ok = 1), so under
 --          `sqlite3 -bail` any failed expectation aborts the run.
 -- ========================================================================

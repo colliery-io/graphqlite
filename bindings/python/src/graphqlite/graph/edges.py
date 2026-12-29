@@ -67,14 +67,14 @@ class EdgesMixin(BaseMixin):
         Create or update an edge between two nodes.
 
         Without edge_id: if an edge of the same type already exists, its
-        properties are updated (merge semantics -- existing properties not in
-        edge_data are preserved). If no edge of that type exists, a new one is
-        created.
+        properties are updated. These are merge semantics: existing properties
+        not in edge_data are preserved. If no edge of that type exists, a new
+        one is created.
 
         With edge_id: the edge is matched/merged on that caller-assigned id
         (stored as an ``id`` property on the relationship) instead of on the
         (source, target, rel_type) triple. Repeated calls with the same
-        edge_id update that edge in place; different edge_ids create distinct
+        edge_id update that edge in place. Different edge_ids create distinct
         parallel edges between the same two nodes with the same type.
 
         Both source and target nodes must exist.

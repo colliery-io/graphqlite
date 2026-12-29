@@ -15,7 +15,7 @@
 /* Test database handle */
 static sqlite3 *test_db = NULL;
 
-/* Setup function - create test database */
+/* Setup function: create test database */
 static int setup_executor_relationships_suite(void)
 {
     /* Create in-memory database for testing */
@@ -355,10 +355,10 @@ static void test_long_path_pattern(void)
     }
 }
 
-/* Test relationships with no type — openCypher classifies this as
+/* Test relationships with no type. openCypher classifies this as
  * SyntaxError (NoSingleRelationshipType). Previously we accepted it
- * and defaulted to a "RELATED" type, but the E9 work brings us in line
- * with the spec / TCK. */
+ * and defaulted to a "RELATED" type, but the E9 work follows
+ * the spec / TCK. */
 static void test_relationship_no_type(void)
 {
     cypher_executor *executor = cypher_executor_create(test_db);

@@ -18,7 +18,7 @@ SELECT '=== Setup: Creating test graph ===' as section;
 --   A -> B, A -> C
 --   B -> C
 --   C -> A
---   D -> C (D is a "dangling" node - only outgoing)
+--   D -> C (D is a "dangling" node: only outgoing)
 --
 -- Expected PageRank order: C > A > B > D
 -- C receives links from everyone

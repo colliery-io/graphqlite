@@ -26,7 +26,7 @@
  * Transform a LOAD CSV clause to SQL.
  *
  * LOAD CSV is complex because:
- * 1. SQLite doesn't have built-in CSV file reading
+ * 1. SQLite does not have built-in CSV file reading
  * 2. We need to either use a virtual table or file I/O extension
  * 3. The row variable type differs based on WITH HEADERS
  *

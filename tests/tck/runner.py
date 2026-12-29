@@ -41,7 +41,7 @@ class ScenarioOutcome:
 class _ProcedureFixture:
     """A test.* procedure declared via Gherkin's
     `And there exists a procedure name(args) :: (yields):` step.
-    `arg_names`/`yield_names` are the column names; `rows` is the
+    `arg_names`/`yield_names` are the column names. `rows` is the
     fixture table (parsed values) the runner serves when the
     scenario's CALL hits the procedure. """
     name: str
@@ -66,7 +66,7 @@ class _State:
 _STEP_PATTERNS: list[tuple[re.Pattern[str], str]] = [
     (re.compile(r"^an empty graph$"), "given_empty_graph"),
     # "any graph": the scenario does not depend on the graph. Each scenario
-    # starts from an empty graph already; resetting here wiped a
+    # starts from an empty graph already. Resetting here wiped a
     # Background's setup (Neo4j acceptance features, GQLITE-T-0501).
     (re.compile(r"^any graph$"), "given_any_graph"),
     (re.compile(r"^the (?P<name>[\w-]+) graph$"), "given_named_graph"),
@@ -76,7 +76,7 @@ _STEP_PATTERNS: list[tuple[re.Pattern[str], str]] = [
     (re.compile(r"^executing control query$"), "executing_query"),
     (re.compile(r"^the result should be, in order$"), "result_ordered"),
     (re.compile(r"^the result should be, in any order$"), "result_any_order"),
-    # openCypher TCK ships a variant where the row order doesn't matter
+    # openCypher TCK ships a variant where the row order does not matter
     # AND list-valued cells compare as multisets (used in DISTINCT/aggregation
     # scenarios where the order of returned list elements is unspecified).
     (re.compile(r"^the result should be \(ignoring element order for lists\)$"),
@@ -169,7 +169,7 @@ def _run_scenario(feature_file: str, sc: Scenario, backend: Backend) -> Scenario
         verdict = "pass"
 
     # The stored graph must be consistent after every scenario that passed
-    # (GQLITE-T-0525); the extension backend checks it.
+    # (GQLITE-T-0525). The extension backend checks it.
     check = getattr(backend, "storage_problems", None)
     if verdict == "pass" and check is not None:
         problems = check()
@@ -256,9 +256,9 @@ def _h_parameters(step, state, backend, m):
     if not step.table:
         raise _Mismatch("missing table for 'parameters are'")
     # Two-column tables in `parameters are` are always name/value rows in the
-    # TCK corpus — there's no header row. Treat every row as data and try to
-    # parse_value() the second column; fall back to literal string on parse
-    # error.
+    # TCK corpus: there is no header row. Treat every row as data and try to
+    # parse_value() the second column. On a parse error, use the literal
+    # string.
     params: dict[str, Any] = {}
     for row in step.table:
         if len(row) < 2:
@@ -274,18 +274,18 @@ def _h_executing_query(step, state, backend, m):
         raise _Mismatch("missing docstring for 'executing query'")
     # T-0252: intercept plain `CALL <procedure>(...)` against registered
     # test.* fixtures. If the procedure is declared in this scenario,
-    # synthesize the QueryResult from the fixture rows; otherwise fall
+    # synthesize the QueryResult from the fixture rows. Otherwise fall
     # through to the backend.
     before = _graph_state(backend)
     intercepted = _maybe_call_procedure(step.docstring, state)
     if intercepted is not None:
         state.last_result = intercepted
     else:
-        # T-0252 follow-on: when a registered no-yield procedure is
-        # embedded inside a query (e.g. `MATCH (n) CALL test.doNothing()
-        # RETURN n`), strip the CALL invocation so the backend processes
-        # the remaining query. The procedure has no rows/columns to
-        # contribute by design.
+        # T-0252 follow-on: a registered no-yield procedure can be
+        # embedded inside a query (for example `MATCH (n) CALL
+        # test.doNothing() RETURN n`). Strip the CALL invocation, so the
+        # backend processes the remaining query. The procedure has no
+        # rows/columns to contribute by design.
         rewritten = _strip_embedded_noyield_call(step.docstring, state)
         rewritten = _rewrite_embedded_yield_calls(rewritten, state)
         state.last_result = (_embedded_call_error(step.docstring, state)
@@ -293,8 +293,8 @@ def _h_executing_query(step, state, backend, m):
     after = _graph_state(backend) if before is not None else None
     state.side_effects = _diff_side_effects(before, after) if after is not None else None
     # Record backend-side trouble so the runner can decide between fail and error
-    # at the Then-step. We don't raise here — TCK has scenarios that *expect* an
-    # error, and the verdict is decided by the matching Then-step.
+    # at the Then-step. We do not raise here: TCK has scenarios that *expect* an
+    # error, and the matching Then-step decides the verdict.
 
 
 _SIDE_EFFECT_KEYS = ("+nodes", "-nodes", "+relationships", "-relationships",
@@ -446,8 +446,8 @@ def _h_procedure_declared(step, state, backend, m):
     fixture = _ProcedureFixture(name=name, arg_names=arg_names, yield_names=yield_names,
                                 arg_types=_split_signature_types(m.group("args")))
     if step.table:
-        # The first row is the column header (matches arg/yield names);
-        # remaining rows are fixture data. parse_value each cell so types
+        # The first row is the column header (matches arg/yield names).
+        # Remaining rows are fixture data. parse_value each cell so types
         # land in QueryResult-compatible shape.
         header = step.table[0] if step.table else []
         for row in step.table[1:]:
@@ -459,7 +459,7 @@ def _h_procedure_declared(step, state, backend, m):
                     parsed.append(cell)
             fixture.rows.append(parsed)
         # Tolerate header being absent (single-column tables sometimes
-        # only have data); leave header validation to comparators.
+        # only have data). Leave header validation to comparators.
         (void := header)  # noqa: B018 — referenced for clarity
     state.procedures[name] = fixture
 
@@ -467,15 +467,15 @@ def _h_procedure_declared(step, state, backend, m):
 def _maybe_call_procedure(query: str, state) -> QueryResult | None:
     """If query is a CALL <proc>(...) [YIELD ...] [RETURN ...] against
     a registered test.* procedure, synthesize a QueryResult from the
-    fixture rows. Returns None when the query isn't a procedure call
-    we can serve, leaving backend.execute to handle the general path.
+    fixture rows. Returns None when the query is not a procedure call
+    we can serve. Then backend.execute handles the general path.
 
-    Argument-based filtering: when CALL passes explicit args (e.g.
+    Argument-based filtering: when CALL passes explicit args (for example
     `test.my.proc('Stefan', 1)`), only fixture rows where the arg
     columns match are returned. """
     q = query.strip().rstrip(";").strip()
     # Pattern: CALL name(args) [YIELD yields] [WITH with_cols] [RETURN return_cols]
-    # The WITH renames flow through yield → with → return.
+    # The WITH renames flow through yield, then with, then return.
     m = re.match(
         r"^CALL\s+(?P<name>[\w.]+)\s*(?:\((?P<args>[^)]*)\))?\s*"
         r"(?:YIELD\s+(?P<yields>[\w*,\s]+?))?\s*"
@@ -498,9 +498,9 @@ def _maybe_call_procedure(query: str, state) -> QueryResult | None:
             return QueryResult(error="SyntaxError",
                                error_message="UndefinedVariable: an in-query CALL must YIELD its outputs")
         return None
-    # T-0252: CALL <proc> YIELD * RETURN ... is in-query YIELD * which
+    # T-0252: CALL <proc> YIELD * RETURN ... is in-query YIELD *, which
     # the Cypher spec disallows (UnexpectedSyntax). Fall through.
-    # (Standalone CALL YIELD * is OK — handled when rets is absent.)
+    # (Standalone CALL YIELD * is OK: handled when rets is absent.)
     if m.group("yields") and m.group("yields").strip() == "*" and m.group("rets"):
         return QueryResult(error="SyntaxError",
                            error_message="UnexpectedSyntax: YIELD * is only allowed in a standalone CALL")
@@ -565,9 +565,9 @@ def _maybe_call_procedure(query: str, state) -> QueryResult | None:
     rets_clause = m.group("rets")
     yield_clause = m.group("yields")
     yield_alias_map: dict[str, str] = {}
-    # T-0252: detect duplicate YIELD destination names. Cypher spec
-    # treats this as VariableAlreadyBound — fall through to backend
-    # so the expected SyntaxError surfaces. Call5 [5]/[6].
+    # T-0252: detect duplicate YIELD destination names. The Cypher spec
+    # treats this as VariableAlreadyBound. Fall through to the backend,
+    # so that the expected SyntaxError surfaces. Call5 [5]/[6].
     if yield_clause and yield_clause.strip() != "*":
         seen_dst: set[str] = set()
         for item in [c.strip() for c in yield_clause.split(",") if c.strip()]:
@@ -585,13 +585,13 @@ def _maybe_call_procedure(query: str, state) -> QueryResult | None:
             else:
                 yield_alias_map[item] = item
     else:
-        # Bare YIELD * or no YIELD → identity map to all declared yields.
+        # Bare YIELD * or no YIELD: identity map to all declared yields.
         for n in fixture.yield_names:
             yield_alias_map[n] = n
 
     # WITH renames build a second alias map on top of YIELD's.
-    # E.g. `YIELD out WITH out AS a` → final map for `a` resolves via
-    # yield_alias_map[out] to fixture column out.
+    # For example, with `YIELD out WITH out AS a` the final map for `a` resolves
+    # via yield_alias_map[out] to fixture column out.
     withs_clause = m.group("withs")
     with_alias_map: dict[str, str] = {}
     if withs_clause:
@@ -611,7 +611,7 @@ def _maybe_call_procedure(query: str, state) -> QueryResult | None:
     if rets_clause:
         rets_clause = rets_clause.strip()
         if rets_clause == "*":
-            # RETURN * → project all in-scope vars (from WITH if present,
+            # RETURN *: project all in-scope vars (from WITH if present,
             # else from YIELD).
             wanted = list(with_alias_map.keys()) if with_alias_map else list(yield_alias_map.keys())
         else:
@@ -642,13 +642,13 @@ def _maybe_call_procedure(query: str, state) -> QueryResult | None:
                     break
             if not match:
                 continue
-        # Skip rows entirely when there are no yields (e.g. doNothing).
+        # Skip rows entirely when there are no yields (for example doNothing).
         if not wanted:
             continue
         projected = []
         for col in wanted:
             # Resolve through with_alias_map → yield_alias_map → fixture
-            # column. Each level may rename; chained lookup walks the
+            # column. Each level may rename. Chained lookup walks the
             # final src column name.
             src = resolve_col(col)
             try:
@@ -754,13 +754,13 @@ def _compare_result_table(result: QueryResult | None, table: list[list[str]] | N
     if result is None:
         raise _Mismatch("no result captured")
     if result.error:
-        # Backend raised/crashed where the scenario expected a result table —
-        # surface as a BackendError so the outcome is `error`, not `fail`.
+        # Backend raised/crashed where the scenario expected a result table.
+        # Surface as a BackendError so the outcome is `error`, not `fail`.
         raise _BackendErrorAtThen(result.error, result.error_message or "")
     headers = table[0]
     expected_rows = [[parse_value(c) for c in row] for row in table[1:]]
     # Align actual columns to the TCK header order by name. cypher()'s JSON
-    # output preserves user-named columns but not user-declared order; if the
+    # output preserves user-named columns but not user-declared order. If the
     # backend reports headers, reorder cells so cell[i] matches header[i].
     actual_rows = result.rows
     # The columns must be the expected ones, by name. A result with no rows
@@ -772,8 +772,8 @@ def _compare_result_table(result: QueryResult | None, table: list[list[str]] | N
             index_map = [result.headers.index(h) for h in headers]
             actual_rows = [[row[i] for i in index_map] for row in actual_rows]
         except ValueError:
-            # Header name mismatch — fall through with positional comparison
-            # so the mismatch is surfaced via _Mismatch, not silently masked.
+            # Header name mismatch: fall through with positional comparison,
+            # so _Mismatch reports the mismatch and nothing hides it.
             pass
     if len(actual_rows) != len(expected_rows):
         raise _Mismatch(

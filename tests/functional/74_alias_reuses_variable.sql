@@ -2,7 +2,7 @@
 -- Test 74: a RETURN alias that reuses a variable name (GQLITE-T-0434, #151)
 -- ========================================================================
 -- PURPOSE: the implicit GROUP BY was translated after the RETURN aliases
---          were registered, so `RETURN d.id AS d, count(r)` grouped by the
+--          were registered. So `RETURN d.id AS d, count(r)` grouped by the
 --          output column d (one row), and `RETURN a.id AS k, count(a) AS a`
 --          grouped by COUNT ("misuse of aggregate"). Found by a user (#151)
 --          and the metamorphic harness.

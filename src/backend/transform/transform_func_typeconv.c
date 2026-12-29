@@ -26,12 +26,12 @@ static int transform_tostring_with(cypher_transform_context *ctx, cypher_functio
         return -1;
     }
 
-    /* Special-case boolean expressions: SQLite can't tell a boolean
-     * apart from integer 0/1 at SQL level, so `_gql_to_string_strict(true)`
-     * returns "1". Detect the AST shapes that *must* produce a boolean
-     * (literal true/false, NOT, AND/OR/XOR, comparison ops) and emit a
-     * pre-JSON-encoded string so the JSON formatter's "starts with [, {, \""
-     * fast-path passes it through verbatim. */
+    /* Special-case boolean expressions. SQLite cannot tell a boolean apart from
+     * integer 0/1 at SQL level, so `_gql_to_string_strict(true)` returns "1".
+     * Detect the AST shapes that *must* produce a boolean (literal true/false,
+     * NOT, AND/OR/XOR, comparison ops). Emit a pre-JSON-encoded string for
+     * them, so that the JSON formatter's "starts with [, {, \"" fast-path
+     * passes it through verbatim. */
     ast_node *arg = func_call->args->items[0];
     bool is_bool_ast = false;
     if (arg) {
@@ -58,12 +58,12 @@ static int transform_tostring_with(cypher_transform_context *ctx, cypher_functio
         }
     }
     if (is_bool_ast) {
-        /* Boolean → text "true"/"false". Emit a plain CASE WHEN — the
-         * result has no boolean subtype, so the JSON renderer correctly
-         * quotes it. This used to be wrapped as ('"' || … || '"') so
-         * the renderer's "starts with quote" fast-path passed it through,
-         * but with M13 the subtype-based renderer no longer needs the
-         * hack — strings without the boolean subtype are already
+        /* Convert a boolean to text "true"/"false". Emit a plain CASE WHEN. The
+         * result has no boolean subtype, so the JSON renderer correctly quotes
+         * it. Before M13, this was wrapped as ('"' || … || '"') so that the
+         * renderer's "starts with quote" fast-path passed it through. The
+         * subtype-based renderer of M13 no longer needs that workaround,
+         * because strings without the boolean subtype are already
          * quoted/escaped. */
         append_sql(ctx, "(CASE WHEN ");
         if (transform_expression(ctx, arg) < 0) return -1;

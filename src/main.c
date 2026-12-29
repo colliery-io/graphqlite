@@ -268,7 +268,7 @@ static int run_interactive(cypher_executor *executor, sqlite3 *db, bool verbose)
         }
 
         if (!fgets(line, sizeof(line), stdin)) {
-            /* EOF - execute any pending statement */
+            /* EOF: execute any pending statement */
             if (in_statement && strlen(query) > 0) {
                 char *trimmed = trim_semicolon(query);
                 if (trimmed && strlen(trimmed) > 0) {

@@ -19,22 +19,21 @@
 #include "parser/cypher_debug.h"
 
 /*
- * The unrolled steps below drop the rank of nodes without out-edges. With
- * teleport and that rank going to the same nodes, the leaky iteration
- * converges to the PageRank vector times a constant, so dividing by the
- * total gives the PageRank scores (#125). Computing the dangling total at
- * each step instead reads the previous step twice, and SQLite inlines a
- * CTE once per reference, so the SQL doubles at each step.
+ * The unrolled steps below drop the rank of nodes without out-edges. When
+ * teleport and that rank go to the same nodes, the leaky iteration converges to
+ * the PageRank vector times a constant. Dividing by the total thus gives the
+ * PageRank scores (#125). Computing the dangling total at each step instead
+ * reads the previous step twice. SQLite inlines a CTE once per reference, so
+ * the SQL doubles at each step.
  */
 #define PAGERANK_NORMALIZED_SCORE "score / NULLIF(SUM(score) OVER (), 0)"
 
 /*
  * PageRank Algorithm
  *
- * Computes PageRank scores using iterative power method.
- * Uses unrolled iterations via nested CTEs since SQLite's recursive CTEs
- * don't support batch operations where each iteration depends on ALL
- * previous iteration values.
+ * Computes PageRank scores with the iterative power method. It unrolls the
+ * iterations into nested CTEs. SQLite's recursive CTEs do not support batch
+ * operations where each iteration depends on ALL previous iteration values.
  *
  * Formula: PR(n) = (1-d)/N + d * SUM(PR(m)/out_degree(m))
  *          for all nodes m linking to n
@@ -109,9 +108,10 @@ int transform_pagerank_function(cypher_transform_context *ctx, cypher_function_c
 
     ctx->cte_count++;
 
-    /* Return JSON array of {node_id, score} objects ordered by score descending.
-     * The steps leak the rank of nodes without out-edges; normalizing gives
-     * the same vector as spreading that rank to every node (#125). */
+    /* Return JSON array of {node_id, score} objects ordered by score
+     * descending. The steps leak the rank of nodes without out-edges.
+     * Normalizing gives the same vector as spreading that rank to every node
+     * (#125). */
     append_sql(ctx, "json((SELECT json_group_array(json_object('node_id', node_id, 'score', score)) "
                "FROM (SELECT node_id, " PAGERANK_NORMALIZED_SCORE " AS score FROM %s_pr%d ORDER BY score DESC)))",
                cte_base, iterations);
@@ -216,9 +216,9 @@ int transform_top_pagerank_function(cypher_transform_context *ctx, cypher_functi
 }
 
 /*
- * personalizedPageRank(seed_nodes) - PageRank biased toward seed nodes
+ * personalizedPageRank(seed_nodes): PageRank biased toward seed nodes
  *
- * Usage: personalizedPageRank('[1,2,3]') - seed node IDs as JSON array
+ * Usage: personalizedPageRank('[1,2,3]') (seed node IDs as a JSON array)
  * Or: personalizedPageRank('[1,2,3]', damping, iterations)
  *
  * Difference from regular PageRank:

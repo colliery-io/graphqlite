@@ -1,6 +1,6 @@
 # LLM-powered GraphRAG with HotpotQA
 
-A GraphRAG demo using the HotpotQA multi-hop reasoning dataset, demonstrating how graph structure improves context retrieval for complex questions.
+This GraphRAG demo uses the HotpotQA multi-hop reasoning dataset. It shows how graph structure improves context retrieval for complex questions.
 
 Uses:
 - **GraphQLite** - Graph storage with Cypher queries and graph algorithms
@@ -10,12 +10,12 @@ Uses:
 
 ## Why GraphRAG?
 
-Traditional RAG uses only vector similarity to find relevant documents. But multi-hop questions require connecting information across documents.
+Traditional RAG uses only vector similarity to find relevant documents. But a multi-hop question needs information from more than one document.
 
 **Example:** "Were Scott Derrickson and Ed Wood of the same nationality?"
 
 - Vector search finds "Ed Wood" but may miss "Scott Derrickson"
-- Graph traversal via COOCCURS edges discovers the connection
+- Graph traversal along COOCCURS edges finds the connection
 - Community detection finds topically related articles
 
 ## Data Flow
@@ -79,23 +79,23 @@ JSON Dataset → Parse Examples → Collect Articles → Generate Embeddings →
 ```
 
 **Stage 1: Parse & Deduplicate**
-Extracts ~7,400 multi-hop questions with their context paragraphs. Deduplicates Wikipedia articles (many questions share articles), reducing to ~66K unique articles.
+This stage extracts ~7,400 multi-hop questions with their context paragraphs. It deduplicates the Wikipedia articles, because many questions share articles. The result is ~66K unique articles.
 
 **Stage 2: Embedding Generation**
-Uses Sentence Transformers (all-MiniLM-L6-v2) with batch processing for fast vectorization. Embeddings are normalized for cosine similarity.
+This stage uses Sentence Transformers (all-MiniLM-L6-v2) with batch processing for fast vectorization. Embeddings are normalized for cosine similarity.
 
 **Stage 3: Graph Construction**
-Creates the knowledge graph with Article and Question nodes, then establishes relationships:
+This stage creates the knowledge graph with Article and Question nodes. Then it creates the relationships:
 - `HAS_CONTEXT`: Links questions to their supporting articles
 - `COOCCURS`: Links articles that appear together in question contexts (enables multi-hop traversal)
 
-The `COOCCURS` edges are key for GraphRAG - they capture the multi-hop reasoning paths required by HotpotQA questions.
+The `COOCCURS` edges are important for GraphRAG. They hold the multi-hop reasoning paths that HotpotQA questions need.
 
 ## Commands
 
 ### ingest.py - Load HotpotQA
 
-Downloads and ingests the HotpotQA dev distractor set:
+This script downloads and ingests the HotpotQA dev distractor set:
 
 ```bash
 uv run python ingest.py                # Full dataset (~7400 questions, 66K articles)
@@ -103,7 +103,7 @@ uv run python ingest.py --limit 500    # Smaller subset for testing
 uv run python ingest.py --db custom.db # Custom database path
 ```
 
-Creates:
+It creates:
 - **Article nodes** with text + embeddings
 - **Question nodes** with metadata
 - **HAS_CONTEXT edges** linking questions to their context articles
@@ -137,17 +137,17 @@ uv run python analyze.py   # Show community detection and graph stats
 ## Retrieval Methods
 
 ### 1. Vector Search (Step 1)
-Finds articles with embeddings similar to the question using sqlite-vec.
+This step uses sqlite-vec to find articles with embeddings similar to the question.
 
 ### 2. Graph Traversal (Step 2)
-For each seed article, traverses COOCCURS edges to find related articles:
+For each seed article, this step traverses COOCCURS edges to find related articles:
 ```cypher
 MATCH (a {id: 'article:Ed_Wood'})-[:COOCCURS]-(b:Article)
 RETURN b.id, b.title, b.text LIMIT 5
 ```
 
 ### 3. Community Detection (Step 3)
-Uses Louvain algorithm to find topic clusters, then retrieves other articles in the same community as seed articles.
+This step uses the Louvain algorithm to find topic clusters. Then it retrieves other articles in the same community as the seed articles.
 
 ## Files
 

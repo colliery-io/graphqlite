@@ -46,8 +46,8 @@ jobs:
 
     runs-on: ${{ matrix.os }}
 
-    # Temporarily non-blocking for Windows pending GQLITE-T-0205 — the
-    # GH-Actions Windows runner's MSYS2/MinGW SQLite regressed julianday('now')
+    # Temporarily non-blocking for Windows pending GQLITE-T-0205. The
+    # GH-Actions Windows runner's MSYS2/MinGW SQLite regressed julianday('now'),
     # so test_*_timestamp* Rust integration tests fail. Other OS builds still
     # produce artifacts and the release proceeds.
     continue-on-error: ${{ matrix.os == 'windows-latest' }}
@@ -186,7 +186,7 @@ jobs:
           name: ${{ matrix.cli-artifact-name }}
           path: build/${{ matrix.cli-artifact-name }}
 
-      # Rust integration tests last so their failure doesn't block artifact
+      # Rust integration tests run last, so their failure does not block artifact
       # upload. Windows test_*_timestamp* failures are tracked in GQLITE-T-0205
       # and are intentionally non-fatal via continue-on-error at job level.
       - name: Test Rust bindings

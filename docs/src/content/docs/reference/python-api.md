@@ -19,7 +19,7 @@ Open a new SQLite connection with GraphQLite loaded.
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
 | `database` | str | `":memory:"` | SQLite database path or `":memory:"` |
-| `extension_path` | str \| None | `None` | Path to the `.dylib`/`.so`/`.dll`; auto-detected if `None` |
+| `extension_path` | str \| None | `None` | Path to the `.dylib`/`.so`/`.dll` (auto-detected if `None`) |
 
 Returns: `Connection`
 
@@ -36,7 +36,7 @@ Wrap an existing `sqlite3.Connection` with GraphQLite loaded into it.
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
 | `conn` | `sqlite3.Connection` | required | An open SQLite connection |
-| `extension_path` | str \| None | `None` | Path to extension; auto-detected if `None` |
+| `extension_path` | str \| None | `None` | Path to extension (auto-detected if `None`) |
 
 Returns: `Connection`
 
@@ -48,12 +48,12 @@ Returns: `Connection`
 graphqlite.load(conn, entry_point=None) -> None
 ```
 
-Load the GraphQLite extension into `conn` without wrapping. Useful when you want to keep a plain `sqlite3.Connection`.
+Load the GraphQLite extension into `conn` without wrapping it. Use this function when you want to keep a plain `sqlite3.Connection`.
 
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
 | `conn` | `sqlite3.Connection` | required | Connection to load into |
-| `entry_point` | str \| None | `None` | Extension entry point symbol; auto-detected if `None` |
+| `entry_point` | str \| None | `None` | Extension entry point symbol (auto-detected if `None`) |
 
 ---
 
@@ -63,7 +63,7 @@ Load the GraphQLite extension into `conn` without wrapping. Useful when you want
 graphqlite.loadable_path() -> str
 ```
 
-Return the filesystem path of the bundled extension library. Use to pass to `conn.load_extension()` manually.
+Return the filesystem path of the bundled extension library. You can pass it to `conn.load_extension()` manually.
 
 ---
 
@@ -82,11 +82,11 @@ Execute a Cypher query.
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
 | `query` | str | required | Cypher query string |
-| `params` | dict \| None | `None` | Parameter map; values substituted for `$name` placeholders |
+| `params` | dict \| None | `None` | Parameter map (GraphQLite substitutes the values for `$name` placeholders) |
 
 Returns: `CypherResult`
 
-Raises: `CypherError` (a subclass of `sqlite3.Error`) on parse, validation or execution failure; see [`CypherError`](#cyphererror).
+Raises: `CypherError` (a subclass of `sqlite3.Error`) on parse, validation or execution failure. See [`CypherError`](#cyphererror).
 
 **Example**
 
@@ -105,10 +105,10 @@ conn.iter_rows(query: str, params=None) -> Iterator[dict]
 ```
 
 Stream a Cypher query's rows through the `cypher_rows` virtual table (see
-the SQL interface reference). Yields one dict per row as SQLite steps the
-result, with the same keys and value shapes `Connection.cypher` produces, so
-peak memory is one row and the consumer can stop early. A write query
-without `RETURN` yields one dict of modification counts.
+the SQL interface reference). The method yields one dict per row as SQLite steps
+the result. The keys and value shapes are the same as those that
+`Connection.cypher` produces. Thus peak memory is one row, and the consumer can
+stop early. A write query without `RETURN` yields one dict of modification counts.
 
 Raises: `CypherError` (a subclass of `sqlite3.Error`) on parse, validation or execution failure.
 
@@ -128,16 +128,19 @@ conn.validate(query: str) -> ValidationResult
 ```
 
 Validate a Cypher query without executing it. The query goes through the
-scanner, the grammar and the same compile-time semantic pass `cypher()` runs
-before transform; the graph is never read or written, so validating a
-`CREATE` creates nothing. Errors that only surface during transform or
-execution (an unknown variable, for example) are not detected.
+scanner, the grammar and the same compile-time semantic pass that `cypher()`
+runs before transform. This method never reads or writes the graph, so when you
+validate a `CREATE`, it creates nothing. It does not detect errors that occur
+only during transform or execution (an unknown variable, for example).
 
-Returns: `ValidationResult`, truthy when the query is valid. When it is not,
-`diagnostic` holds a `Diagnostic` with `code` (`PARSE_ERROR` for scanner and
-grammar failures, `VALIDATION_ERROR` for static semantic violations such as
-`RETURN NOT 1`), `message`, and the 1-based `line` and `column` of the
-offending token for parse errors (`None` otherwise).
+Returns: `ValidationResult`, truthy when the query is valid. When it is not
+valid, `diagnostic` holds a `Diagnostic` with these fields:
+
+- `code`: `PARSE_ERROR` for scanner and grammar failures, or `VALIDATION_ERROR`
+  for static semantic violations such as `RETURN NOT 1`
+- `message`
+- `line` and `column`: for parse errors, the 1-based location of the token that
+  caused the error (`None` otherwise)
 
 **Example**
 
@@ -207,10 +210,10 @@ The underlying `sqlite3.Connection` object.
 class CypherError(sqlite3.Error)
 ```
 
-Raised by `Connection.cypher`, `Connection.iter_rows` and everything built on
-them when the extension rejects a query. It subclasses `sqlite3.Error`, so
-existing `except sqlite3.Error` handlers keep working, and adds the fields of
-the extension's structured error object:
+`Connection.cypher`, `Connection.iter_rows` and everything built on them raise
+this error when the extension rejects a query. It is a subclass of
+`sqlite3.Error`, so existing `except sqlite3.Error` handlers continue to work.
+It adds the fields of the extension's structured error object:
 
 | Attribute | Type | Description |
 |-----------|------|-------------|
@@ -229,7 +232,7 @@ except graphqlite.CypherError as e:
 
 ## `ValidationResult` and `Diagnostic`
 
-Frozen dataclasses returned by `Connection.validate` / `Graph.validate`.
+`Connection.validate` and `Graph.validate` return these frozen dataclasses.
 
 ```python
 @dataclass(frozen=True)
@@ -252,7 +255,7 @@ class ValidationResult:
 
 ## `CypherResult`
 
-Returned by `Connection.cypher()`. Represents the result set of a Cypher query.
+`Connection.cypher()` returns this object. It represents the result set of a Cypher query.
 
 ### Properties
 
@@ -266,7 +269,7 @@ Returned by `Connection.cypher()`. Represents the result set of a Cypher query.
 |--------|-----------|-------------|
 | `len` | `len(result) -> int` | Number of rows |
 | `iter` | `for row in result` | Iterate rows as `dict` |
-| `index` | `result[i]` | Access row by 0-based index; returns `dict` |
+| `index` | `result[i]` | Access a row by 0-based index (returns `dict`) |
 | `to_list` | `result.to_list() -> list[dict]` | Return all rows as a list of dicts |
 
 **Example**
@@ -284,7 +287,7 @@ rows = result.to_list()    # list of dicts
 
 ## `Graph`
 
-High-level graph API built on top of `Connection`. Manages a single named graph in a SQLite database.
+`Graph` is a high-level graph API built on `Connection`. It manages a single named graph in a SQLite database.
 
 ### Constructor
 
@@ -296,7 +299,7 @@ graphqlite.graph(db_path=":memory:", extension_path=None) -> Graph
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
 | `db_path` | str | `":memory:"` | SQLite database path |
-| `extension_path` | str \| None | `None` | Path to extension; auto-detected if `None` |
+| `extension_path` | str \| None | `None` | Path to extension (auto-detected if `None`) |
 
 ---
 
@@ -352,9 +355,9 @@ Return all nodes. If `label` is given, filter to that label only.
 graph.upsert_edge(source: str, target: str, props: dict, rel_type: str = "RELATED") -> int
 ```
 
-Insert or update an edge from `source` to `target` of type `rel_type`. Returns internal edge ID.
+Insert or update an edge from `source` to `target` of type `rel_type`. Returns the internal edge ID.
 
-**Note**: Uses merge semantics — existing properties not included in `props` are preserved, not removed.
+**Note**: This method uses merge semantics. It keeps existing properties that are not in `props`.
 
 #### `Graph.get_edge`
 
@@ -406,7 +409,7 @@ Total degree (in + out) of the node.
 graph.get_neighbors(id: str) -> list[dict]
 ```
 
-Return nodes connected to `id` in either direction (undirected — includes both incoming and outgoing edges).
+Return nodes connected to `id` in either direction (undirected, both incoming and outgoing edges).
 
 #### `Graph.get_node_edges`
 
@@ -474,7 +477,7 @@ Validate a Cypher query without executing it. See [`Connection.validate`](#conne
 graph.load_graph() -> dict
 ```
 
-Load the graph into the in-memory adjacency cache for algorithm use. Returns status dict.
+Load the graph into the in-memory adjacency cache for algorithm use. Returns a status dict.
 
 #### `Graph.unload_graph`
 
@@ -529,7 +532,7 @@ All algorithm methods return lists of dicts. See [Graph Algorithms](../algorithm
 
 ### Method Aliases
 
-The following aliases are available on `Graph` for convenience:
+`Graph` also has these aliases:
 
 | Alias | Canonical Method |
 |-------|-----------------|
@@ -552,7 +555,7 @@ graph.insert_nodes_bulk(
 ) -> dict[str, int]
 ```
 
-Insert multiple nodes in a single transaction, bypassing Cypher. Each tuple is `(external_id, properties, label)`. Returns a dict mapping each external ID to its internal SQLite rowid.
+Insert multiple nodes in a single transaction. This method bypasses Cypher. Each tuple is `(external_id, properties, label)`. Returns a dict mapping each external ID to its internal SQLite rowid.
 
 ```python
 id_map = g.insert_nodes_bulk([
@@ -582,7 +585,7 @@ graph.insert_graph_bulk(
 ) -> BulkInsertResult
 ```
 
-Insert nodes and edges together. Internally calls `insert_nodes_bulk` then `insert_edges_bulk`. Returns a `BulkInsertResult` dataclass:
+Insert nodes and edges together. Internally this method calls `insert_nodes_bulk` and then `insert_edges_bulk`. It returns a `BulkInsertResult` dataclass:
 
 | Field | Type | Description |
 |-------|------|-------------|
@@ -596,13 +599,13 @@ Insert nodes and edges together. Internally calls `insert_nodes_bulk` then `inse
 graph.resolve_node_ids(ids: list[str]) -> dict[str, int]
 ```
 
-Look up internal rowids for existing nodes by their external IDs. Returns `{external_id: internal_rowid}`. Use this to build an `id_map` for `insert_edges_bulk` when connecting to nodes that were inserted in a previous operation.
+Look up internal rowids for existing nodes by their external IDs. Returns `{external_id: internal_rowid}`. Use this to build an `id_map` for `insert_edges_bulk` when you connect to nodes from a previous insert operation.
 
 ---
 
 ### Batch Operations
 
-> **Non-atomicity warning:** Batch upsert methods call `upsert_node`/`upsert_edge` in a loop. If an operation fails partway through, earlier operations will have already completed. For atomic batch inserts, use the bulk insert methods instead, or wrap the call in an explicit transaction.
+> **Non-atomicity warning:** Batch upsert methods call `upsert_node`/`upsert_edge` in a loop. If an operation fails, the earlier operations stay completed. For atomic batch inserts, use the bulk insert methods instead, or put the call in an explicit transaction.
 
 #### `Graph.upsert_nodes_batch`
 
@@ -612,7 +615,7 @@ graph.upsert_nodes_batch(
 ) -> None
 ```
 
-Upsert multiple nodes. Each tuple is `(node_id, properties, label)`. Uses MERGE semantics (update if exists, create if not).
+Upsert multiple nodes. Each tuple is `(node_id, properties, label)`. This method uses MERGE semantics (update if exists, create if not).
 
 #### `Graph.upsert_edges_batch`
 
@@ -622,7 +625,7 @@ graph.upsert_edges_batch(
 ) -> None
 ```
 
-Upsert multiple edges. Each tuple is `(source_id, target_id, properties, rel_type)`. Uses MERGE semantics.
+Upsert multiple edges. Each tuple is `(source_id, target_id, properties, rel_type)`. This method uses MERGE semantics.
 
 ---
 
@@ -640,7 +643,7 @@ Export the graph to a `rustworkx.PyDiGraph`. Requires `rustworkx` to be installe
 
 ## `GraphManager`
 
-Manages multiple named graphs stored as separate SQLite files under a base directory.
+`GraphManager` manages multiple named graphs, which are separate SQLite files in a base directory.
 
 ### Constructor
 
@@ -652,7 +655,7 @@ graphqlite.graphs(base_path: str, extension_path: str = None) -> GraphManager
 | Parameter | Type | Description |
 |-----------|------|-------------|
 | `base_path` | str | Directory containing graph database files |
-| `extension_path` | str \| None | Path to extension; auto-detected if `None` |
+| `extension_path` | str \| None | Path to extension (auto-detected if `None`) |
 
 ### Methods
 
@@ -661,10 +664,10 @@ graphqlite.graphs(base_path: str, extension_path: str = None) -> GraphManager
 | `list` | `manager.list() -> list[str]` | Names of all graphs in `base_path` |
 | `exists` | `manager.exists(name: str) -> bool` | True if a graph named `name` exists |
 | `create` | `manager.create(name: str) -> Graph` | Create and return a new graph |
-| `open` | `manager.open(name: str) -> Graph` | Open existing graph; raises if not found |
+| `open` | `manager.open(name: str) -> Graph` | Open an existing graph (raises if not found) |
 | `open_or_create` | `manager.open_or_create(name: str) -> Graph` | Open or create |
 | `drop` | `manager.drop(name: str) -> None` | Delete the graph database file |
-| `query` | `manager.query(cypher: str, graphs: list[str], params: dict = None) -> CypherResult` | Query across multiple graphs; `graphs` must list every graph named in a `FROM` clause (raises `ValueError` if empty) |
+| `query` | `manager.query(cypher: str, graphs: list[str], params: dict = None) -> CypherResult` | Query across multiple graphs. `graphs` must list every graph named in a `FROM` clause (raises `ValueError` if empty) |
 | `query_sql` | `manager.query_sql(sql: str, graphs: list[str], parameters: tuple = ()) -> list` | Raw SQL across multiple graphs |
 | `close` | `manager.close() -> None` | Close all open connections |
 
@@ -673,9 +676,9 @@ graphqlite.graphs(base_path: str, extension_path: str = None) -> GraphManager
 | Method | Description |
 |--------|-------------|
 | `__iter__` | Iterate over all graph names in `base_path` (same as `list()`) |
-| `__contains__` | `name in manager` — True if a graph named `name` exists (same as `exists()`) |
-| `__len__` | `len(manager)` — Number of graphs in `base_path` |
-| `__enter__` / `__exit__` | Context manager support; calls `close()` on exit |
+| `__contains__` | `name in manager`: True if a graph named `name` exists (same as `exists()`) |
+| `__len__` | `len(manager)`: number of graphs in `base_path` |
+| `__enter__` / `__exit__` | Context manager support (calls `close()` on exit) |
 
 ---
 
@@ -703,7 +706,7 @@ Normalize a relationship type string to a safe identifier (uppercase, underscore
 graphqlite.format_props(props: dict, escape_fn=escape_string) -> str
 ```
 
-Format a properties dict as a Cypher property string. For example, `{"name": "Alice", "age": 30}` becomes `{name: 'Alice', age: 30}`. The `escape_fn` is applied to string values; defaults to `escape_string`.
+Format a properties dict as a Cypher property string. For example, `{"name": "Alice", "age": 30}` becomes `{name: 'Alice', age: 30}`. The function applies `escape_fn` to string values. The default is `escape_string`.
 
 ### `graphqlite.CYPHER_RESERVED`
 
@@ -711,4 +714,4 @@ Format a properties dict as a Cypher property string. For example, `{"name": "Al
 graphqlite.CYPHER_RESERVED -> set[str]
 ```
 
-Set of all Cypher reserved keywords. Use to check whether an identifier needs quoting.
+This is the set of all Cypher reserved keywords. Use it to check whether an identifier needs quoting.

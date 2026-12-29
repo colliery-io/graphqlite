@@ -20,7 +20,7 @@
 #define GQL_ERR_MEMORY        "MEMORY_ERROR"
 #define GQL_ERR_INTERNAL      "INTERNAL_ERROR"
 #define GQL_ERR_NOT_IMPL      "NOT_IMPLEMENTED"
-/* Another connection holds the write lock; the query can be retried
+/* Another connection holds the write lock. The query can be retried
  * (GQLITE-T-0533). The SQLite result code is SQLITE_BUSY. */
 #define GQL_ERR_BUSY          "BUSY"
 
@@ -49,11 +49,12 @@
 #define GQL_COL_TYPE_STRING   102
 
 /* NaN sentinel. SQLite collapses float NaN to NULL and drops subtypes across
- * CTE boundaries, so a runtime NaN value (e.g. produced by `0.0/0.0` inside an
- * UNWIND list) is carried as a private TEXT string recognized by content. The
- * leading control byte (0x01, SOH) makes collision with a real Cypher string
- * effectively impossible. The formatter renders it as unquoted `NaN`; the
- * orderability rank places it just after numbers (rank 8). (GQLITE-T-0340.) */
+ * CTE boundaries. A runtime NaN value (for example, produced by `0.0/0.0`
+ * inside an UNWIND list) is therefore carried as a private TEXT string
+ * recognized by content. The leading control byte (0x01, SOH) makes collision
+ * with a real Cypher string effectively impossible. The formatter renders it
+ * as unquoted `NaN`. The orderability rank places it just after numbers
+ * (rank 8). (GQLITE-T-0340.) */
 #define GQL_NAN_SENTINEL  "\x01NaN"
 
 /* An integer result outside the 64-bit range (GQLITE-T-0500). openCypher
@@ -62,10 +63,11 @@
 
 /* Result text with infinite and NaN floats written as the bare tokens
  * Infinity, -Infinity and NaN, the one form in every result (GQLITE-T-0484).
- * Rewrites, outside JSON strings: numbers out of the double range (9e999,
- * SQLite's JSON form of Infinity), the words inf / Inf / Infinity / NaN with
- * or without ".0", and the NaN sentinel string. Returns a malloc'd string, or
- * NULL when the text needs no change. */
+ * Outside JSON strings, it rewrites:
+ *   - numbers out of the double range (9e999, SQLite's JSON form of Infinity)
+ *   - the words inf / Inf / Infinity / NaN with or without ".0"
+ *   - the NaN sentinel string
+ * Returns a malloc'd string, or NULL when the text needs no change. */
 char *gql_result_float_tokens(const char *text);
 
 void graphqlite_result_error(sqlite3_context *context,
@@ -73,8 +75,9 @@ void graphqlite_result_error(sqlite3_context *context,
                              const char *code);
 
 /* Same as graphqlite_result_error, with a 1-based source location. The JSON
- * gains "line" and "column" keys only when the respective value is > 0, so
- * {"error","code"} stays a stable subset for existing consumers (issue #16). */
+ * gains "line" and "column" keys only when the respective value is > 0.
+ * {"error","code"} therefore stays a stable subset for existing consumers
+ * (issue #16). */
 void graphqlite_result_error_at(sqlite3_context *context,
                                 const char *message,
                                 const char *code,

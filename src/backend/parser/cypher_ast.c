@@ -37,7 +37,7 @@ void ast_node_free(ast_node *node)
     /* Set type to unknown to detect double-free attempts */
     ast_node_type original_type = node->type;
     if (original_type == AST_NODE_UNKNOWN) {
-        /* Already freed - ignore silently to prevent crash */
+        /* Already freed: ignore it silently to prevent a crash */
         CYPHER_DEBUG("Double-free detected for node at %p", (void*)node);
         return;
     }
@@ -577,7 +577,7 @@ void ast_node_free(ast_node *node)
             break;
 
         default:
-            /* Other node types don't have special cleanup needs */
+            /* Other node types do not have special cleanup needs */
             break;
     }
     
@@ -608,7 +608,7 @@ void ast_list_free(ast_list *list)
     
     /* Guard against double-free by checking count */
     if (list->count < 0) {
-        /* Already freed - ignore silently to prevent crash */
+        /* Already freed: ignore it silently to prevent a crash */
         CYPHER_DEBUG("List already freed, ignoring");
         return;
     }
@@ -1542,7 +1542,7 @@ void ast_node_print(ast_node *node, int indent)
     
     printf("\n");
     
-    /* Print children (basic version - can be expanded) */
+    /* Print children (a basic version that can be expanded) */
     switch (node->type) {
         case AST_NODE_QUERY:
             {

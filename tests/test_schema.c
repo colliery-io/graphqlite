@@ -13,7 +13,7 @@
 static sqlite3 *test_db = NULL;
 static cypher_schema_manager *schema_mgr = NULL;
 
-/* Setup function - create test database */
+/* Setup function: create test database */
 static int setup_schema_suite(void)
 {
     /* Create in-memory database */

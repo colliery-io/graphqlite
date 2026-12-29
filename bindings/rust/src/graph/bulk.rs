@@ -1,8 +1,8 @@
 //! Bulk insert operations for high-performance graph construction.
 //!
 //! These methods bypass Cypher query parsing and use direct SQL for maximum throughput.
-//! They are designed for building graphs from external data sources where you have
-//! full control over node IDs and don't need upsert semantics.
+//! Use them to build graphs from external data sources where you have
+//! full control over node IDs and do not need upsert semantics.
 //!
 //! # Example
 //!
@@ -51,7 +51,7 @@ pub struct BulkInsertResult {
 impl Graph {
     /// Insert multiple nodes in a single transaction with minimal overhead.
     ///
-    /// Returns a map of external_id -> internal_rowid for subsequent edge insertion.
+    /// Returns a map of external_id to internal_rowid for the edge insertion that follows.
     /// This bypasses Cypher parsing entirely for maximum performance.
     ///
     /// # Arguments
@@ -185,8 +185,8 @@ impl Graph {
     /// Insert multiple edges using pre-resolved internal IDs.
     ///
     /// Uses the mapping returned from `insert_nodes_bulk` to resolve external IDs
-    /// to internal rowids without any database queries. For nodes not in the map,
-    /// falls back to a database lookup.
+    /// to internal rowids without any database queries. If a node is not in the
+    /// map, the method looks it up in the database.
     ///
     /// # Arguments
     ///
@@ -391,7 +391,7 @@ impl Graph {
     /// # Returns
     ///
     /// A `HashMap<String, i64>` mapping external IDs to internal rowids.
-    /// IDs that don't exist in the database will be missing from the map.
+    /// IDs that do not exist in the database are missing from the map.
     pub fn resolve_node_ids<I, S>(&self, external_ids: I) -> Result<HashMap<String, i64>>
     where
         I: IntoIterator<Item = S>,
@@ -704,7 +704,7 @@ mod tests {
         println!("Total: {:?}", total_time);
         println!("===============================\n");
 
-        // Sanity check: bulk insert should be fast (< 1 second for this size)
+        // Speed check: bulk insert should be fast (< 1 second for this size)
         assert!(
             total_time.as_secs() < 5,
             "Bulk insert took too long: {:?}",

@@ -104,7 +104,7 @@ graph_algo_result* execute_knn(sqlite3 *db, csr_graph *cached, const char *node_
         return result;
     }
 
-    /* Sort every adjacency list once; each candidate is then a linear merge. */
+    /* Sort every adjacency list once. Each candidate is then a linear merge. */
     int *sorted = csr_sorted_col_idx(graph);
 
     /* Compute similarity to all other nodes */

@@ -2,7 +2,7 @@
 -- Test 147: one printed form for times and datetimes (GQLITE-T-0550)
 -- ========================================================================
 -- PURPOSE: A string constructor kept zero seconds and trailing zeros of a
---          fraction as written; a map constructor did not; arithmetic and
+--          fraction as written. A map constructor did not. Arithmetic and
 --          truncate had their own forms. Equality compares the text, so
 --          equal values were not equal. Now every time and datetime prints
 --          as Neo4j does: no zero seconds, no trailing zeros, Z for a zero

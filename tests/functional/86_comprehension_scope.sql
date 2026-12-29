@@ -3,7 +3,7 @@
 --          (GQLITE-T-0468)
 -- ========================================================================
 -- PURPOSE: the comprehension bound its variable over the outer one and put
---          back only its SQL name, as a projected value: after
+--          back only its SQL name, as a projected value. After
 --          `[x IN l | ...]` a relationship x was no longer one ("no such
 --          column", "argument must be a relationship variable"). The
 --          binding is now saved and restored whole. The source list is

@@ -2,7 +2,7 @@
 /*
  * Cypher Lexical Scanner for GraphQLite
  * Based on OpenCypher specification and AGE scanner
- * Reentrant: no global state - enables concurrent parsing from multiple threads.
+ * Reentrant: no global state. This enables concurrent parsing from multiple threads.
  */
 
 #include <stdio.h>
@@ -18,7 +18,7 @@
 #include "parser/cypher_keywords.h"
 #include "parser/cypher_tokens.h"
 
-/* Forward declarations - take state (yyextra) for reentrant operation */
+/* Forward declarations. They take state (yyextra) for reentrant operation */
 static void prepare_token(CypherScannerState *state, CypherTokenType type, const char *text);
 static void prepare_string_token(CypherScannerState *state, CypherTokenType type, const char *text, const char *value);
 static void prepare_integer_token(CypherScannerState *state, const char *text);
@@ -28,11 +28,11 @@ static char* unescape_string(const char *escaped_str, int length);
 #include "gql_thread_local.h"
 extern GQL_THREAD_LOCAL bool g_invalid_unicode_in_string;
 
-/* Update location tracking - yyextra is CypherScannerState* in reentrant mode */
+/* Update location tracking. yyextra is CypherScannerState* in reentrant mode */
 #define YY_USER_ACTION \
     yyextra->current_column += yyleng;
 
-/* Token preparation macros - yyextra is the scanner state */
+/* Token preparation macros. yyextra is the scanner state */
 #define RETURN_TOKEN(type) do { \
     prepare_token(yyextra, type, yytext); \
     return (int)type; \
@@ -52,7 +52,7 @@ extern GQL_THREAD_LOCAL bool g_invalid_unicode_in_string;
 %option warn
 %option nodefault
 
-/* Reentrant: no global state - enables concurrent parsing */
+/* Reentrant: no global state. This enables concurrent parsing */
 %option reentrant
 %option extra-type="CypherScannerState *"
 
@@ -69,7 +69,7 @@ hexdigit    [0-9A-Fa-f]
 letter      [A-Za-z_]
 alnum       [A-Za-z0-9_]
 
-/* Whitespace - basic set for now */
+/* Whitespace: a basic set for now */
 whitespace  [ \t\r\n]+
 
 /* Numbers */
@@ -100,7 +100,7 @@ comment     "//"[^\n\r]*
 
 /* Multi-character operators that need special handling */
 /* Note: < and > are handled as individual chars for relationship arrows */
-/* Note: - is handled as individual char for bare relationship patterns (-->, <--, --) */
+/* Note: `-` is handled as an individual char for bare relationship patterns (-->, <--, --) */
 operator    [+*/%^=!&|~]+
 
 %%
@@ -108,15 +108,15 @@ operator    [+*/%^=!&|~]+
 {whitespace}    {
                     /* Count newlines for line tracking. After the last
                      * newline the column is 1 plus the characters that
-                     * follow it in this match (they were dropped, so a
-                     * token on an indented line had a wrong column). */
+                     * follow it in this match. (They were dropped, so a
+                     * token on an indented line had a wrong column.) */
                     for (int i = 0; i < (int)yyleng; i++) {
                         if (yytext[i] == '\n') {
                             yyextra->current_line++;
                             yyextra->current_column = 1 + ((int)yyleng - i - 1);
                         }
                     }
-                    /* Skip whitespace - return next token */
+                    /* Skip whitespace and return the next token */
                     continue;
                 }
 
@@ -255,7 +255,7 @@ operator    [+*/%^=!&|~]+
                 }
 
 `([^`]|``)*`    {
-                    /* Backtick-quoted identifiers; `` inside is one
+                    /* Backtick-quoted identifiers. `` inside is one
                      * backtick (GQLITE-T-0396). */
                     int len = yyleng - 2;
                     char *value = malloc(len + 1);
@@ -313,7 +313,7 @@ operator    [+*/%^=!&|~]+
 
 %%
 
-/* Helper functions - all take state for reentrant operation */
+/* Helper functions. All take state for reentrant operation */
 
 static void prepare_token(CypherScannerState *state, CypherTokenType type, const char *text)
 {
@@ -345,8 +345,8 @@ static void prepare_integer_token(CypherScannerState *state, const char *text)
     prepare_token(state, CYPHER_TOKEN_INTEGER, text);
 
     /* Parse integer with proper base detection.
-     * strtoll sets errno=ERANGE on overflow and clamps to LLONG_MIN/MAX;
-     * surface that as SyntaxError: IntegerOverflow. */
+     * strtoll sets errno=ERANGE on overflow and clamps to LLONG_MIN/MAX.
+     * Surface that as SyntaxError: IntegerOverflow. */
     errno = 0;
     long long parsed;
     if (text[0] == '0' && (text[1] == 'x' || text[1] == 'X')) {
@@ -435,7 +435,7 @@ GQL_THREAD_LOCAL bool g_invalid_unicode_in_string = false;
 static char* unescape_string(const char *escaped_str, int length)
 {
     g_invalid_unicode_in_string = false;
-    char *result = malloc(length + 1); /* Worst case - no escapes */
+    char *result = malloc(length + 1); /* Worst case: no escapes */
     if (!result) {
         return NULL;
     }
@@ -516,20 +516,20 @@ static char* unescape_string(const char *escaped_str, int length)
                             }
                             i += 6; /* Skip \uxxxx */
                         } else {
-                            /* Invalid unicode escape — flag for caller and
-                             * fall through, treating as literal so the
-                             * token still has coherent state. */
+                            /* Invalid unicode escape: set the flag for the
+                             * caller and fall through. Treat it as literal
+                             * so that the token still has coherent state. */
                             g_invalid_unicode_in_string = true;
                             result[j++] = escaped_str[i++];
                         }
                     } else {
-                        /* Incomplete unicode escape — flag and treat as literal. */
+                        /* Incomplete unicode escape: set the flag and treat it as literal. */
                         g_invalid_unicode_in_string = true;
                         result[j++] = escaped_str[i++];
                     }
                     break;
                 default:
-                    /* Unknown escape sequence - treat as literal */
+                    /* Unknown escape sequence: treat it as literal */
                     result[j++] = escaped_str[i++];
                     break;
             }

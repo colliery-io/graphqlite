@@ -1,11 +1,11 @@
-//! GraphQLite - SQLite extension for graph queries using Cypher
+//! GraphQLite: SQLite extension for graph queries using Cypher
 //!
-//! This crate provides Rust bindings for GraphQLite, allowing you to use
+//! This crate provides Rust bindings for GraphQLite. With it you can use
 //! Cypher graph queries in SQLite databases.
 //!
 //! # High-Level Graph API
 //!
-//! The [`Graph`] struct provides an ergonomic interface for common graph operations:
+//! The [`Graph`] struct provides an interface for common graph operations:
 //!
 //! ```no_run
 //! use graphqlite::Graph;

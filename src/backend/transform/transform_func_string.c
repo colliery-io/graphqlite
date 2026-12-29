@@ -73,9 +73,9 @@ int transform_string_function(cypher_transform_context *ctx, cypher_function_cal
                     "SyntaxError: UnexpectedSyntax: size() does not accept pattern predicates");
                 return -1;
             } else if (arg->type == AST_NODE_EXISTS_EXPR) {
-                /* size((a)-->()) — was a path-count in pre-Cypher 9; spec
+                /* size((a)-->()) was a path-count in pre-Cypher 9, and the spec
                  * removed it. The pattern parses as EXISTS_EXPR in expr
-                 * position. Reject as SyntaxError. */
+                 * position. Reject it as SyntaxError. */
                 ctx->has_error = true;
                 ctx->error_message = strdup(
                     "SyntaxError: UnexpectedSyntax: size() does not accept pattern predicates");
@@ -117,10 +117,11 @@ int transform_string_function(cypher_transform_context *ctx, cypher_function_cal
             append_sql(ctx, ")");
             return 0;
         }
-        /* Unknown statically — emit a polymorphic CASE: JSON array →
-         * json_array_length, otherwise LENGTH (treats string-shaped values
-         * by character count). Guard with json_valid + json_type check so
-         * scalar JSON ('1', '"text"') falls through to LENGTH. */
+        /* The type is unknown statically, so emit a polymorphic CASE. A JSON
+         * array uses json_array_length. Anything else uses LENGTH (treats
+         * string-shaped values by character count). Guard with a json_valid +
+         * json_type check, so that scalar JSON ('1', '"text"') falls through to
+         * LENGTH. */
         append_sql(ctx, "(CASE WHEN json_valid(");
         if (transform_expression(ctx, func_call->args->items[0]) < 0) return -1;
         append_sql(ctx, ") AND json_type(");
@@ -153,10 +154,9 @@ int transform_string_function(cypher_transform_context *ctx, cypher_function_cal
         append_sql(ctx, ")");
     }
     if (is_trim) {
-        /* Whitespace as Java's Character.isWhitespace, as in Neo4j: the
-         * Unicode space and line separators other than the no-break
-         * spaces, and the ASCII controls (GQLITE-T-0519; only ' ' was
-         * trimmed). */
+        /* Whitespace as Java's Character.isWhitespace, as in Neo4j: the Unicode
+         * space and line separators other than the no-break spaces, and the
+         * ASCII controls (GQLITE-T-0519). Before, only ' ' was trimmed. */
         append_sql(ctx, ", char(9, 10, 11, 12, 13, 28, 29, 30, 31, 32, 5760, 8192, 8193, 8194, "
                         "8195, 8196, 8197, 8198, 8200, 8201, 8202, 8232, 8233, 8287, 12288)");
     }
@@ -177,7 +177,8 @@ int transform_substring_function(cypher_transform_context *ctx, cypher_function_
         return -1;
     }
 
-    /* SQLite SUBSTR is 1-based, Cypher substring is 0-based - add 1 to start */
+    /* SQLite SUBSTR is 1-based and Cypher substring is 0-based, so add 1 to
+     * start */
     append_sql(ctx, "SUBSTR(");
     if (transform_expression(ctx, func_call->args->items[0]) < 0) {
         return -1;

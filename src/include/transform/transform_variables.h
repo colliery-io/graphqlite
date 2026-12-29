@@ -13,7 +13,7 @@
 typedef struct transform_var transform_var;
 typedef struct transform_var_context transform_var_context;
 
-/* Variable kinds - unified from VAR_TYPE_* and ENTITY_TYPE_* */
+/* Variable kinds, unified from VAR_TYPE_* and ENTITY_TYPE_* */
 typedef enum {
     VAR_KIND_NODE,       /* Node/vertex variable */
     VAR_KIND_EDGE,       /* Edge/relationship variable */
@@ -25,15 +25,15 @@ typedef enum {
 /* Path types for shortest path support */
 typedef enum {
     VAR_PATH_NORMAL,        /* Regular path matching */
-    VAR_PATH_SHORTEST,      /* shortestPath() - single shortest path */
-    VAR_PATH_ALL_SHORTEST,  /* allShortestPaths() - all paths of minimum length */
+    VAR_PATH_SHORTEST,      /* shortestPath(): single shortest path */
+    VAR_PATH_ALL_SHORTEST,  /* allShortestPaths(): all paths of minimum length */
     VAR_PATH_COMPREHENSION  /* T-0332: emits fully hydrated path JSON for use inside json_group_array */
 } var_path_type;
 
 /* Unified variable structure */
 struct transform_var {
-    char *name;              /* Cypher variable name (e.g., "n", "r") */
-    char *table_alias;       /* SQL alias (e.g., "n_0", "e_1") */
+    char *name;              /* Cypher variable name (for example, "n", "r") */
+    char *table_alias;       /* SQL alias (for example, "n_0", "e_1") */
     var_kind kind;           /* Variable kind */
 
     /* Scope tracking */
@@ -41,13 +41,13 @@ struct transform_var {
     bool is_visible;         /* Currently in scope? */
     bool is_bound;           /* Has a value assigned? */
     bool alias_is_id;        /* True if table_alias IS the id value (post-WITH) */
-    bool is_scalar_value;    /* True if bound from a scalar literal — cannot
+    bool is_scalar_value;    /* True if bound from a scalar literal. It cannot
                               * be re-used as a node/relationship pattern var. */
 
     /* Multi-graph support */
     char *graph;             /* Source graph name (NULL = default graph) */
 
-    /* For nodes/edges - optional label info */
+    /* For nodes/edges: optional label info */
     char *label;             /* Primary label if known */
 
     /* For path variables */
@@ -59,16 +59,17 @@ struct transform_var {
     char *source_expr;       /* Original expression (for WITH aliasing) */
     char *tag_expr;          /* GQLITE-A-0007: SQL of the type tag column
                               * that travels with source_expr across a CTE
-                              * ('bool', 'json', ...); NULL when none */
+                              * ('bool', 'json', ...). NULL when none */
 
-    /* T-0333 (Unwind1 [12]): when this projected var holds a list-of-nodes
-     * or list-of-edges (e.g. `collect(n) AS bees`), record the inner kind
-     * so a subsequent UNWIND can re-bind elements as nodes/edges instead
-     * of opaque projected scalars. VAR_KIND_PROJECTED = "unknown / scalar". */
+    /* T-0333 (Unwind1 [12]): used when this projected var holds a
+     * list-of-nodes or list-of-edges (for example, `collect(n) AS bees`).
+     * Records the inner kind so a subsequent UNWIND can re-bind elements as
+     * nodes/edges instead of opaque projected scalars.
+     * VAR_KIND_PROJECTED = "unknown / scalar". */
     var_kind list_inner_kind;
 };
 
-/* Variable context - manages all variables during transformation */
+/* Variable context: manages all variables during transformation */
 struct transform_var_context {
     transform_var *vars;
     int count;
@@ -81,7 +82,7 @@ transform_var_context *transform_var_ctx_create(void);
 void transform_var_ctx_free(transform_var_context *ctx);
 void transform_var_ctx_reset(transform_var_context *ctx);
 
-/* Variable registration - returns 0 on success, -1 on error */
+/* Variable registration: returns 0 on success, -1 on error */
 int transform_var_register(transform_var_context *ctx,
                           const char *name,
                           var_kind kind,
@@ -104,7 +105,7 @@ int transform_var_register_path(transform_var_context *ctx,
                                var_path_type path_type);
 
 /* GQLITE-A-0007: set (or clear, with NULL) the type tag column of a
- * projected variable; get it, or NULL. */
+ * projected variable. Get it, or NULL. */
 int transform_var_set_tag(transform_var_context *ctx, const char *name, const char *tag_expr);
 const char *transform_var_get_tag(transform_var_context *ctx, const char *name);
 
@@ -112,11 +113,11 @@ int transform_var_register_projected(transform_var_context *ctx,
                                     const char *name,
                                     const char *source_expr);
 
-/* Variable lookup - returns NULL if not found or not visible */
+/* Variable lookup: returns NULL if not found or not visible */
 transform_var *transform_var_lookup(transform_var_context *ctx,
                                    const char *name);
 
-/* Lookup by kind - returns NULL if not found, not visible, or wrong kind */
+/* Lookup by kind: returns NULL if not found, not visible, or wrong kind */
 transform_var *transform_var_lookup_node(transform_var_context *ctx,
                                         const char *name);
 
@@ -143,7 +144,7 @@ void transform_var_exit_clause(transform_var_context *ctx);
 /* Mark all current clause variables as inherited (for next clause) */
 void transform_var_mark_inherited(transform_var_context *ctx);
 
-/* Project specific variables for WITH clause - hides non-projected */
+/* Project specific variables for WITH clause. Hides non-projected */
 int transform_var_project(transform_var_context *ctx,
                          const char **names,
                          int count);
@@ -184,9 +185,9 @@ transform_var *transform_var_at(transform_var_context *ctx, int index);
 /* Truncate to saved count (for pattern comprehension save/restore) */
 void transform_var_truncate_to(transform_var_context *ctx, int count);
 
-/* A scope that rebinds a name (a list comprehension variable): save the
- * binding (a copy, NULL when the name is unbound), and put it back after;
- * restoring NULL removes the name (GQLITE-T-0468). */
+/* For a scope that rebinds a name (a list comprehension variable). Save the
+ * binding (a copy, NULL when the name is unbound), and put it back after.
+ * Restoring NULL removes the name (GQLITE-T-0468). */
 transform_var *transform_var_save(transform_var_context *ctx, const char *name);
 void transform_var_restore(transform_var_context *ctx, const char *name, transform_var *saved);
 

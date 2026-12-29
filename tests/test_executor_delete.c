@@ -15,7 +15,7 @@
 /* Test database handle */
 static sqlite3 *test_db = NULL;
 
-/* Setup function - create test database */
+/* Setup function: create test database */
 static int setup_executor_delete_suite(void)
 {
     /* Create in-memory database for testing */
@@ -116,7 +116,7 @@ static void test_delete_edge_by_id(void)
                 int edge_id = atoi(edge_id_str);
                 printf("Found edge to delete with ID: %d\n", edge_id);
                 
-                /* Test the delete_edge_by_id function - commented out since it's static */
+                /* Test the delete_edge_by_id function (commented out since it is static) */
                 /* int delete_result = delete_edge_by_id(executor, edge_id); */
                 printf("Found edge with ID %d for deletion test\n", edge_id);
                 /* TODO: Test through DELETE clause once implemented */
@@ -164,7 +164,7 @@ static void test_delete_node_by_id(void)
                 int node_id = atoi(node_id_str);
                 printf("Found node to delete with ID: %d\n", node_id);
                 
-                /* Test the delete_node_by_id function - commented out since it's static */
+                /* Test the delete_node_by_id function (commented out since it is static) */
                 /* int delete_result = delete_node_by_id(executor, node_id); */
                 printf("Found node with ID %d for deletion test\n", node_id);
                 /* TODO: Test through DELETE clause once implemented */
@@ -339,7 +339,7 @@ static void test_detach_delete(void)
     CU_ASSERT_PTR_NOT_NULL(executor);
 
     if (executor) {
-        /* Create test data with relationships - use separate statements */
+        /* Create test data with relationships, using separate statements */
         const char *create_query1 = "CREATE (a:DetachTest {name: \"Central\"})-[r1:OUT]->(b:DetachTest {name: \"B\"})";
         cypher_result *create_result1 = cypher_executor_execute(executor, create_query1);
         CU_ASSERT_PTR_NOT_NULL(create_result1);
@@ -550,7 +550,7 @@ static void test_delete_then_access_deleted_entity(void)
 
 /* GQLITE-T-0254: DELETE without DETACH on a node with incident
  * relationships raises ConstraintVerificationFailed: DeleteConnectedNode and
- * leaves the graph unchanged (no partial application across rows); DETACH
+ * leaves the graph unchanged (no partial application across rows). DETACH
  * DELETE and deleting the relationship in the same clause keep working. */
 static void test_delete_connected_node_constraint(void)
 {

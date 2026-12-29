@@ -1,6 +1,6 @@
 //! High-level graph operations for GraphQLite.
 //!
-//! The `Graph` struct provides an ergonomic interface for common graph operations.
+//! The `Graph` struct provides an interface for common graph operations.
 
 mod batch;
 mod bulk;
@@ -26,7 +26,7 @@ pub struct GraphStats {
 
 /// High-level graph operations.
 ///
-/// Provides ergonomic node/edge CRUD, graph queries, and algorithm wrappers
+/// Provides node/edge CRUD, graph queries, and algorithm wrappers
 /// on top of the raw Cypher interface.
 pub struct Graph {
     conn: Connection,
@@ -124,7 +124,7 @@ impl Graph {
     /// Execute a parameterized Cypher query in a single call.
     ///
     /// This is a convenience wrapper around [`query_builder`](Self::query_builder)
-    /// for when you don't need the builder pattern.
+    /// for when you do not need the builder pattern.
     ///
     /// # Example
     ///
@@ -156,9 +156,9 @@ impl Graph {
 
     /// Load the graph into an in-memory CSR cache for fast algorithm execution.
     ///
-    /// When the cache is loaded, graph algorithms run ~28x faster by avoiding
-    /// repeated SQLite I/O. The cache persists until explicitly unloaded or
-    /// the connection is closed.
+    /// When the cache is loaded, graph algorithms run ~28x faster because they
+    /// avoid repeated SQLite I/O. The cache persists until you unload it or
+    /// close the connection.
     ///
     /// # Returns
     ///
@@ -188,7 +188,7 @@ impl Graph {
     /// Free the cached graph from memory.
     ///
     /// Call this after algorithm execution to reclaim memory, or when the
-    /// graph has been modified and you want to invalidate the cache.
+    /// graph has changed and you want to invalidate the cache.
     ///
     /// # Example
     ///

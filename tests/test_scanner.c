@@ -213,7 +213,7 @@ static void test_string_escapes(void)
     cypher_token_free(&token);
     cypher_scanner_destroy(scanner);
     
-    /* Test unicode escape - simple ASCII */
+    /* Test unicode escape: simple ASCII */
     scanner = create_string_scanner("\"hello\\u0041world\"");
     token = cypher_scanner_next_token(scanner);
     CU_ASSERT_EQUAL(token.type, CYPHER_TOKEN_STRING);
@@ -455,7 +455,7 @@ static void test_edge_cases(void)
     cypher_token_free(&token);
     cypher_scanner_destroy(scanner);
     
-    /* Test multiple operators - note: '-' is now a separate CHAR token
+    /* Test multiple operators. Note: '-' is now a separate CHAR token
      * to support bare relationship patterns (--, -->, <--) */
     scanner = create_string_scanner("+-*/");
     token = cypher_scanner_next_token(scanner);

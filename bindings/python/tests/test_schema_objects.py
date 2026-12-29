@@ -78,7 +78,7 @@ def test_relationship_index_unsupported(conn):
 
 def test_unique_tells_large_integers_apart(conn):
     """GQLITE-T-0441: the key read numbers as REAL, so ints above 2^53
-    that differ collided; a whole-number float is still the same int."""
+    that differ collided. A whole-number float is still the same int."""
     conn.cypher("CREATE CONSTRAINT FOR (p:Big) REQUIRE p.id IS UNIQUE")
     conn.cypher("CREATE (:Big {id: 9007199254740992}), (:Big {id: 9007199254740993})")
     assert count(conn, "Big") == 2
@@ -89,7 +89,7 @@ def test_unique_tells_large_integers_apart(conn):
 
 def test_failed_store_is_an_error(tmp_path):
     """GQLITE-T-0441: on a read-only database CREATE / DROP CONSTRAINT said
-    it was done; the constraint was not stored."""
+    it was done, but the constraint was not stored."""
     path = tmp_path / "ro.db"
     c = connect(str(path), extension_path=get_extension_path())
     c.cypher("CREATE CONSTRAINT a FOR (p:Q) REQUIRE p.id IS UNIQUE")

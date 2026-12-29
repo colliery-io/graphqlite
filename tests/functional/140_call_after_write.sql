@@ -1,12 +1,12 @@
 -- ========================================================================
--- Test 140: CALL { } after a write; an aggregating WITH over no rows
+-- Test 140: CALL { } after a write, and an aggregating WITH over no rows
 --           (GQLITE-T-0542)
 -- ========================================================================
 -- PURPOSE: CREATE ... WITH ... CALL { } returned only statistics and made
---          nothing; MATCH ... SET ... WITH ... CALL { } failed ("CALL {}
+--          nothing. MATCH ... SET ... WITH ... CALL { } failed ("CALL {}
 --          subquery requires executor-level handling"). In the row
---          pipeline an aggregating WITH that no row reached gave no row;
---          without grouping keys it gives one. Assertions are hard: _assert
+--          pipeline an aggregating WITH that no row reached gave no row.
+--          Without grouping keys it gives one. Assertions are hard: _assert
 --          has CHECK (ok = 1).
 -- ========================================================================
 

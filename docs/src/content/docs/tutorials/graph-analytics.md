@@ -2,7 +2,7 @@
 title: Graph Analytics
 ---
 
-This tutorial is a complete walkthrough of GraphQLite's built-in graph algorithms. You will build a dense social network, run every algorithm category — centrality, community detection, path finding, components, traversal, and similarity — and combine algorithm results with Cypher queries to answer analytical questions.
+This tutorial shows all of GraphQLite's built-in graph algorithms. First you build a dense social network. Then you run every algorithm category: centrality, community detection, path finding, components, traversal, and similarity. At the end you combine algorithm results with Cypher queries to answer analytical questions.
 
 ## What You Will Learn
 
@@ -18,7 +18,7 @@ pip install graphqlite
 
 ## Step 1: Build a Social Network
 
-This graph is deliberately dense to produce interesting algorithm output. It represents a professional network: people follow each other and belong to teams.
+This graph is dense on purpose, so that the algorithms give interesting output. It represents a professional network: people follow each other and belong to teams.
 
 ```python
 from graphqlite import Graph
@@ -63,14 +63,14 @@ print(g.stats())
 
 ## Step 2: Load the Graph Cache
 
-Graph algorithms require the graph to be loaded into an in-memory CSR (Compressed Sparse Row) cache. Call `gql_load_graph()` once after building the graph, and again after making structural changes (adding or deleting nodes or edges).
+Graph algorithms require the graph to be loaded into an in-memory CSR (Compressed Sparse Row) cache. Call `gql_load_graph()` once after you build the graph. Call it again after structural changes (when you add or delete nodes or edges).
 
 ```python
 g.connection.cypher("RETURN gql_load_graph()")
 print("Graph cache loaded")
 ```
 
-You can check whether the cache is current:
+To check whether the cache is current:
 
 ```python
 status = g.connection.cypher("RETURN gql_graph_loaded()")
@@ -85,7 +85,7 @@ Centrality measures answer the question: *who is the most important node?* Diffe
 
 PageRank scores a node by the quality and quantity of nodes pointing to it. A node followed by many high-scoring nodes gets a high PageRank.
 
-In this social network, PageRank captures the notion of professional reputation: being followed by well-connected people (like a manager followed by their team) matters more than raw follower count.
+In this social network, PageRank represents professional reputation. Well-connected followers (for example, a manager followed by their team) are more important than the number of followers.
 
 ```python
 results = g.pagerank(damping=0.85, iterations=20)
@@ -105,13 +105,13 @@ PageRank (top 5):
   james   : 0.1009
 ```
 
-Grace scores highest: she is followed by Bob, Eve, and Frank — all of whom have significant in-links themselves.
+Grace scores highest because Bob, Eve, and Frank follow her. Each of them also has significant in-links.
 
 ### Degree Centrality
 
-Counts the raw number of incoming and outgoing edges.
+Degree centrality counts the incoming and outgoing edges of each node.
 
-Degree centrality is a fast first look at the network's shape. Here, Alice has the highest out-degree (she actively follows many people), while Grace has the highest in-degree (many people follow her). No graph cache is required — it reads directly from the database.
+It is a fast way to see the shape of the network. Here, Alice has the highest out-degree (she follows many people), and Grace has the highest in-degree (many people follow her). No graph cache is required, because the algorithm reads directly from the database.
 
 ```python
 results = g.degree_centrality()
@@ -133,9 +133,9 @@ Degree centrality:
 
 ### Betweenness Centrality
 
-Measures how often a node lies on the shortest path between two other nodes. High betweenness nodes are bottlenecks or brokers.
+Betweenness centrality measures how often a node is on the shortest path between two other nodes. High betweenness nodes are bottlenecks or brokers.
 
-In a professional network, high-betweenness nodes are the connectors who bridge different teams. Removing Carol or Eve would lengthen the path between Team A and Team B nodes — making them critical to cross-team information flow.
+In a professional network, high-betweenness nodes are the people who connect different teams. Without Carol or Eve, the path between Team A and Team B nodes would be longer. Thus Carol and Eve are critical to the information flow between teams.
 
 ```python
 results = g.betweenness_centrality()
@@ -159,9 +159,9 @@ Carol and Eve are bridges: many shortest paths between Team A and Team B nodes p
 
 ### Closeness Centrality
 
-Measures the average shortest distance from a node to all others. A node with high closeness can reach everyone quickly.
+Closeness centrality measures the average shortest distance from a node to all others. A node with high closeness can reach everyone quickly.
 
-Closeness centrality tells us who is best positioned to spread news quickly across the whole organisation. A high-closeness person reaches everyone in the fewest hops — useful for identifying who to brief first when rolling out a cross-team announcement.
+It shows who can spread news most quickly across the whole organisation. A person with high closeness reaches everyone in the fewest hops. Use it to find the person to inform first about a cross-team announcement.
 
 ```python
 results = g.closeness_centrality()
@@ -173,9 +173,9 @@ for r in sorted(results, key=lambda x: x["score"], reverse=True)[:5]:
 
 ### Eigenvector Centrality
 
-Like PageRank for undirected graphs: a node is important if its neighbors are important.
+Eigenvector centrality is like PageRank for undirected graphs: a node is important if its neighbors are important.
 
-Eigenvector centrality amplifies the PageRank idea: in this follow network, engineers who work alongside high-scoring managers accumulate reflected influence even if they have fewer direct followers.
+In this follow network, engineers who work with high-scoring managers get a part of that influence, even if they have fewer direct followers.
 
 ```python
 results = g.eigenvector_centrality(iterations=100)
@@ -191,9 +191,9 @@ Community detection algorithms answer: *which nodes form natural clusters?*
 
 ### Label Propagation
 
-Nodes adopt the most common label of their neighbors iteratively until stable. Fast and works well on large graphs.
+In each iteration, each node takes the most common label of its neighbors, until the labels are stable. This algorithm is fast and works well on large graphs.
 
-We use label propagation here as a fast first pass to confirm that our three-team structure emerges organically from the follow graph. The result is non-deterministic, but for a dense graph like this the team boundaries are clear enough that the algorithm reliably recovers them.
+Here, label propagation is a fast first check that the follow graph shows the three-team structure. The result is non-deterministic. But in a dense graph such as this one, the team boundaries are clear enough that the algorithm reliably finds them.
 
 ```python
 results = g.community_detection(iterations=10)
@@ -215,13 +215,13 @@ Label propagation communities:
   Community 2: ['grace', 'henry', 'iris']
 ```
 
-The three teams emerge as communities because the team members are densely connected to each other.
+The three teams appear as communities because the team members are densely connected to each other.
 
 ### Louvain
 
-Hierarchical modularity-based community detection. More deterministic than label propagation and produces higher-quality communities on most graphs.
+Louvain is a hierarchical community detection algorithm based on modularity. It is more deterministic than label propagation and produces higher-quality communities on most graphs.
 
-Louvain gives us a more stable partition than label propagation. With `resolution=1.0` it recovers the three teams; raising the resolution splits the larger teams into smaller clusters, which could map to sub-teams or project groups within the organisation.
+Louvain gives a more stable partition than label propagation. With `resolution=1.0` it finds the three teams. A higher resolution splits the larger teams into smaller clusters, which could be sub-teams or project groups within the organisation.
 
 ```python
 results = g.louvain(resolution=1.0)
@@ -235,15 +235,15 @@ for cid, members in sorted(communities.items()):
     print(f"  Community {cid}: {sorted(members)}")
 ```
 
-Try `resolution=2.0` to get more, smaller communities; `resolution=0.5` to get fewer, larger ones.
+To get more, smaller communities, try `resolution=2.0`. To get fewer, larger ones, try `resolution=0.5`.
 
 ## Step 5: Path Finding
 
 ### Shortest Path (Dijkstra)
 
-Finds the minimum-hop (or minimum-weight) path between two nodes.
+Dijkstra finds the minimum-hop (or minimum-weight) path between two nodes.
 
-Shortest path answers the "how are these people connected?" question. In a professional network, the path length gives a rough measure of relationship distance — a direct follow is one hop, a mutual contact is two.
+The shortest path answers the question "how are these people connected?" In a professional network, the path length is a rough measure of relationship distance. A direct follow is one hop, and a mutual contact is two.
 
 ```python
 path = g.shortest_path("alice", "james")
@@ -270,11 +270,11 @@ print(f"alice -> iris: distance={path['distance']}, path={path['path']}")
 
 ### A* (A-Star)
 
-A* uses a heuristic to guide the search, exploring promising directions first. With latitude/longitude properties it uses haversine distance; without them it falls back to a uniform-cost heuristic similar to Dijkstra.
+A* uses a heuristic to guide the search, so that it explores the most promising directions first. With latitude/longitude properties it uses haversine distance. Without them it uses a uniform-cost heuristic similar to Dijkstra.
 
-We've assigned real European city coordinates to each person here to demonstrate geographic routing. A* uses the haversine distance to the target city as a heuristic, pruning distant branches early and exploring fewer nodes than Dijkstra on a geographically spread graph.
+This example gives each person the coordinates of a real European city to show geographic routing. A* uses the haversine distance to the target city as a heuristic. It removes distant branches early, and explores fewer nodes than Dijkstra on a geographically spread graph.
 
-Add coordinates to the nodes to demonstrate the geographic heuristic:
+To see the geographic heuristic, add coordinates to the nodes:
 
 ```python
 coords = {
@@ -306,9 +306,9 @@ print(f"Path: {path['path']}")
 
 ### All-Pairs Shortest Paths (APSP)
 
-Computes shortest distances between every pair of nodes using Floyd-Warshall.
+APSP uses Floyd-Warshall to compute the shortest distances between every pair of nodes.
 
-With only 10 people in the network, APSP is cheap and gives us global metrics — the diameter tells us the most "socially distant" pair, and the average path length tells us how tight-knit the network is overall.
+With only 10 people in the network, APSP is fast and gives global metrics. The diameter shows the most "socially distant" pair, and the average path length shows how closely connected the network is.
 
 ```python
 results = g.all_pairs_shortest_path()
@@ -327,9 +327,9 @@ print(f"Average shortest path length: {avg:.2f}")
 
 ### Weakly Connected Components (WCC)
 
-Groups nodes that are reachable from one another if edge direction is ignored.
+WCC groups nodes that are reachable from one another if edge direction is ignored.
 
-In our follow network, WCC confirms that all 10 people are connected — there are no isolated individuals who cannot be reached from the rest of the organisation even via indirect paths.
+In this follow network, WCC confirms that all 10 people are connected. Each person has at least an indirect path to the rest of the organisation.
 
 ```python
 results = g.weakly_connected_components()
@@ -347,9 +347,9 @@ for cid, members in sorted(components.items()):
 
 ### Strongly Connected Components (SCC)
 
-Groups nodes where every node can reach every other node following edge direction.
+SCC groups nodes where every node can reach every other node along the edge direction.
 
-SCC detects mutual follow relationships — if Alice follows Bob and Bob follows Alice, they form a 2-node SCC. In our directed follow graph this reveals whether any subsets of colleagues have genuinely reciprocal connections rather than one-directional follows.
+SCC detects mutual follow relationships. If Alice follows Bob and Bob follows Alice, they form a 2-node SCC. In this directed follow graph, SCC shows whether any groups of colleagues have mutual connections instead of one-directional follows.
 
 ```python
 results = g.strongly_connected_components()
@@ -372,9 +372,9 @@ In a DAG (directed acyclic graph) every node is its own SCC. If there are mutual
 
 ### Breadth-First Search (BFS)
 
-Explores nodes level by level from a starting point.
+BFS explores nodes level by level from a start node.
 
-BFS shows Alice's immediate and second-degree network — the people she directly follows (depth 1) and the people they follow (depth 2). This maps naturally to "first-degree connections" and "people you might know" in a professional network.
+Here, BFS shows the people Alice directly follows (depth 1) and the people they follow (depth 2). In a professional network, these are "first-degree connections" and "people you might know".
 
 ```python
 results = g.bfs("alice", max_depth=2)
@@ -398,9 +398,9 @@ BFS from alice (depth <= 2):
 
 ### Depth-First Search (DFS)
 
-Follows each branch as far as possible before backtracking.
+DFS follows each branch as far as possible before it goes back.
 
-DFS explores each follow chain to its end before backtracking — useful here for tracing the full chain of influence from Alice through each branch of the follow graph.
+Here, DFS shows the full chain of influence from Alice through each branch of the follow graph.
 
 ```python
 results = g.dfs("alice", max_depth=3)
@@ -415,9 +415,9 @@ for r in sorted(results, key=lambda x: x["order"]):
 
 ### Node Similarity (Jaccard)
 
-Computes Jaccard similarity between the neighbor sets of two nodes. Two nodes are similar if they share many of the same neighbors.
+Node similarity computes the Jaccard similarity between the neighbor sets of two nodes. Two nodes are similar if they share many of the same neighbors.
 
-Node similarity surfaces people who follow a similar set of colleagues. In this network, two Team A engineers who both follow the same set of managers will have a high Jaccard score — a signal they may not yet know each other but would benefit from connecting.
+Node similarity finds people who follow a similar set of colleagues. In this network, two Team A engineers who follow the same set of managers have a high Jaccard score. They may not know each other yet, but a connection could help them.
 
 ```python
 # All pairs above threshold 0.3
@@ -430,9 +430,9 @@ for r in sorted(results, key=lambda x: x["similarity"], reverse=True):
 
 ### K-Nearest Neighbors (KNN)
 
-Finds the k most similar nodes to a given node, ranked by Jaccard similarity.
+KNN finds the k nodes most similar to a given node, ranked by Jaccard similarity.
 
-KNN narrows node similarity to a single starting node. Here we find the five people whose follow patterns most closely resemble Alice's — a ranked "people you may know" list personalised to her position in the network.
+KNN applies node similarity to a single start node. This example finds the five people whose follow patterns are most similar to Alice's. The result is a ranked "people you may know" list for her position in the network.
 
 ```python
 results = g.knn("alice", k=5)
@@ -444,9 +444,9 @@ for r in results:
 
 ### Triangle Count
 
-Counts how many triangles (3-cycles) each node participates in, and computes the local clustering coefficient (fraction of possible triangles that actually exist).
+Triangle count finds how many triangles (3-cycles) each node is part of. It also computes the local clustering coefficient (the fraction of possible triangles that exist).
 
-Triangle count measures how cliquey a node's neighbourhood is. In our professional network, a high clustering coefficient around a manager suggests their direct reports also follow each other — a tight sub-team. A low coefficient suggests a hub connecting otherwise separate groups.
+Triangle count measures how closely connected a node's neighbourhood is. In this professional network, a high clustering coefficient around a manager suggests that their direct reports also follow each other, as in a close sub-team. A low coefficient suggests a hub that connects otherwise separate groups.
 
 ```python
 results = g.triangle_count()
@@ -458,7 +458,7 @@ for r in sorted(results, key=lambda x: x["clustering_coefficient"], reverse=True
 
 ## Step 9: Combine Algorithms with Cypher Queries
 
-Algorithm output is just a list of dictionaries — feed it back into Cypher queries to enrich analysis.
+Algorithm output is a list of dictionaries. You can use it in more Cypher queries to extend the analysis.
 
 ### Find the highest-PageRank node's community
 

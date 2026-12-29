@@ -9,8 +9,8 @@ use std::path::PathBuf;
 
 /// A GraphQLite database connection.
 ///
-/// Wraps a SQLite connection with the GraphQLite extension loaded,
-/// providing Cypher query support.
+/// Wraps a SQLite connection that has the GraphQLite extension loaded, and
+/// provides Cypher queries.
 pub struct Connection {
     conn: rusqlite::Connection,
 }
@@ -136,14 +136,14 @@ impl Connection {
     /// Validate a Cypher query without executing it.
     ///
     /// Runs the scanner, the grammar and the extension's compile-time
-    /// semantic checks (the same pass `cypher()` runs before transform) and
-    /// reports the outcome as data. The graph is never read or written, so a
-    /// `CREATE` validates without creating anything.
+    /// semantic checks, and reports the outcome as data. These are the same
+    /// checks that `cypher()` runs before transform. The graph is never read
+    /// or written, so a `CREATE` validates without creating anything.
     ///
-    /// Syntax failures carry `PARSE_ERROR` with a 1-based line and column;
-    /// static semantic failures such as `RETURN NOT 1` carry
-    /// `VALIDATION_ERROR`. Errors that only surface during transform or
-    /// execution (an unknown variable, for example) are not detected here.
+    /// Syntax failures carry `PARSE_ERROR` with a 1-based line and column.
+    /// Static semantic failures such as `RETURN NOT 1` carry
+    /// `VALIDATION_ERROR`. This method does not detect errors that occur only
+    /// during transform or execution, for example an unknown variable.
     ///
     /// # Example
     ///
@@ -160,7 +160,7 @@ impl Connection {
     /// ```
     /// Report what this build of the extension supports.
     ///
-    /// Wraps the SQL function `cypher_capabilities()`; use it to detect
+    /// Wraps the SQL function `cypher_capabilities()`. Use it to detect
     /// features at run time instead of comparing version strings.
     ///
     /// ```no_run
@@ -185,8 +185,8 @@ impl Connection {
 
     /// Execute a Cypher query with named parameters.
     ///
-    /// Parameters are passed as a JSON object and bound inside the extension,
-    /// preventing injection and eliminating the need for manual escaping.
+    /// Parameters are passed as a JSON object and bound inside the extension.
+    /// This prevents injection, and no manual escaping is needed.
     ///
     /// # Arguments
     ///
@@ -246,11 +246,11 @@ impl Connection {
 
     /// Stream a Cypher query's rows through the `cypher_rows` virtual table.
     ///
-    /// Unlike [`cypher`](Self::cypher), which receives the whole result as
-    /// one JSON string, this hands each [`Row`] to `f` as SQLite steps the
-    /// table, so peak memory is one row and the callback can stop early by
-    /// returning an error. `params` is an optional JSON object bound to
-    /// `$name` placeholders. A write query without RETURN yields one row of
+    /// [`cypher`](Self::cypher) receives the whole result as one JSON string.
+    /// This method gives each [`Row`] to `f` as SQLite steps the table, so
+    /// peak memory is one row. The callback can stop early by returning an
+    /// error. `params` is an optional JSON object bound to `$name`
+    /// placeholders. A write query without RETURN yields one row of
     /// modification counts.
     ///
     /// # Example
@@ -328,8 +328,8 @@ impl Connection {
 
     /// Execute raw SQL.
     ///
-    /// Useful for queries that don't use Cypher, like checking schema
-    /// or using algorithm results with `json_each()`.
+    /// Useful for queries that do not use Cypher, for example to check the
+    /// schema or to use algorithm results with `json_each()`.
     pub fn execute(&self, sql: &str) -> Result<usize> {
         Ok(self.conn.execute(sql, [])?)
     }
@@ -412,9 +412,10 @@ fn load_extension(conn: &rusqlite::Connection, path: &std::path::Path) -> Result
 ///
 /// The extension reports query failures through `sqlite3_result_error` with
 /// the structured `{"error":"msg","code":"CODE",...}` object as the message.
-/// Those become [`Error::Cypher`] carrying the `error` text, so `cypher()`,
-/// `cypher_with_params()`, the query builder and `cypher_rows_each()` all
-/// surface the same variant; anything else stays [`Error::Sqlite`].
+/// Those become [`Error::Cypher`], which carries the `error` text. So
+/// `cypher()`, `cypher_with_params()`, the query builder and
+/// `cypher_rows_each()` all return the same variant. Anything else stays
+/// [`Error::Sqlite`].
 pub(crate) fn map_query_error(e: rusqlite::Error) -> Error {
     if let rusqlite::Error::SqliteFailure(_, Some(msg)) = &e {
         if msg.starts_with("{\"error\"") || msg.starts_with("Error") {
@@ -462,7 +463,7 @@ mod tests {
     #[test]
     #[cfg(not(feature = "bundled-extension"))]
     fn test_find_extension() {
-        // This test may skip if extension isn't built
+        // This test may skip if the extension is not built
         if get_test_extension_path().is_none() {
             return;
         }

@@ -2,8 +2,8 @@
 -- Test 137: UNWIND and MATCH after a write keep the row order
 --           (GQLITE-T-0535)
 -- ========================================================================
--- PURPOSE: An UNWIND after a write ran in a read handler: with a WITH
---          LIMIT before the CREATE it failed ("near '.'"), without it the
+-- PURPOSE: An UNWIND after a write ran in a read handler. With a WITH
+--          LIMIT before the CREATE it failed ("near '.'"). Without it the
 --          rows were interleaved. A tail WITH dropped the row's sort key,
 --          and a tail MATCH put its extra matches after every row.
 --          Assertions are hard: _assert has CHECK (ok = 1).

@@ -4,7 +4,7 @@
 so the pattern matched every node and a write after it changed every node.
 0422: a stored boolean compared equal to 1 / 0.
 0423: FOREACH over nodes(p), relationships(p) or a collected list could not
-write the entities; FOREACH after a leading CREATE did not see it.
+write the entities. FOREACH after a leading CREATE did not see it.
 0424: CREATE ... WITH ... UNWIND ... CREATE ran only the first CREATE.
 """
 

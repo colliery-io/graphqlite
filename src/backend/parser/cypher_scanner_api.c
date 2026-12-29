@@ -1,7 +1,7 @@
 /*
  * Cypher Scanner API Implementation
  * High-level interface for the Flex-generated reentrant scanner
- * Thread-safe: no global state - enables concurrent parsing
+ * Thread-safe: no global state. This enables concurrent parsing
  */
 
 #include <stdio.h>
@@ -10,7 +10,7 @@
 
 #include "parser/cypher_scanner.h"
 
-/* Flex reentrant API - declarations from generated header */
+/* Flex reentrant API: declarations from the generated header */
 #include "cypher_flex.h"
 
 /* Scanner lifecycle functions */
@@ -104,7 +104,7 @@ CypherToken cypher_scanner_next_token(CypherScannerState *state)
         return token;
     }
 
-    /* Call Flex to get the next token - reentrant, no global state */
+    /* Call Flex to get the next token (reentrant, no global state) */
     yylex((yyscan_t)state->flex_scanner);
 
     /* Get the prepared token from our state */

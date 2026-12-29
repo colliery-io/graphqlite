@@ -89,14 +89,14 @@ INSERT INTO _assert SELECT 'T-0301 4.2 exported alias usable in an expression',
 
 SELECT cypher('MATCH (a:CallExp45) CREATE (a)-[:CallL45 {w: 3}]->(:CallF45 {id: "cf1"})') as setup;
 -- NOTE: edge property access after CALL (`l.w`) is a separate, pre-existing
--- gap tracked as its own backlog bug; only node properties are asserted here.
+-- gap tracked as its own backlog bug. Only node properties are asserted here.
 INSERT INTO _assert SELECT 'T-0301 4.3 post-CALL expressions with several outer variables',
     json(cypher('MATCH (a:CallExp45)-[l:CallL45]->(f:CallF45) CALL { WITH a RETURN a.id AS inner_id } RETURN inner_id, f.id AS fid, f.id + "!" AS fid2'))
     = json('[{"inner_id":"ce1","fid":"cf1","fid2":"cf1!"}]');
 -- NOTE: size(<prop>) inside a CALL subquery aborts the process on main and on
--- this branch (tracked as its own backlog bug); use a numeric property here.
+-- this branch (tracked as its own backlog bug). Use a numeric property here.
 SELECT cypher('CREATE (:CallN45 {k: 3})') as setup;
--- Values compare numerically; the exported alias is currently rendered as
+-- Values compare numerically. The exported alias is currently rendered as
 -- text ("3"), a type-fidelity gap recorded on GQLITE-T-0373.
 INSERT INTO _assert SELECT 'T-0301 4.4 numeric exported alias stays numeric in arithmetic',
     CAST(json_extract(cypher('MATCH (f:CallN45) CALL { WITH f RETURN f.k AS n } RETURN n, n + 1 AS n1'), '$[0].n') AS INTEGER) = 3

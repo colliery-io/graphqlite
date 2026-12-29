@@ -3,7 +3,7 @@
 Each test builds the same directed graph in GraphQLite and in NetworkX and
 compares the results. The graphs are a set of special shapes (path, cycle,
 stars, DAG, complete graph, two components, reciprocal edges) and seeded
-random graphs with an isolated node, so the rank of nodes without
+random graphs with an isolated node. So the rank of nodes without
 out-edges, unreachable pairs and weights from 1 to 9 are always covered.
 
 Each test was written against a known bug first (GQLITE-T-0381 to
@@ -98,7 +98,7 @@ def pair(request):
 
 
 def _failures(check):
-    """Run check(G, g) on every graph; return the names where it fails."""
+    """Run check(G, g) on every graph. Return the names where it fails."""
     failed = []
     for name in sorted(GRAPHS):
         g = _load(GRAPHS[name])
@@ -343,7 +343,7 @@ def test_triangle_count_and_clustering(pair):
 # --- graphs that the random set does not produce ------------------------------
 
 def test_label_propagation_sql_form_matches(pair):
-    """Outside a plain RETURN the SQL form runs; it must give the same communities."""
+    """Outside a plain RETURN the SQL form runs. It must give the same communities."""
     G, g = pair
     direct = _partition(g.community_detection(iterations=10), "community")
     first = sorted(G)[0]

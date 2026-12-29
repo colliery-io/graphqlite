@@ -686,7 +686,7 @@ static void test_simple_case_syntax_regression(void)
             CU_ASSERT_STRING_EQUAL(result->column_names[0], "is_active");
         }
 
-        /* Verify CASE evaluated correctly - should be 1 for 'active' */
+        /* Verify CASE evaluated correctly: should be 1 for 'active' */
         if (result->data && result->data[0] && result->data[0][0]) {
             CU_ASSERT_STRING_EQUAL(result->data[0][0], "1");
         }
@@ -749,7 +749,7 @@ static void test_keys_function_regression(void)
 
 /**
  * Regression test for GQLITE-T-0084: 'end' keyword as identifier
- * Previously 'end' was reserved (for CASE...END) and couldn't be used as variable name.
+ * Previously 'end' was reserved (for CASE...END) and could not be used as variable name.
  * Now 'end' can be used as node/relationship variable and in property access.
  */
 static void test_end_as_identifier_regression(void)
@@ -866,9 +866,9 @@ static void test_func_tofloatornull_valid(void)
     if (result) {
         CU_ASSERT_TRUE(result->success);
         if (result->success && result->row_count > 0 && result->data[0][0]) {
-            /* Float formatting now goes through SQLite's REAL → text path
-             * which preserves full precision; "3.14" comes out as
-             * "3.1400000000000001". Compare numerically to absorb that. */
+            /* Float formatting now goes through SQLite's REAL → text path,
+             * which preserves full precision. "3.14" comes out as
+             * "3.1400000000000001". Compare numerically to allow for that. */
             double v = atof(result->data[0][0]);
             CU_ASSERT_DOUBLE_EQUAL(v, 3.14, 1e-9);
         }
@@ -940,7 +940,7 @@ static void test_func_elementid(void)
         CU_ASSERT_TRUE(result->success);
         CU_ASSERT_TRUE(result->row_count > 0);
         if (result->row_count > 0 && result->data[0][0]) {
-            /* elementId returns same as id() - an integer */
+            /* elementId returns the same as id(): an integer */
             CU_ASSERT_TRUE(atoi(result->data[0][0]) > 0);
         }
         cypher_result_free(result);
@@ -1537,7 +1537,7 @@ static void test_func_duration_in_months(void)
     if (result) {
         CU_ASSERT_TRUE(result->success);
         if (result->data[0][0]) {
-            /* Now returns a JSON duration object; assert via its "months" field. */
+            /* Now returns a JSON duration object. Assert via its "months" field. */
             const char *m = strstr(result->data[0][0], "\"months\":");
             CU_ASSERT_PTR_NOT_NULL(m);
             if (m) {
@@ -1565,7 +1565,7 @@ static void test_func_duration_between(void)
 
 /* GQLITE-T-0369: billion-year spans (Temporal10 [9]/[10]). Months must not
  * overflow int32 and the seconds total must not pass through an int64 of
- * nanoseconds; extended-year inputs ([+-]YYYYYYYYY-MM-DD) must parse. */
+ * nanoseconds. Extended-year inputs ([+-]YYYYYYYYY-MM-DD) must parse. */
 static void test_func_large_duration_between(void)
 {
     cypher_result *result = cypher_executor_execute(executor,
@@ -1776,7 +1776,7 @@ static void test_func_percentile_error(void)
 }
 
 /* GQLITE-T-0539: trim(), ltrim(), rtrim() and btrim() of a number are a
- * TypeError at run time (the number was trimmed as its text); a string and
+ * TypeError at run time (the number was trimmed as its text). A string and
  * null are as before. */
 static void test_func_trim_type_error(void)
 {
@@ -1851,7 +1851,7 @@ static void test_startnode_endnode_same_return(void)
             CU_ASSERT_EQUAL(result->row_count, 1);
             CU_ASSERT_EQUAL(result->column_count, 2);
             if (result->column_count == 2) {
-                /* Column names must be distinct — alias collision bug gives
+                /* Column names must be distinct: alias collision bug gives
                  * both columns the same name "name" */
                 CU_ASSERT_PTR_NOT_NULL(result->column_names[0]);
                 CU_ASSERT_PTR_NOT_NULL(result->column_names[1]);
@@ -1876,8 +1876,8 @@ static void test_startnode_endnode_same_return(void)
 
 /**
  * Issue #50 Test b / GQLITE-T-0181: bare startNode(r) / endNode(r) project the
- * endpoint node in the same shape as `RETURN n` — a JSON object with id,
- * labels and properties — instead of the raw source_id/target_id integer.
+ * endpoint node in the same shape as `RETURN n`: a JSON object with id,
+ * labels and properties. They do not give the raw source_id/target_id integer.
  */
 static void test_startnode_bare_returns_node(void)
 {
@@ -1930,8 +1930,8 @@ static void test_startnode_bare_returns_node(void)
 
 /**
  * GQLITE-T-0181: startNode()/endNode() nested in other expressions keep
- * resolving to the endpoint: id(), labels(), equality with the bound node,
- * and WITH projection followed by property access.
+ * resolving to the endpoint. This covers id(), labels(), equality with the
+ * bound node, and WITH projection followed by property access.
  */
 static void test_startnode_nested_expressions(void)
 {

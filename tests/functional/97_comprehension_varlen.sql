@@ -5,7 +5,7 @@
 -- PURPOSE: a pattern comprehension joined one edge for `-[*1..2]->` and
 --          dropped the range, and ignored a type list `:R|S`. A
 --          var-length relationship is now a walk table (distinct edges, the
---          pattern's direction, anchored at an outer start node); a type
+--          pattern's direction, anchored at an outer start node). A type
 --          list is applied. A named path over one var-length relationship
 --          is the walk's nodes and relationships (another shape is refused
 --          with a clear error). Found while working GQLITE-T-0459.

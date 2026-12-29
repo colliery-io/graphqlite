@@ -1,6 +1,6 @@
 # Builds the docs in docs/ and publishes them to the GitHub Pages of this
-# repository. Builds on each pull request that changes docs/; publishes on a
-# push to main.
+# repository. Builds on each pull request that changes docs/, and publishes
+# on a push to main.
 #
 # The site at the root is the Starlight site: Latest (the docs of main) and the
 # releases kept by starlight-versions at /<version>/. The mdBook copies of

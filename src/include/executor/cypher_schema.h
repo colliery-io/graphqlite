@@ -7,7 +7,7 @@
 #include <stdlib.h>
 #include <time.h>
 
-/* Schema version — increment when table structure changes.
+/* Schema version. Increment it when the table structure changes.
  * Stored in PRAGMA user_version for migration detection. */
 #define GRAPHQLITE_SCHEMA_VERSION 1
 
@@ -25,7 +25,7 @@ typedef enum property_type {
 
 /* Type-safe container for property values.
  * Eliminates strict-aliasing violations from void* + pointer cast patterns.
- * Strings/JSON are dynamically allocated — caller must free as_str when done. */
+ * Strings/JSON are dynamically allocated: the caller must free as_str when done. */
 typedef struct property_value {
     union {
         int64_t  as_int;
@@ -52,7 +52,7 @@ static inline void property_value_free(property_value *pv) {
     }
 }
 
-/* Schema manager - handles DDL and property key caching */
+/* Schema manager: handles DDL and property key caching */
 typedef struct cypher_schema_manager {
     sqlite3 *db;
     property_key_cache *key_cache;
@@ -86,7 +86,7 @@ typedef struct property_key_entry {
     struct property_key_entry *next;   /* chained on hash collision */
 } property_key_entry;
 
-/* Property key cache - based on proven archive design */
+/* Property key cache, based on proven archive design */
 struct property_key_cache {
     property_key_entry **slots;     /* Hash table slots */
     int slot_count;                 /* Number of hash slots (typically 1024) */
@@ -95,8 +95,8 @@ struct property_key_cache {
     sqlite3_stmt *insert_stmt;      /* Prepared statement for key insertion */
 
     /* #134: true while the query runs inside an open transaction. A
-     * ROLLBACK can undo a key row and SQLite then reuses its id, so keys
-     * read or made in a transaction are not added to the cache. Entries
+     * ROLLBACK can undo a key row, and SQLite then reuses its id. Keys read
+     * or made in a transaction are therefore not added to the cache. Entries
      * added outside a transaction are committed and stay valid. */
     bool bypass;
 
@@ -174,7 +174,7 @@ int prepare_property_key_cache_statements(property_key_cache *cache, sqlite3 *db
 void property_key_cache_stats(property_key_cache *cache, 
                              long *hits, long *misses, long *insertions);
 
-/* DDL constants - table creation SQL */
+/* DDL constants: table creation SQL */
 extern const char* CYPHER_SCHEMA_DDL_NODES;
 extern const char* CYPHER_SCHEMA_DDL_EDGES;
 extern const char* CYPHER_SCHEMA_DDL_PROPERTY_KEYS;
