@@ -18,18 +18,28 @@ The full pattern table, ordered from highest to lowest priority:
 
 | Priority | Pattern Name | Required | Forbidden |
 |---|---|---|---|
+| 105 | `UNWIND+CREATE+RETURN` | UNWIND, CREATE, RETURN | MATCH, MERGE |
+| 105 | `UNWIND+MERGE+RETURN` | UNWIND, MERGE, RETURN | MATCH, CREATE |
 | 100 | `UNWIND+CREATE` | UNWIND, CREATE | RETURN, MATCH |
-| 100 | `WITH+MATCH+RETURN` | WITH, MATCH, RETURN | — |
+| 100 | `UNWIND+MERGE` | UNWIND, MERGE | RETURN, MATCH |
+| 100 | `WITH+MATCH+RETURN` | WITH, MATCH, RETURN | MERGE |
 | 100 | `MATCH+CREATE+RETURN` | MATCH, CREATE, RETURN | — |
-| 90 | `MATCH+SET` | MATCH, SET | — |
+| 96 | `ROWWISE_WRITE (MERGE+DELETE)` | MERGE, DELETE | CALL, FOREACH, UNION, LOAD_CSV |
+| 96 | `ROWWISE_WRITE (MERGE+UNWIND)` | MERGE, UNWIND | CALL, FOREACH, UNION, LOAD_CSV |
+| 95 | `ROWWISE_WRITE (WITH+CREATE)` | WITH, CREATE | MATCH, UNWIND, MERGE, CALL, FOREACH, UNION, LOAD_CSV |
+| 95 | `ROWWISE_WRITE (MATCH+WITH+MERGE)` | MATCH, WITH, MERGE | CALL, FOREACH, UNION, LOAD_CSV |
+| 90 | `MATCH+SET` | MATCH, SET | WITH, MERGE, CREATE |
 | 90 | `MATCH+DELETE` | MATCH, DELETE | — |
 | 90 | `MATCH+REMOVE` | MATCH, REMOVE | — |
 | 90 | `MATCH+CREATE` | MATCH, CREATE | RETURN |
+| 90 | `CALL` | CALL | — |
 | 80 | `OPTIONAL_MATCH+RETURN` | MATCH, OPTIONAL, RETURN | CREATE, SET, DELETE, MERGE |
 | 80 | `MULTI_MATCH+RETURN` | MATCH, MULTI_MATCH, RETURN | CREATE, SET, DELETE, MERGE |
-| 70 | `MATCH+RETURN` | MATCH, RETURN | OPTIONAL, MULTI_MATCH, CREATE, SET, DELETE, MERGE |
+| 70 | `MATCH+RETURN` | MATCH, RETURN | OPTIONAL, MULTI_MATCH, CREATE, SET, DELETE, MERGE, UNWIND |
 | 60 | `UNWIND+RETURN` | UNWIND, RETURN | CREATE |
-| 50 | `CREATE` | CREATE | MATCH, UNWIND |
+| 55 | `CREATE+RETURN` | CREATE, RETURN | MATCH, UNWIND |
+| 55 | `MERGE+RETURN` | MERGE, RETURN | MATCH, UNWIND, WITH |
+| 50 | `CREATE` | CREATE | MATCH, UNWIND, RETURN |
 | 50 | `MERGE` | MERGE | MATCH |
 | 50 | `SET` | SET | MATCH |
 | 50 | `FOREACH` | FOREACH | — |
@@ -37,13 +47,14 @@ The full pattern table, ordered from highest to lowest priority:
 | 10 | `RETURN` | RETURN | MATCH, UNWIND, WITH |
 | 0 | `GENERIC` | — | — |
 
-Before it uses the table, the dispatch function tests the query for the shapes that the row pipeline runs:
+Before it uses the table, the dispatch function finds two query types by their first clause: a procedure `CALL` and `LOAD CSV`. Each one has its own handler. Then it tests the query for the shapes that the row pipeline runs. Examples are:
 
 - a `MERGE` after a `MATCH` or a `WITH`
 - more than one write clause with a `MERGE`
 - a read after a write
 - a `CALL { }` subquery with other clauses
 - a `FOREACH` with other clauses
+- an `UNWIND` that feeds a `MATCH` with a write
 
 The row pipeline evaluates the read clauses once. Then it runs each row through the write clauses in order. `EXPLAIN` and `PROFILE` name this route `ROW_PIPELINE`.
 
@@ -85,15 +96,17 @@ if (!best || p->priority > best->priority) best = p;
 
 The priorities reflect increasing specificity:
 
-**Priority 100** entries are the most specific multi-clause combinations. A `WITH+MATCH+RETURN` query must use the generic transform pipeline, which knows how WITH passes variables into subsequent MATCH clauses. The high priority prevents a match with `MATCH+RETURN` (priority 70). That pattern uses a simpler, more direct execution path that does not handle WITH.
+**Priority 100 and 105** entries are the most specific multi-clause combinations. A `WITH+MATCH+RETURN` query must use the generic transform pipeline, which knows how WITH passes variables into subsequent MATCH clauses. The high priority prevents a match with `MATCH+RETURN` (priority 70). That pattern uses a simpler, more direct execution path that does not handle WITH.
 
-**Priority 90** covers the common write patterns: MATCH followed by SET, DELETE, REMOVE, MERGE, or CREATE. Each of these finds graph elements first (with MATCH) and then modifies them. The forbidden clauses on `MATCH+CREATE` (priority 90) exclude RETURN, because `MATCH+CREATE+RETURN` has its own handler at priority 100 with different result-formatting behaviour.
+**Priority 95 and 96** entries send write queries with MERGE or WITH to the row pipeline.
+
+**Priority 90** covers the common write patterns: MATCH followed by SET, DELETE, REMOVE, or CREATE. A MERGE after a MATCH goes to the row pipeline. Priority 90 also covers the CALL subquery. Each of these finds graph elements first (with MATCH) and then modifies them. The forbidden clauses on `MATCH+CREATE` (priority 90) exclude RETURN, because `MATCH+CREATE+RETURN` has its own handler at priority 100 with different result-formatting behaviour.
 
 **Priority 80** handles OPTIONAL MATCH and multi-MATCH queries. These require the generic transform pipeline for correct LEFT JOIN generation. They are separate from `MATCH+RETURN` (priority 70) because the simpler MATCH+RETURN handler assumes a single, non-optional MATCH clause.
 
 **Priority 70** is the path for the most common read query: `MATCH ... RETURN`. Its forbidden clause list is broad: it excludes OPTIONAL, MULTI_MATCH, and all write operations. Thus only simple single-MATCH queries reach this handler.
 
-**Priority 50** covers standalone write operations. A bare `CREATE (n:Person)` or `MERGE` without a preceding MATCH is simpler than the MATCH+write variants. The handler can skip the join generation step.
+**Priority 50 and 55** cover standalone write operations. A bare `CREATE (n:Person)` or `MERGE` without a preceding MATCH is simpler than the MATCH+write variants. The handler can skip the join generation step.
 
 **Priority 10** covers standalone RETURN, which is how you call graph algorithms: `RETURN pageRank()`. The forbidden list excludes MATCH and WITH, so that this pattern does not match a `MATCH ... RETURN` accidentally.
 
@@ -123,7 +136,7 @@ MATCH (a)-[:KNOWS]->(b)
 RETURN a.name, b.name
 ```
 
-contains clauses: MATCH, WITH, MATCH, RETURN. `analyze_query_clauses()` sets `CLAUSE_MATCH | CLAUSE_WITH | CLAUSE_RETURN | CLAUSE_MULTI_MATCH`. The pattern `WITH+MATCH+RETURN` (priority 100) matches because it requires MATCH, WITH, and RETURN with no forbidden clauses.
+contains clauses: MATCH, WITH, MATCH, RETURN. `analyze_query_clauses()` sets `CLAUSE_MATCH | CLAUSE_WITH | CLAUSE_RETURN | CLAUSE_MULTI_MATCH`. The pattern `WITH+MATCH+RETURN` (priority 100) matches because MATCH, WITH, and RETURN are present and MERGE is not.
 
 The GENERIC transform pipeline generates a subquery for the first MATCH+WITH block. Then it joins the second MATCH to the output of that subquery. The WITH clause is a boundary. Variables named in the WITH are projected and remain available to subsequent clauses. Variables that are not named are out of scope.
 
@@ -135,7 +148,7 @@ The pattern dispatch system does not handle UNION queries. When `cypher_executor
 
 The `RETURN`-only pattern (priority 10) handles standalone RETURN clauses. The handler processes the RETURN items and looks for a function call with the name of a known graph algorithm (`pageRank`, `dijkstra`, `betweenness`, `louvain`, and so on). When it finds one, it dispatches to the graph algorithm subsystem and does not generate SQL.
 
-The RETURN handler detects algorithms by name. If the function name is registered as a graph algorithm, the executor checks whether a CSR graph is loaded (`executor->cached_graph != NULL`) and calls the appropriate algorithm function. If no graph is loaded, the executor returns an error, which says that you must call `gql_load_graph()` first.
+The RETURN handler detects algorithms by name. If the function name is registered as a graph algorithm, the executor checks whether a CSR graph is loaded (`executor->cached_graph != NULL`) and calls the appropriate algorithm function. If no graph is loaded, the algorithm loads a temporary graph and frees it when it finishes.
 
 Thus graph algorithm calls have the same syntax as scalar function calls:
 

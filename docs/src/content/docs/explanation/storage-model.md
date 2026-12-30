@@ -47,7 +47,7 @@ CREATE TABLE edges (
 );
 ```
 
-The relationship type (`KNOWS`, `FOLLOWS`, `WORKS_AT`, and so on) is stored inline because it is always present and is the primary filter in a graph traversal. Because of the `ON DELETE CASCADE` constraints, the deletion of a node automatically removes all its incident edges. No explicit cleanup in Cypher is necessary.
+The relationship type (`KNOWS`, `FOLLOWS`, `WORKS_AT`, and so on) is stored inline because it is always present and is the primary filter in a graph traversal. In Cypher, `DETACH DELETE` removes a node and all its incident edges. In SQL, the `ON DELETE CASCADE` constraints do the same, but only after you run `PRAGMA foreign_keys = ON;` on the connection. The extension does not enable this setting.
 
 **`node_labels`** is a many-to-many table between nodes and labels:
 
@@ -59,7 +59,7 @@ CREATE TABLE node_labels (
 );
 ```
 
-A node can have multiple labels (for example, `Person` and `Employee`). The composite primary key prevents duplicate labels and is the natural index for label lookups.
+A node can have multiple labels (for example, `Person` and `Employee`). The composite primary key prevents duplicate labels. It also finds the labels of a node. To find the nodes that have a label, GraphQLite uses the index `idx_node_labels_label`.
 
 **`property_keys`** is a normalisation table:
 
@@ -160,52 +160,52 @@ Each slot holds a `property_key_entry` with the string and its integer ID. On a 
 Consider `RETURN a.age` where `a` is a node. The full translation has these steps:
 
 1. **Parser** produces an `AST_NODE_PROPERTY` node with `expr = identifier("a")` and `property_name = "age"`.
-2. **`transform_property_access()`** checks whether the context is a comparison (`WHERE a.age > 30`) or a projection (`RETURN a.age`). This is important because comparisons need the native type, but projections cast everything to text for uniform JSON serialisation.
-3. The transformer emits a correlated `SELECT COALESCE(...)` subquery that queries all five type tables:
+2. **`transform_property_access()`** checks whether the context is a comparison (`WHERE a.age > 30`) or a projection (`RETURN a.age`). This is important for booleans and JSON values: a projection marks them, so that they keep their type in the result.
+3. The transformer emits a `COALESCE(...)` of correlated subqueries, one for each of the five type tables:
 
 ```sql
-(SELECT COALESCE(
+COALESCE(
   (SELECT npt.value
    FROM node_props_text npt
    JOIN property_keys pk ON npt.key_id = pk.id
    WHERE npt.node_id = a.id AND pk.key = 'age'),
-  (SELECT CAST(npi.value AS TEXT)
+  (SELECT npi.value
    FROM node_props_int npi
    JOIN property_keys pk ON npi.key_id = pk.id
    WHERE npi.node_id = a.id AND pk.key = 'age'),
-  (SELECT CAST(npr.value AS TEXT)
+  (SELECT npr.value
    FROM node_props_real npr
    JOIN property_keys pk ON npr.key_id = pk.id
    WHERE npr.node_id = a.id AND pk.key = 'age'),
-  (SELECT CASE WHEN npb.value THEN 'true' ELSE 'false' END
+  _gql_bool_str((SELECT npb.value
    FROM node_props_bool npb
    JOIN property_keys pk ON npb.key_id = pk.id
-   WHERE npb.node_id = a.id AND pk.key = 'age'),
-  (SELECT npj.value
+   WHERE npb.node_id = a.id AND pk.key = 'age')),
+  json((SELECT npj.value
    FROM node_props_json npj
    JOIN property_keys pk ON npj.key_id = pk.id
-   WHERE npj.node_id = a.id AND pk.key = 'age')
-))
+   WHERE npj.node_id = a.id AND pk.key = 'age'))
+)
 ```
 
-4. **SQLite executes** this subquery. The composite indexes on each property table include `(key_id, value, node_id)`, and `property_keys` has an index on `key`. Therefore the join between `property_keys` and the property table uses index lookups. SQLite evaluates the COALESCE branches lazily: when a branch returns a non-null value, SQLite skips the rest.
+4. **SQLite executes** these subqueries. The primary key of each property table is `(node_id, key_id)`, and `property_keys` has an index on `key`. Therefore the join between `property_keys` and the property table uses index lookups. SQLite evaluates the COALESCE branches lazily: when a branch returns a non-null value, SQLite skips the rest.
 
-As a result, each property access is effectively two index lookups (one for the key ID, one for the value) in the common case.
+As a result, each type table that SQLite reads costs two index lookups, one for the key ID and one for the value. The text table comes first, so a text property needs one table. An integer property needs two tables, and a missing property needs all five.
 
 ## JSON and Nested Property Storage
 
 Properties whose values are JSON objects or arrays are stored in `node_props_json` (or `edge_props_json`). The `CHECK (json_valid(value))` constraint on those tables ensures that only valid JSON is stored.
 
-The transformer handles nested access, for example `n.metadata.city`. The base of a property access can itself be a property access (that is, the AST has `AST_NODE_PROPERTY` nested inside another `AST_NODE_PROPERTY`). In this case, `transform_property_access()` generates a `json_extract()` call:
+The transformer handles nested access, for example `n.metadata.city`. The base of a property access can itself be a property access (that is, the AST has `AST_NODE_PROPERTY` nested inside another `AST_NODE_PROPERTY`). In this case, `transform_property_access()` puts a helper function around the inner property read:
 
 ```sql
-json_extract(
-  (SELECT COALESCE(...) WHERE pk.key = 'metadata'),
-  '$.city'
+_gql_dyn_prop(
+  COALESCE(...),   -- the read of 'metadata'
+  'city'
 )
 ```
 
-SQLite reads `metadata` from `node_props_json` as a JSON text value, and `json_extract` then gets the nested value from it. Deeper nesting (`n.a.b.c`) produces nested `json_extract` calls.
+SQLite reads `metadata` from `node_props_json` as a JSON text value, and the helper function then gets the nested value from it. Deeper nesting (`n.a.b.c`) produces nested calls.
 
 String-keyed subscripts such as `n['metadata']` are normalised at transform time, so that they behave the same as `n.metadata`. The `AST_NODE_SUBSCRIPT` case in `transform_expression()` checks whether the key is a string literal. If it is, the transformer converts the subscript to a property access before it generates SQL.
 
@@ -229,7 +229,7 @@ GraphQLite creates the following indexes at schema initialisation time:
 
 The property indexes use a **covering index** pattern: `(key_id, value, node_id)`. When SQLite evaluates `WHERE a.age = 42`, it can do the entire lookup from the index and does not read the table heap. `key_id` selects the correct property, `value` satisfies the predicate, and `node_id` is the output that joins back to the nodes table.
 
-The JSON index omits the value because JSON blobs are not comparable as a unit. `json_extract()` reads individual JSON paths at query time.
+The JSON index omits the value because JSON blobs are not comparable as a unit. GraphQLite reads individual JSON paths at query time.
 
 ## Trade-offs
 

@@ -2,7 +2,7 @@
 title: Cypher Support Reference
 ---
 
-GraphQLite implements a substantial subset of openCypher. This page is a quick-reference index. The details are in the sub-pages.
+GraphQLite implements openCypher and passes all scenarios of the openCypher Technology Compatibility Kit (TCK). It does not accept all Neo4j syntax. This page is a quick-reference index. The details are in the sub-pages.
 
 ## Clauses
 
@@ -20,18 +20,18 @@ GraphQLite implements a substantial subset of openCypher. This page is a quick-r
 | `WITH` | Supported | Aggregation, filtering, projection between clauses |
 | `WHERE` | Supported | All predicates, including pattern predicates |
 | `UNWIND` | Supported | List expansion |
-| `FOREACH` | Supported | Mutation inside list iteration |
+| `FOREACH` | Supported | Mutation inside list iteration, can be nested |
 | `UNION` / `UNION ALL` | Supported | |
 | `LOAD CSV [WITH HEADERS] FROM` | Supported | Local files, `FIELDTERMINATOR`, `linenumber()`, `file()` |
-| `FROM` | Supported | Multi-graph queries (GraphQLite extension) |
+| `FROM` | Supported | `MATCH pattern FROM graph`, multi-graph queries (GraphQLite extension) |
 | `CALL {}` subqueries | Supported | Importing `WITH`, writes in the body |
-| `CALL procedure` | Supported | Graph algorithms: `CALL pageRank() YIELD node, score` |
+| `CALL procedure` | Supported | Graph algorithms: `CALL pageRank() YIELD node_id, score` |
 | `CREATE` / `DROP` / `SHOW INDEX` | Supported | A record only, because each property is already indexed |
 | `CREATE` / `DROP` / `SHOW CONSTRAINT` | Supported | Node `IS UNIQUE` and `IS NOT NULL` |
 | `EXPLAIN` / `PROFILE` | Supported | `PROFILE` runs the query and gives the plan, rows and time |
 | Label disjunction | Supported | `(n:A\|B)` in `MATCH` |
 | Map projection | Supported | `n {.name, .*, k: expr}` |
-| `CASE` in `SET` | **Not supported** | Use `CASE` in `RETURN`/`WITH` instead |
+| `CASE` in `SET` | Supported | `SET n.group = CASE WHEN … THEN … END` |
 | Relationship indexes and constraints | **Not supported** | |
 
 ## Functions
@@ -41,8 +41,8 @@ GraphQLite implements a substantial subset of openCypher. This page is a quick-r
 | String | `toUpper`, `toLower`, `trim`, `ltrim`, `rtrim`, `btrim`, `substring`, `replace`, `reverse`, `left`, `right`, `split`, `toString`, `size`, `isEmpty`, `char_length`, `character_length` |
 | Math | `abs`, `ceil`, `floor`, `round`, `sqrt`, `sign`, `log`, `log10`, `exp`, `e`, `pi`, `rand`, `toInteger`, `toFloat` |
 | Trigonometry | `sin`, `cos`, `tan`, `asin`, `acos`, `atan`, `atan2`, `degrees`, `radians`, `cot`, `haversin`, `sinh`, `cosh`, `tanh`, `coth`, `isNaN` |
-| List | `size`, `head`, `tail`, `last`, `range`, `collect`, `keys`, `reduce`, `[expr FOR x IN list [WHERE cond]]` |
-| Aggregation | `count`, `sum`, `avg`, `min`, `max`, `collect`, `stdev`, `stdevp` |
+| List | `size`, `head`, `tail`, `last`, `range`, `collect`, `keys`, `reduce`, `[x IN list [WHERE cond] [\| expr]]` |
+| Aggregation | `count`, `sum`, `avg`, `min`, `max`, `collect`, `stdev`, `stdevp`, `percentileCont`, `percentileDisc` |
 | Entity | `id`, `elementId`, `labels`, `type`, `properties`, `startNode`, `endNode`, `nodes`, `relationships`, `length` |
 | Type conversion | `toString`, `toInteger`, `toFloat`, `toBoolean`, `toStringOrNull`, `toIntegerOrNull`, `toFloatOrNull`, `toBooleanOrNull`, `valueType` |
 | Temporal | `date`, `time`, `datetime`, `localdatetime`, `duration`, `datetime.fromepoch`, `datetime.fromepochmillis`, `duration.inDays`, `duration.inSeconds`, `date.truncate` |
@@ -55,7 +55,7 @@ GraphQLite implements a substantial subset of openCypher. This page is a quick-r
 
 | Category | Operators |
 |----------|-----------|
-| Arithmetic | `+`, `-`, `*`, `/`, `%` |
+| Arithmetic | `+`, `-`, `*`, `/`, `%`, `^` |
 | Comparison | `=`, `<>`, `<`, `>`, `<=`, `>=` |
 | Boolean | `AND`, `OR`, `NOT`, `XOR` |
 | String | `STARTS WITH`, `ENDS WITH`, `CONTAINS`, `=~` (regex) |
@@ -65,7 +65,6 @@ GraphQLite implements a substantial subset of openCypher. This page is a quick-r
 
 ## Not Supported
 
-- `CASE` expressions in `SET` values
 - Relationship property indexes and relationship constraints
 - Procedures other than the graph algorithms
 

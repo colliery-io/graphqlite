@@ -1,5 +1,5 @@
 -- Aggregations
--- Using count, sum, min, max, avg, and collect
+-- Using count, min, max, and collect
 --
 -- Run with: sqlite3 < examples/sql/04_aggregations.sql
 

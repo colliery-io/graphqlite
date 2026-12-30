@@ -23,19 +23,19 @@ This page lists every function available in GraphQLite Cypher queries, by catego
 | `left(s, n)` | String | First `n` characters |
 | `right(s, n)` | String | Last `n` characters |
 | `split(s, delimiter)` | List\<String\> | Split string into list of substrings |
-| `toString(val)` | String | Convert any value to its string representation |
+| `toString(val)` | String | Convert a number, boolean, string or temporal value to a string |
 | `size(s)` | Integer | Number of characters in string |
-| `isEmpty(s)` | Boolean | `true` if string has length zero or is `null` |
+| `isEmpty(val)` | Boolean | `true` if the string or list is empty (`null` if `val` is `null`) |
 | `char_length(s)` | Integer | Number of characters (alias of `size`) |
 | `character_length(s)` | Integer | Number of characters (alias of `size`) |
 
 **Examples**
 
 ```cypher
-RETURN toUpper('hello')           -- 'HELLO'
-RETURN substring('abcdef', 2, 3)  -- 'cde'
-RETURN split('a,b,c', ',')        -- ['a', 'b', 'c']
-RETURN left('abcdef', 3)          -- 'abc'
+RETURN toUpper('hello')           // 'HELLO'
+RETURN substring('abcdef', 2, 3)  // 'cde'
+RETURN split('a,b,c', ',')        // ['a', 'b', 'c']
+RETURN left('abcdef', 3)          // 'abc'
 ```
 
 ---
@@ -47,7 +47,7 @@ RETURN left('abcdef', 3)          -- 'abc'
 | `abs(n)` | Number | Absolute value |
 | `ceil(n)` | Integer | Ceiling (smallest integer >= n) |
 | `floor(n)` | Integer | Floor (largest integer &lt;= n) |
-| `round(n)` | Integer | Round to nearest integer |
+| `round(n)` | Float | Round to the nearest whole number |
 | `round(n, precision)` | Float | Round to `precision` decimal places |
 | `sqrt(n)` | Float | Square root |
 | `sign(n)` | Integer | -1, 0, or 1 |
@@ -57,16 +57,16 @@ RETURN left('abcdef', 3)          -- 'abc'
 | `e()` | Float | Euler's number (2.718…) |
 | `pi()` | Float | Pi (3.141…) |
 | `rand()` | Float | Random float in [0, 1) |
-| `toInteger(val)` | Integer | Convert to integer (`null` on failure) |
-| `toFloat(val)` | Float | Convert to float (`null` on failure) |
+| `toInteger(val)` | Integer | Convert to integer. See [Type Conversion Functions](#type-conversion-functions) |
+| `toFloat(val)` | Float | Convert to float. See [Type Conversion Functions](#type-conversion-functions) |
 
 **Examples**
 
 ```cypher
-RETURN abs(-5)          -- 5
-RETURN round(3.567, 2)  -- 3.57
-RETURN sqrt(16)         -- 4.0
-RETURN rand()           -- e.g. 0.7341...
+RETURN abs(-5)          // 5
+RETURN round(3.567, 2)  // 3.57
+RETURN sqrt(16)         // 4.0
+RETURN rand()           // e.g. 0.7341...
 ```
 
 ---
@@ -95,8 +95,8 @@ RETURN rand()           -- e.g. 0.7341...
 **Examples**
 
 ```cypher
-RETURN degrees(pi())   -- 180.0
-RETURN atan2(1.0, 1.0) -- 0.7853...
+RETURN degrees(pi())   // 180.0
+RETURN atan2(1.0, 1.0) // 0.7853...
 ```
 
 ---
@@ -115,18 +115,19 @@ RETURN atan2(1.0, 1.0) -- 0.7853...
 | `collect(expr)` | List | Aggregate: collect non-null values into a list |
 | `keys(node_or_map)` | List\<String\> | Property key names of a node, relationship, or map |
 | `reduce(acc = init, x IN list \| expr)` | Any | Fold list into single value |
-| `[expr FOR x IN list]` | List | List comprehension without filter |
-| `[expr FOR x IN list WHERE cond]` | List | List comprehension with filter |
+| `[x IN list \| expr]` | List | List comprehension without filter |
+| `[x IN list WHERE cond]` | List | List comprehension that only filters |
+| `[x IN list WHERE cond \| expr]` | List | List comprehension with filter |
 
 **Examples**
 
 ```cypher
-RETURN range(1, 5)                          -- [1, 2, 3, 4, 5]
-RETURN range(0, 10, 2)                      -- [0, 2, 4, 6, 8, 10]
-RETURN head([1, 2, 3])                      -- 1
-RETURN tail([1, 2, 3])                      -- [2, 3]
-RETURN reduce(total = 0, x IN [1,2,3] | total + x) -- 6
-RETURN [x * 2 FOR x IN [1,2,3] WHERE x > 1]        -- [4, 6]
+RETURN range(1, 5)                          // [1, 2, 3, 4, 5]
+RETURN range(0, 10, 2)                      // [0, 2, 4, 6, 8, 10]
+RETURN head([1, 2, 3])                      // 1
+RETURN tail([1, 2, 3])                      // [2, 3]
+RETURN reduce(total = 0, x IN [1,2,3] | total + x) // 6
+RETURN [x IN [1,2,3] WHERE x > 1 | x * 2]          // [4, 6]
 ```
 
 ---
@@ -187,23 +188,23 @@ MATCH p = (a)-[*]->(b) RETURN length(p), nodes(p)
 
 | Signature | Returns | Description |
 |-----------|---------|-------------|
-| `toString(val)` | String | Convert to string (error on unconvertible types) |
-| `toInteger(val)` | Integer | Convert to integer (error on unconvertible types) |
-| `toFloat(val)` | Float | Convert to float (error on unconvertible types) |
-| `toBoolean(val)` | Boolean | Convert to boolean (error on unconvertible types) |
-| `toStringOrNull(val)` | String \| null | Convert to string (`null` on failure) |
-| `toIntegerOrNull(val)` | Integer \| null | Convert to integer (`null` on failure) |
-| `toFloatOrNull(val)` | Float \| null | Convert to float (`null` on failure) |
-| `toBooleanOrNull(val)` | Boolean \| null | Convert to boolean (`null` on failure) |
+| `toString(val)` | String | Convert to string. Error for a list, map, node, relationship or path |
+| `toInteger(val)` | Integer | Convert a number or string to integer. `null` for a string that is not a number, error for each other type |
+| `toFloat(val)` | Float | Convert a number or string to float. `null` for a string that is not a number, error for each other type |
+| `toBoolean(val)` | Boolean | Convert a boolean or string to boolean. `null` for a string other than `true` or `false`, error for each other type |
+| `toStringOrNull(val)` | String \| null | As `toString`, but `null` in place of an error |
+| `toIntegerOrNull(val)` | Integer \| null | As `toInteger`, but `null` in place of an error |
+| `toFloatOrNull(val)` | Float \| null | As `toFloat`, but `null` in place of an error |
+| `toBooleanOrNull(val)` | Boolean \| null | As `toBoolean`, but `null` in place of an error |
 | `valueType(val)` | String | Returns a string naming the Cypher type: `"INTEGER"`, `"FLOAT"`, `"STRING"`, `"BOOLEAN"`, `"NULL"`, `"LIST"`, `"MAP"`, `"NODE"`, `"RELATIONSHIP"`, `"PATH"` |
 
 **Examples**
 
 ```cypher
-RETURN toInteger('42')         -- 42
-RETURN toFloatOrNull('abc')    -- null
-RETURN valueType(3.14)         -- 'FLOAT'
-RETURN toBoolean('true')       -- true
+RETURN toInteger('42')         // 42
+RETURN toFloatOrNull('abc')    // null
+RETURN valueType(3.14)         // 'FLOAT'
+RETURN toBoolean('true')       // true
 ```
 
 ---
@@ -254,7 +255,7 @@ RETURN point.withinBBox(
   point({x: 5, y: 5}),
   point({x: 0, y: 0}),
   point({x: 10, y: 10})
-)  -- true
+)  // true
 ```
 
 ---
@@ -276,10 +277,10 @@ MATCH (n:Person) WHERE exists(n.email) RETURN n.name
 MATCH (n:Person) WHERE exists{(n)-[:KNOWS]->(:Person)} RETURN n.name
 MATCH (n:Person) RETURN n.name, EXISTS { (n)-[:KNOWS]->() } AS knows_someone
 MATCH (n:Person) RETURN n.name, COUNT { (n)-[:KNOWS]->(m) WHERE m.age > 30 } AS older_friends
-MATCH (n) RETURN n:Person|Company AS is_party   -- a label disjunction as an expression
-RETURN coalesce(null, null, 'default')   -- 'default'
-RETURN nullIf(5, 5)                      -- null
-RETURN nullIf(5, 6)                      -- 5
+MATCH (n) RETURN n:Person|Company AS is_party   // a label disjunction as an expression
+RETURN coalesce(null, null, 'default')   // 'default'
+RETURN nullIf(5, 5)                      // null
+RETURN nullIf(5, 6)                      // 5
 ```
 
 ---
@@ -353,4 +354,4 @@ Call these functions inside Cypher queries, with the `CALL` syntax or inline. Fo
 | `knn(node, k)` | k-nearest neighbors by similarity |
 | `triangleCount()` | Triangle count and clustering coefficient per node |
 | `apsp()` | All-pairs shortest paths |
-| `shortestPath(pattern)` | Shortest path as a path value |
+| `shortestPath(pattern)` | Shortest path as a path value. Use it only in `MATCH`: `MATCH p = shortestPath((a)-[*]->(b))` |

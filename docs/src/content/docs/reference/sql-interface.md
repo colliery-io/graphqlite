@@ -11,9 +11,11 @@ GraphQLite is a standard SQLite extension. When you load it, it registers SQL sc
 **SQLite shell**
 
 ```sql
-.load ./libgraphqlite
+.load build/graphqlite
 SELECT graphqlite_test();
 ```
+
+Give the path of the extension file without the `.dylib`, `.so` or `.dll` suffix.
 
 **Python (manual)**
 
@@ -21,7 +23,7 @@ SELECT graphqlite_test();
 import sqlite3
 conn = sqlite3.connect(":memory:")
 conn.enable_load_extension(True)
-conn.load_extension("./libgraphqlite")
+conn.load_extension("build/graphqlite")
 ```
 
 **Python (via graphqlite)**
@@ -199,7 +201,9 @@ This function does a POSIX extended regular expression (ERE) match. GraphQLite u
 SELECT gql_load_graph();
 ```
 
-This function loads the graph adjacency structure into an in-memory cache for the graph algorithms. Call it before you run graph algorithm functions.
+This function loads the graph adjacency structure into an in-memory cache for the graph algorithms. The cache is optional. Without it, each algorithm call loads the graph and then frees it. Load the cache when you run more than one algorithm on the same connection.
+
+This is an SQL function and not a Cypher function. Call it directly: `cypher('RETURN gql_load_graph()')` is an error.
 
 **Returns**: TEXT, a JSON status object: `{"status": "loaded", "nodes": N, "edges": M}`. If the graph is already loaded, returns `{"status": "already_loaded", "nodes": N, "edges": M}` instead.
 
@@ -213,7 +217,7 @@ SELECT gql_unload_graph();
 
 This function releases the in-memory adjacency cache.
 
-**Returns**: TEXT, a JSON status object: `{"status": "unloaded"}`
+**Returns**: TEXT, a JSON status object: `{"status": "unloaded"}`. If no graph is loaded, returns `{"status": "not_loaded"}`.
 
 ---
 
@@ -223,9 +227,9 @@ This function releases the in-memory adjacency cache.
 SELECT gql_reload_graph();
 ```
 
-This function unloads and reloads the cache. Call it after bulk data changes to refresh the algorithm cache.
+This function unloads and reloads the cache. Call it after a change that does not go through `cypher()` on this connection. Examples are direct SQL writes, the bulk insert methods of the bindings, and writes from a different connection.
 
-**Returns**: TEXT, a JSON status object: `{"status": "reloaded", "nodes": N, "edges": M}`
+**Returns**: TEXT, a JSON status object: `{"status": "reloaded", "previous_nodes": P, "previous_edges": Q, "nodes": N, "edges": M}`
 
 ---
 
@@ -282,15 +286,15 @@ SELECT cypher(
 SELECT cypher('CREATE (:Person {name: ''Alice'', age: 30})');
 ```
 
-String literals inside Cypher must use single quotes. To embed a literal single quote in a SQL string, double it: `''`.
+A string literal in Cypher can use single quotes or double quotes. In a SQL string, double each single quote: `''`. Double quotes need no change: `cypher('CREATE (:Person {name: "Alice"})')`.
 
 ---
 
 ## Transaction Behavior
 
 - The `cypher()` function participates in the current SQLite transaction.
-- Write operations (`CREATE`, `MERGE`, `SET`, `DELETE`, and so on) are not auto-committed. For explicit control, put them between `BEGIN` and `COMMIT`.
-- `gql_load_graph()` reads a snapshot at call time. The cache does not show subsequent writes until you call `gql_reload_graph()`.
+- Outside an explicit transaction, SQLite commits each write query (`CREATE`, `MERGE`, `SET`, `DELETE`, and so on) when it finishes. To commit more than one query together, put them between `BEGIN` and `COMMIT`.
+- `gql_load_graph()` reads a snapshot at call time. A write through `cypher()` on the same connection makes the cache stale, and the next algorithm call loads the graph again. For all other writes, call `gql_reload_graph()`.
 
 **Example**
 
@@ -361,7 +365,7 @@ thus detect features at run time and does not need to compare version strings
 {"schema_version": 1,
  "graphqlite_version": "1.0.0",
  "cypher_dialect": "openCypher 9",
- "sqlite": {"version": "3.47.2", "json1": true},
+ "sqlite": {"version": "3.54.1", "json1": true},
  "neo4j_compat": false,
  "features": {"bracket_property_access": true, "list_literals": true,
               "existential_subquery_full": true, "load_csv": true, "...": true}}

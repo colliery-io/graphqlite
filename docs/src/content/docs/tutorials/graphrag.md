@@ -133,8 +133,12 @@ model = SentenceTransformer("all-MiniLM-L6-v2")
 def setup(db_path: str):
     """Initialise GraphQLite and the vector table."""
     g = Graph(db_path)
-    conn = sqlite3.connect(db_path)
+
+    # Use one connection for the graph and the vectors, so that they share transactions
+    conn = g.connection.sqlite_connection
+    conn.enable_load_extension(True)
     sqlite_vec.load(conn)
+    conn.enable_load_extension(False)
 
     conn.execute(f"""
         CREATE VIRTUAL TABLE IF NOT EXISTS chunk_embeddings USING vec0(
@@ -186,7 +190,7 @@ def ingest_document(g: Graph, conn: sqlite3.Connection, doc_id: str, text: str):
                 g.upsert_edge(id_a, id_b, {"source_chunk": chunk.chunk_id}, rel_type="CO_OCCURS")
 
     conn.commit()
-    print(f"Ingested {doc_id}: {len(chunks)} chunks, graph now has {g.stats()['nodes']} nodes")
+    print(f"Ingested {doc_id}: {len(chunks)} chunks, graph now has {g.stats()['node_count']} nodes")
 ```
 
 ## Step 4: Vector Search
@@ -240,17 +244,18 @@ def graphrag_retrieve(
         for row in rows:
             entities.add(row["name"])
 
-    # 3. Graph expansion — find related entities
+    # 3. Graph expansion: find related entities.
+    # The hop count of a pattern cannot be a parameter, so it goes into the query text.
     related_entities: set[str] = set()
     for entity_name in entities:
         ent_id = entity_node_id(entity_name)
         rows = g.connection.cypher(
-            """
-            MATCH (e:Entity {id: $ent_id})-[*1..$hops]-(related:Entity)
+            f"""
+            MATCH (e:Entity {{id: $ent_id}})-[*1..{int(expand_hops)}]-(related:Entity)
             WHERE related.id <> $ent_id
             RETURN DISTINCT related.name AS name
             """,
-            {"ent_id": ent_id, "hops": expand_hops}
+            {"ent_id": ent_id}
         )
         for row in rows:
             related_entities.add(row["name"])
@@ -284,13 +289,13 @@ If many documents mention the same entities together, those entities are probabl
 ```python
 def get_important_entities(g: Graph, top_k: int = 20) -> List[str]:
     """Return top-k entity node IDs by PageRank."""
-    g.connection.cypher("RETURN gql_load_graph()")
+    g.load_graph()
     results = g.pagerank(damping=0.85, iterations=20)
 
     important = []
     for r in sorted(results, key=lambda x: x["score"], reverse=True):
         node = g.get_node(r["user_id"])
-        if node and node["label"] == "Entity":
+        if node and "Entity" in node["labels"]:
             important.append(r["user_id"])
             if len(important) >= top_k:
                 break
@@ -330,7 +335,7 @@ Detect research clusters, so that you can send queries to the correct part of th
 ```python
 def get_entity_communities(g: Graph) -> dict[str, int]:
     """Return a mapping of entity node_id -> community ID."""
-    g.connection.cypher("RETURN gql_load_graph()")
+    g.load_graph()
     results = g.community_detection(iterations=10)
     return {r["user_id"]: r["community"] for r in results}
 
@@ -436,7 +441,7 @@ print(prompt[:600], "...")
 
 ## Step 8: Working with the Example Project
 
-The `examples/llm-graphrag/` directory contains a complete production-grade implementation:
+The `examples/llm-graphrag/` directory contains a complete example project:
 
 - Ingests the HotpotQA multi-hop reasoning dataset
 - Uses Ollama for local LLM inference (no API keys required)
@@ -455,9 +460,7 @@ uv run python ingest.py
 uv run python rag.py
 ```
 
-The ingest script builds a graph of ~10,000 Wikipedia article chunks with entity co-occurrence relationships. The rag script accepts questions and returns answers with citations.
-
-For more about when to use GraphRAG or plain RAG, graph schema design trade-offs, and embedding model selection, see the [Architecture explanation](../../explanation/architecture/).
+The ingest script builds a graph of about 66,000 Wikipedia articles. It connects the articles that appear together in the context of a question. The rag script accepts a question, prints each retrieval step, and returns the answer of the LLM. For more information, see `examples/llm-graphrag/README.md`.
 
 ## Next Steps
 

@@ -9,15 +9,16 @@ Operators are listed from highest to lowest precedence. Operators at the same le
 | Level | Operator(s) | Associativity |
 |-------|-------------|---------------|
 | 1 (highest) | `.` (property access), `[` (subscript/slice) | Left |
-| 2 | Unary `-` (negation), `NOT` | Right |
-| 3 | `*`, `/`, `%` | Left |
-| 4 | `+`, `-` | Left |
-| 5 | `=`, `<>`, `<`, `>`, `<=`, `>=` | Left |
-| 6 | `IS NULL`, `IS NOT NULL` | — |
-| 7 | `STARTS WITH`, `ENDS WITH`, `CONTAINS`, `=~`, `IN` | Left |
-| 8 | `AND` | Left |
-| 9 | `XOR` | Left |
-| 10 (lowest) | `OR` | Left |
+| 2 | Unary `-` (negation), unary `+` | Right |
+| 3 | `^` | Left |
+| 4 | `*`, `/`, `%` | Left |
+| 5 | `+`, `-` | Left |
+| 6 | `IN`, `IS NULL`, `IS NOT NULL`, `STARTS WITH`, `ENDS WITH`, `CONTAINS` | Left |
+| 7 | `=`, `<>`, `<`, `>`, `<=`, `>=`, `=~` | Left |
+| 8 | `NOT` | Right |
+| 9 | `AND` | Left |
+| 10 | `XOR` | Left |
+| 11 (lowest) | `OR` | Left |
 
 Use parentheses to override precedence.
 
@@ -32,6 +33,7 @@ Use parentheses to override precedence.
 | Multiplication | `a * b` | Numeric multiplication | `3 * 4` | `12` |
 | Division | `a / b` | Numeric division (two integers give an integer, truncated toward zero) | `7 / 2`, `7.0 / 2` | `3`, `3.5` |
 | Modulo | `a % b` | Remainder | `10 % 3` | `1` |
+| Power | `a ^ b` | `a` raised to the power `b` (always a float) | `2 ^ 3` | `8.0` |
 | Unary negation | `-a` | Negate a number | `-n.age` | negated |
 
 **Type behavior**
@@ -114,10 +116,10 @@ WHERE (n.a = 1) XOR (n.b = 1)
 | Starts with | `s STARTS WITH prefix` | Prefix match | `n.name STARTS WITH 'Al'` |
 | Ends with | `s ENDS WITH suffix` | Suffix match | `n.email ENDS WITH '.com'` |
 | Contains | `s CONTAINS sub` | Substring search | `n.bio CONTAINS 'engineer'` |
-| Regex match | `s =~ pattern` | PCRE regex, full-string match | `n.name =~ 'Al.*'` |
+| Regex match | `s =~ pattern` | POSIX extended regex, full-string match | `n.name =~ 'Al.*'` |
 | Concatenation | `s1 + s2` | Join two strings | `n.first + ' ' + n.last` |
 
-All string operators are case-sensitive. `=~` uses PCRE syntax through the `regexp()` SQL function that the extension registers.
+All string operators are case-sensitive. `=~` uses POSIX extended regular expressions through the `regexp()` SQL function that the extension registers. For a match that ignores case, start the pattern with `(?i)`: `n.name =~ '(?i)al.*'`. Perl classes such as `\d` and lookahead are not available. Use a bracket expression such as `[0-9]`.
 
 **Examples**
 
@@ -143,9 +145,9 @@ WHERE n.code =~ '[A-Z]{3}[0-9]+'
 
 ```cypher
 WHERE n.status IN ['active', 'pending']
-RETURN [1, 2] + [3, 4]       -- [1, 2, 3, 4]
-RETURN [10, 20, 30][1]       -- 20
-RETURN [10, 20, 30, 40][1..3] -- [20, 30]
+RETURN [1, 2] + [3, 4]       // [1, 2, 3, 4]
+RETURN [10, 20, 30][1]       // 20
+RETURN [10, 20, 30, 40][1..3] // [20, 30]
 ```
 
 ---
@@ -181,5 +183,5 @@ String-key subscript (`n['key']`) is normalized at transform time to the same SQ
 ```cypher
 RETURN n.name
 RETURN n['name']
-RETURN n.address.city     -- requires address stored as JSON
+RETURN n.address.city     // requires address stored as JSON
 ```

@@ -64,7 +64,7 @@ pub fn get_extension_path() -> Result<PathBuf> {
 ///
 /// Safety features:
 /// - Atomic write: writes to a .tmp file then renames into place
-/// - Content verification: compares file size and first/last bytes
+/// - Content verification: compares all bytes with the embedded binary
 /// - Noexec fallback: retries from ~/.cache/graphqlite/ if temp dir fails
 /// - Old version cleanup: removes stale versioned files after extraction
 fn extract_extension() -> Result<PathBuf> {

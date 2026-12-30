@@ -2,8 +2,6 @@
 title: Rust API Reference
 ---
 
-Version: **0.4.4**
-
 Crate: `graphqlite`
 
 ---
@@ -18,7 +16,7 @@ Crate: `graphqlite`
 Connection::open<P: AsRef<Path>>(path: P) -> Result<Connection>
 Connection::open_in_memory() -> Result<Connection>
 Connection::from_rusqlite(conn: rusqlite::Connection) -> Result<Connection>
-Connection::open_with_extension<P: AsRef<Path>>(path: P, ext_path: &str) -> Result<Connection>
+Connection::open_with_extension<P: AsRef<Path>, E: AsRef<Path>>(path: P, extension_path: E) -> Result<Connection>
 ```
 
 | Method | Description |
@@ -26,7 +24,7 @@ Connection::open_with_extension<P: AsRef<Path>>(path: P, ext_path: &str) -> Resu
 | `open` | Open or create a database at `path` |
 | `open_in_memory` | Open an in-memory database |
 | `from_rusqlite` | Wrap an existing `rusqlite::Connection` and load the extension into it |
-| `open_with_extension` | Open database and load extension from explicit path |
+| `open_with_extension` | Open a database and load the extension from an explicit path. Only available when the `bundled-extension` feature is off |
 
 ### Methods
 
@@ -97,10 +95,18 @@ if let Some(d) = v.diagnostic {
 }
 ```
 
+#### `Connection::capabilities`
+
+```rust
+fn capabilities(&self) -> Result<Capabilities>
+```
+
+Return what this build of the extension supports. See `cypher_capabilities()` in the [SQL Interface Reference](../sql-interface/).
+
 #### `Connection::cypher_builder`
 
 ```rust
-fn cypher_builder(&self, query: &str) -> CypherQuery
+fn cypher_builder<'a>(&'a self, query: &'a str) -> CypherQuery<'a>
 ```
 
 Return a `CypherQuery` builder. Use it to add parameters before execution.
@@ -147,6 +153,7 @@ cypher_query
 | `len` | `fn len(&self) -> usize` | Number of rows |
 | `is_empty` | `fn is_empty(&self) -> bool` | True if zero rows |
 | `columns` | `fn columns(&self) -> &[String]` | Ordered column names |
+| `get` | `fn get(&self, index: usize) -> Option<&Row>` | Row at `index`, or `None` |
 | Index | `result[i]` | Returns `&Row` at index `i` |
 | Iterate | `for row in &result` | Iterates `&Row` |
 
@@ -159,23 +166,22 @@ A single result row.
 ### `Row::get`
 
 ```rust
-fn get<T: FromSql>(&self, column: &str) -> Result<T>
+fn get<T>(&self, column: &str) -> Result<T>
 ```
 
-Get a column value by name. `T` must implement `FromSql`.
+Get a column value by name. `T` is one of the types in the table.
 
 **Supported types for `T`**
 
 | Rust type | Cypher type |
 |-----------|-------------|
-| `String` | String, converted from any scalar |
-| `i64` | Integer |
-| `f64` | Float |
-| `bool` | Boolean |
-| `Option<String>` | String or null |
-| `Option<i64>` | Integer or null |
-| `Option<f64>` | Float or null |
-| `Option<bool>` | Boolean or null |
+| `String` | String. Null becomes an empty string |
+| `i64`, `i32` | Integer |
+| `f64` | Float or Integer |
+| `bool` | Boolean, or the integers 0 and 1 |
+| `Option<T>` | The type `T`, or null |
+
+For all other combinations, `get` returns `Error::TypeError`. For a node, a relationship, a path, a list or a map, use `Row::get_value`, which returns `Option<&Value>`.
 
 **Example**
 
@@ -193,75 +199,94 @@ let age: Option<i64> = row.get("n.age")?;
 ### Constructors
 
 ```rust
-Graph::open(path: &str) -> Result<Graph>
+Graph::open<P: AsRef<Path>>(path: P) -> Result<Graph>
 Graph::open_in_memory() -> Result<Graph>
+Graph::from_connection(conn: Connection) -> Graph
 ```
 
 ### Node Operations
 
 ```rust
-fn upsert_node(&self, node_id: &str, props: &serde_json::Value, label: &str) -> Result<i64>
-fn get_node(&self, id: &str) -> Result<Option<serde_json::Value>>
-fn has_node(&self, id: &str) -> Result<bool>
-fn delete_node(&self, id: &str) -> Result<()>
-fn get_all_nodes(&self, label: Option<&str>) -> Result<Vec<serde_json::Value>>
+fn upsert_node<I, K, V>(&self, node_id: &str, props: I, label: &str) -> Result<()>
+fn get_node(&self, node_id: &str) -> Result<Option<Value>>
+fn has_node(&self, node_id: &str) -> Result<bool>
+fn delete_node(&self, node_id: &str) -> Result<()>
+fn get_all_nodes(&self, label: Option<&str>) -> Result<Vec<Value>>
 ```
+
+`props` is a collection of `(key, value)` pairs: `I: IntoIterator<Item = (K, V)>`, `K: AsRef<str>`, `V: Into<PropertyValue>`. `Value` is `graphqlite::Value`.
 
 ### Edge Operations
 
 ```rust
-fn upsert_edge(&self, source: &str, target: &str, props: &serde_json::Value, rel_type: &str) -> Result<i64>
-fn get_edge(&self, src: &str, dst: &str, rel_type: Option<&str>) -> Result<Option<serde_json::Value>>
+fn upsert_edge<I, K, V>(&self, source_id: &str, target_id: &str, props: I, rel_type: &str) -> Result<()>
+fn upsert_edge_with_id<I, K, V>(&self, /* as upsert_edge, plus edge_id: &str */) -> Result<()>
+fn get_edge(&self, src: &str, dst: &str, rel_type: Option<&str>) -> Result<Option<Value>>
 fn has_edge(&self, src: &str, dst: &str, rel_type: Option<&str>) -> Result<bool>
 fn delete_edge(&self, src: &str, dst: &str, rel_type: Option<&str>) -> Result<()>
-fn get_all_edges(&self) -> Result<Vec<serde_json::Value>>
+fn get_all_edges(&self) -> Result<CypherResult>
 ```
 
 ### Query
 
 ```rust
-fn query(&self, cypher: &str, params: Option<&serde_json::Value>) -> Result<Vec<serde_json::Value>>
+fn query(&self, cypher: &str) -> Result<CypherResult>
+fn query_params(&self, cypher: &str, params: &[(&str, &serde_json::Value)]) -> Result<CypherResult>
+fn query_builder<'a>(&'a self, cypher: &'a str) -> CypherQuery<'a>
 fn validate(&self, cypher: &str) -> Result<ValidationResult>   // see Connection::validate
-fn stats(&self) -> Result<serde_json::Value>
+fn stats(&self) -> Result<GraphStats>
 fn node_degree(&self, id: &str) -> Result<i64>
-fn get_neighbors(&self, id: &str) -> Result<Vec<serde_json::Value>>
-fn get_node_edges(&self, id: &str) -> Result<Vec<serde_json::Value>>
-fn get_edges_from(&self, id: &str) -> Result<Vec<serde_json::Value>>
-fn get_edges_to(&self, id: &str) -> Result<Vec<serde_json::Value>>
-fn get_edges_by_type(&self, id: &str, rel_type: &str) -> Result<Vec<serde_json::Value>>
+fn get_neighbors(&self, id: &str) -> Result<Vec<Value>>
+fn get_node_edges(&self, id: &str) -> Result<CypherResult>
+fn get_edges_from(&self, id: &str) -> Result<CypherResult>
+fn get_edges_to(&self, id: &str) -> Result<CypherResult>
+fn get_edges_by_type(&self, id: &str, rel_type: &str) -> Result<CypherResult>
 ```
+
+### Bulk and Batch Operations
+
+```rust
+fn insert_nodes_bulk(&self, nodes) -> Result<HashMap<String, i64>>
+fn insert_edges_bulk(&self, edges, id_map: &HashMap<String, i64>) -> Result<usize>
+fn insert_graph_bulk(&self, nodes, edges) -> Result<BulkInsertResult>
+fn resolve_node_ids(&self, external_ids) -> Result<HashMap<String, i64>>
+fn upsert_nodes_batch(&self, nodes) -> Result<()>
+fn upsert_edges_batch(&self, edges) -> Result<()>
+```
+
+`nodes` gives `(id, props, label)` tuples. `edges` gives `(source, target, props, rel_type)` tuples. For examples, see [Bulk Import](../../how-to/bulk-import/).
 
 ### Graph Cache
 
 ```rust
-fn load_graph(&self) -> Result<serde_json::Value>
-fn unload_graph(&self) -> Result<serde_json::Value>
-fn reload_graph(&self) -> Result<serde_json::Value>
+fn load_graph(&self) -> Result<CacheStatus>
+fn unload_graph(&self) -> Result<CacheStatus>
+fn reload_graph(&self) -> Result<CacheStatus>
 fn graph_loaded(&self) -> Result<bool>
 ```
 
 ### Graph Algorithms
 
-All return `Result<Vec<T>>` where `T` is a typed result struct. See [Graph Algorithms](../algorithms/) for parameter defaults.
+Each method returns typed result structs. `shortest_path` and `astar` return one struct. All other methods return a `Vec`. See [Graph Algorithms](../algorithms/) for parameter defaults.
 
 | Method | Signature | Returns |
 |--------|-----------|---------|
-| PageRank | `fn pagerank(&self, damping: f64, iterations: usize) -> Result<Vec<PageRankResult>>` | `PageRankResult` |
+| PageRank | `fn pagerank(&self, damping: f64, iterations: i32) -> Result<Vec<PageRankResult>>` | `PageRankResult` |
 | Degree centrality | `fn degree_centrality(&self) -> Result<Vec<DegreeCentralityResult>>` | `DegreeCentralityResult` |
 | Betweenness | `fn betweenness_centrality(&self) -> Result<Vec<BetweennessCentralityResult>>` | `BetweennessCentralityResult` |
 | Closeness | `fn closeness_centrality(&self) -> Result<Vec<ClosenessCentralityResult>>` | `ClosenessCentralityResult` |
-| Eigenvector | `fn eigenvector_centrality(&self, iterations: usize) -> Result<Vec<EigenvectorCentralityResult>>` | `EigenvectorCentralityResult` |
-| Community (label prop) | `fn community_detection(&self, iterations: usize) -> Result<Vec<CommunityResult>>` | `CommunityResult` |
+| Eigenvector | `fn eigenvector_centrality(&self, iterations: i32) -> Result<Vec<EigenvectorCentralityResult>>` | `EigenvectorCentralityResult` |
+| Community (label prop) | `fn community_detection(&self, iterations: i32) -> Result<Vec<CommunityResult>>` | `CommunityResult` |
 | Louvain | `fn louvain(&self, resolution: f64) -> Result<Vec<CommunityResult>>` | `CommunityResult` |
-| WCC | `fn weakly_connected_components(&self) -> Result<Vec<ComponentResult>>` | `ComponentResult` |
-| SCC | `fn strongly_connected_components(&self) -> Result<Vec<ComponentResult>>` | `ComponentResult` |
+| WCC | `fn wcc(&self) -> Result<Vec<ComponentResult>>` | `ComponentResult` |
+| SCC | `fn scc(&self) -> Result<Vec<ComponentResult>>` | `ComponentResult` |
 | Shortest path | `fn shortest_path(&self, source: &str, target: &str, weight_property: Option<&str>) -> Result<ShortestPathResult>` | `ShortestPathResult` |
 | A* | `fn astar(&self, source: &str, target: &str, lat_prop: Option<&str>, lon_prop: Option<&str>) -> Result<AStarResult>` | `AStarResult` |
-| APSP | `fn all_pairs_shortest_path(&self) -> Result<Vec<ApspResult>>` | `ApspResult` |
-| BFS | `fn bfs(&self, start: &str, max_depth: i64) -> Result<Vec<TraversalResult>>` | `TraversalResult` |
-| DFS | `fn dfs(&self, start: &str, max_depth: i64) -> Result<Vec<TraversalResult>>` | `TraversalResult` |
-| Node similarity | `fn node_similarity(&self, node1_id: Option<i64>, node2_id: Option<i64>, threshold: f64, top_k: usize) -> Result<Vec<NodeSimilarityResult>>` | `NodeSimilarityResult` |
-| KNN | `fn knn(&self, node_id: i64, k: usize) -> Result<Vec<KnnResult>>` | `KnnResult` |
+| APSP | `fn apsp(&self) -> Result<Vec<ApspResult>>` | `ApspResult` |
+| BFS | `fn bfs(&self, start: &str, max_depth: Option<i32>) -> Result<Vec<TraversalResult>>` | `TraversalResult` |
+| DFS | `fn dfs(&self, start: &str, max_depth: Option<i32>) -> Result<Vec<TraversalResult>>` | `TraversalResult` |
+| Node similarity | `fn node_similarity(&self, node1_id: Option<&str>, node2_id: Option<&str>, threshold: f64, top_k: i32) -> Result<Vec<NodeSimilarityResult>>` | `NodeSimilarityResult` |
+| KNN | `fn knn(&self, node_id: &str, k: i32) -> Result<Vec<KnnResult>>` | `KnnResult` |
 | Triangle count | `fn triangle_count(&self) -> Result<Vec<TriangleCountResult>>` | `TriangleCountResult` |
 
 ---
@@ -273,7 +298,8 @@ All return `Result<Vec<T>>` where `T` is a typed result struct. See [Graph Algor
 ### Constructor
 
 ```rust
-GraphManager::open(path: &str) -> Result<GraphManager>
+GraphManager::open<P: AsRef<Path>>(base_path: P) -> Result<GraphManager>
+graphqlite::graphs<P: AsRef<Path>>(base_path: P) -> Result<GraphManager>
 ```
 
 ### Methods
@@ -281,16 +307,18 @@ GraphManager::open(path: &str) -> Result<GraphManager>
 ```rust
 fn list(&self) -> Result<Vec<String>>
 fn exists(&self, name: &str) -> bool
-fn create(&self, name: &str) -> Result<Graph>
-fn open(&self, name: &str) -> Result<Graph>
-fn open_or_create(&self, name: &str) -> Result<Graph>
-fn drop(&self, name: &str) -> Result<()>
+fn create(&mut self, name: &str) -> Result<&Graph>
+fn open_graph(&mut self, name: &str) -> Result<&Graph>
+fn open_or_create(&mut self, name: &str) -> Result<&Graph>
+fn get_mut(&mut self, name: &str) -> Option<&mut Graph>
+fn drop(&mut self, name: &str) -> Result<()>
 fn query(&mut self, cypher: &str, graph_names: &[&str]) -> Result<CypherResult>
 fn query_sql(&mut self, sql: &str, graph_names: &[&str]) -> Result<Vec<Vec<rusqlite::types::Value>>>
-fn close(self) -> Result<()>
+fn len(&self) -> Result<usize>
+fn is_empty(&self) -> Result<bool>
 ```
 
-`graph_names` must list every graph referenced by a `FROM` clause (or by table prefix in `query_sql`). An empty slice returns `Error::InvalidArgument`. Graph names must be identifiers (`^[A-Za-z_][A-Za-z0-9_]*$`). Any other name returns `Error::InvalidGraphName`.
+`graph_names` must list every graph referenced by a `FROM` clause (or by table prefix in `query_sql`). An empty slice returns `Error::InvalidArgument`. The connections close when the `GraphManager` goes out of scope. Graph names must be identifiers (`^[A-Za-z_][A-Za-z0-9_]*$`). Any other name returns `Error::InvalidGraphName`.
 
 ---
 
@@ -322,8 +350,8 @@ derive `Debug`, `Clone`, `PartialEq`, `Eq`, and not the serde traits.
 
 ```rust
 pub struct PageRankResult {
-    pub node_id: i64,
-    pub user_id: String,
+    pub node_id: String,
+    pub user_id: Option<String>,
     pub score: f64,
 }
 ```
@@ -332,11 +360,11 @@ pub struct PageRankResult {
 
 ```rust
 pub struct DegreeCentralityResult {
-    pub node_id: i64,
-    pub user_id: String,
-    pub in_degree: usize,
-    pub out_degree: usize,
-    pub degree: usize,
+    pub node_id: String,
+    pub user_id: Option<String>,
+    pub in_degree: i64,
+    pub out_degree: i64,
+    pub degree: i64,
 }
 ```
 
@@ -344,8 +372,8 @@ pub struct DegreeCentralityResult {
 
 ```rust
 pub struct BetweennessCentralityResult {
-    pub node_id: i64,
-    pub user_id: String,
+    pub node_id: String,
+    pub user_id: Option<String>,
     pub score: f64,
 }
 ```
@@ -354,8 +382,8 @@ pub struct BetweennessCentralityResult {
 
 ```rust
 pub struct ClosenessCentralityResult {
-    pub node_id: i64,
-    pub user_id: String,
+    pub node_id: String,
+    pub user_id: Option<String>,
     pub score: f64,
 }
 ```
@@ -364,8 +392,8 @@ pub struct ClosenessCentralityResult {
 
 ```rust
 pub struct EigenvectorCentralityResult {
-    pub node_id: i64,
-    pub user_id: String,
+    pub node_id: String,
+    pub user_id: Option<String>,
     pub score: f64,
 }
 ```
@@ -374,8 +402,8 @@ pub struct EigenvectorCentralityResult {
 
 ```rust
 pub struct CommunityResult {
-    pub node_id: i64,
-    pub user_id: String,
+    pub node_id: String,
+    pub user_id: Option<String>,
     pub community: i64,
 }
 ```
@@ -384,8 +412,8 @@ pub struct CommunityResult {
 
 ```rust
 pub struct ComponentResult {
-    pub node_id: i64,
-    pub user_id: String,
+    pub node_id: String,
+    pub user_id: Option<String>,
     pub component: i64,
 }
 ```
@@ -395,7 +423,7 @@ pub struct ComponentResult {
 ```rust
 pub struct ShortestPathResult {
     pub path: Vec<String>,
-    pub distance: f64,
+    pub distance: Option<f64>,
     pub found: bool,
 }
 ```
@@ -405,9 +433,9 @@ pub struct ShortestPathResult {
 ```rust
 pub struct AStarResult {
     pub path: Vec<String>,
-    pub distance: f64,
+    pub distance: Option<f64>,
     pub found: bool,
-    pub nodes_explored: usize,
+    pub nodes_explored: i64,
 }
 ```
 
@@ -426,8 +454,8 @@ pub struct ApspResult {
 ```rust
 pub struct TraversalResult {
     pub user_id: String,
-    pub depth: usize,
-    pub order: usize,
+    pub depth: i64,
+    pub order: i64,
 }
 ```
 
@@ -447,7 +475,7 @@ pub struct NodeSimilarityResult {
 pub struct KnnResult {
     pub neighbor: String,
     pub similarity: f64,
-    pub rank: usize,
+    pub rank: i64,
 }
 ```
 
@@ -455,10 +483,39 @@ pub struct KnnResult {
 
 ```rust
 pub struct TriangleCountResult {
-    pub node_id: i64,
-    pub user_id: String,
-    pub triangles: usize,
+    pub node_id: String,
+    pub user_id: Option<String>,
+    pub triangles: i64,
     pub clustering_coefficient: f64,
+}
+```
+
+### `GraphStats`
+
+```rust
+pub struct GraphStats {
+    pub node_count: i64,
+    pub edge_count: i64,
+}
+```
+
+### `CacheStatus`
+
+```rust
+pub struct CacheStatus {
+    pub status: String,            // "loaded", "already_loaded", "reloaded", "unloaded" or "not_loaded"
+    pub node_count: Option<i64>,
+    pub edge_count: Option<i64>,
+}
+```
+
+### `BulkInsertResult`
+
+```rust
+pub struct BulkInsertResult {
+    pub nodes_inserted: usize,
+    pub edges_inserted: usize,
+    pub id_map: HashMap<String, i64>,
 }
 ```
 
@@ -472,9 +529,14 @@ pub enum Error {
     Json(serde_json::Error),
     Cypher(String),
     ExtensionNotFound(String),
-    TypeError(String),
+    TypeError { expected: &'static str, actual: String },
     ColumnNotFound(String),
-    GraphError(String),
+    GraphExists(String),
+    GraphNotFound { name: String, available: Vec<String> },
+    Io(std::io::Error),
+    InvalidIdentifier(String),
+    InvalidGraphName(String),
+    InvalidArgument(String),
 }
 ```
 
@@ -486,9 +548,14 @@ pub enum Error {
 | `ExtensionNotFound` | The binding could not find the extension library |
 | `TypeError` | Type mismatch when reading a column value |
 | `ColumnNotFound` | Column name not present in result |
-| `GraphError` | General graph operation failure |
+| `GraphExists` | `GraphManager::create` found a graph with that name |
+| `GraphNotFound` | `GraphManager` found no graph with that name. `available` lists the graphs that exist |
+| `Io` | File system error |
+| `InvalidIdentifier` | A label or a property key is not a plain identifier |
+| `InvalidGraphName` | A graph name is not a plain identifier |
+| `InvalidArgument` | An argument is not usable, for example an empty list of graphs |
 
-`Error` implements `std::error::Error` and `std::fmt::Display`.
+`Error` implements `std::error::Error` and `std::fmt::Display`. `Error::is_busy()` returns `true` when a different connection held the write lock. You can then run the query again.
 
 ---
 
@@ -512,10 +579,10 @@ fn main() -> graphqlite::Result<()> {
     }
 
     let graph = Graph::open_in_memory()?;
-    graph.upsert_node("alice", &serde_json::json!({"age": 30}), "Person")?;
+    graph.upsert_node("alice", [("age", 30)], "Person")?;
     let scores = graph.pagerank(0.85, 20)?;
     for r in &scores {
-        println!("{}: {:.4}", r.user_id, r.score);
+        println!("{}: {:.4}", r.user_id.as_deref().unwrap_or("?"), r.score);
     }
 
     Ok(())

@@ -1,7 +1,7 @@
 
 # GraphQLite Examples
 
-Tutorial examples for learning GraphQLite, organized by language.
+Examples for learning GraphQLite.
 
 ## SQL Examples
 
@@ -24,41 +24,8 @@ sqlite3 < examples/sql/01_getting_started.sql
 | `05_graph_algorithms.sql` | PageRank and community detection |
 | `06_sql_integration.sql` | Using algorithm results in SQL queries with json_each() |
 
-## Python Examples
+## Python Example
 
-Using the GraphQLite Python bindings:
+[`llm-graphrag/`](llm-graphrag/) is a GraphRAG project with GraphQLite, sqlite-vec and a local LLM. Its README has the instructions.
 
-```bash
-pip install graphqlite
-python examples/python/knowledge_graph.py
-```
-
-| File | Description |
-|------|-------------|
-| `knowledge_graph.py` | Build and analyze a research publication network |
-
-## Rust Examples
-
-Using the GraphQLite Rust crate:
-
-```bash
-cd graphqlite-rs
-cargo run --example knowledge_graph
-```
-
-| File | Description |
-|------|-------------|
-| `knowledge_graph.rs` | Build and analyze a research publication network |
-
-## Knowledge Graph Tutorial
-
-The Python and Rust examples demonstrate a complete knowledge graph workflow:
-
-- **Dataset**: Research publications with Researchers, Articles, and Topics
-- **Relationships**: `PUBLISHED` (from researcher to article), `IN_TOPIC` (from article to topic)
-- **Queries covered**:
-  - Counting and aggregating nodes
-  - Finding co-author relationships
-  - Analyzing collaboration networks
-  - Multi-hop path queries
-  - Cross-topic analysis
+For a knowledge graph in Python, see the [Building a Knowledge Graph](../docs/src/content/docs/tutorials/knowledge-graph.md) tutorial.

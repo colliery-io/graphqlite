@@ -2,16 +2,12 @@
 title: Python API Reference
 ---
 
-Version: **0.4.4**
-
----
-
 ## Module-level Functions
 
 ### `graphqlite.connect`
 
 ```python
-graphqlite.connect(database=":memory:", extension_path=None) -> Connection
+graphqlite.connect(database=":memory:", extension_path=None, **kwargs) -> Connection
 ```
 
 Open a new SQLite connection with GraphQLite loaded.
@@ -20,6 +16,7 @@ Open a new SQLite connection with GraphQLite loaded.
 |-----------|------|---------|-------------|
 | `database` | str | `":memory:"` | SQLite database path or `":memory:"` |
 | `extension_path` | str \| None | `None` | Path to the `.dylib`/`.so`/`.dll` (auto-detected if `None`) |
+| `**kwargs` | | | Passed to `sqlite3.connect()` |
 
 Returns: `Connection`
 
@@ -63,7 +60,7 @@ Load the GraphQLite extension into `conn` without wrapping it. Use this function
 graphqlite.loadable_path() -> str
 ```
 
-Return the filesystem path of the bundled extension library. You can pass it to `conn.load_extension()` manually.
+Return the filesystem path of the extension library, without the file suffix. You can pass it to `conn.load_extension()` manually.
 
 ---
 
@@ -154,6 +151,16 @@ if not v:
 
 ---
 
+### `Connection.capabilities`
+
+```python
+conn.capabilities() -> Capabilities
+```
+
+Return what this build of the extension supports. See `cypher_capabilities()` in the [SQL Interface Reference](../sql-interface/). `caps.supports(flag)` returns `True` when the feature `flag` is available.
+
+---
+
 ### `Connection.execute`
 
 ```python
@@ -218,8 +225,9 @@ It adds the fields of the extension's structured error object:
 | Attribute | Type | Description |
 |-----------|------|-------------|
 | `message` | str | Human-readable reason (also `str(err)`) |
-| `code` | str \| None | `PARSE_ERROR`, `VALIDATION_ERROR`, `EXECUTION_ERROR`, `NOT_IMPLEMENTED`, `MEMORY_ERROR` or `INTERNAL_ERROR` |
+| `code` | str \| None | `PARSE_ERROR`, `VALIDATION_ERROR`, `EXECUTION_ERROR`, `NOT_IMPLEMENTED`, `MEMORY_ERROR`, `INTERNAL_ERROR` or `BUSY` |
 | `line`, `column` | int \| None | 1-based location of the offending token for parse errors |
+| `retryable` | bool | `True` when `code` is `BUSY`: a different connection holds the write lock, and you can run the query again |
 
 ```python
 try:
@@ -308,10 +316,10 @@ graphqlite.graph(db_path=":memory:", extension_path=None) -> Graph
 #### `Graph.upsert_node`
 
 ```python
-graph.upsert_node(node_id: str, props: dict, label: str = "Entity") -> int
+graph.upsert_node(node_id: str, node_data: dict, label: str = "Entity") -> None
 ```
 
-Insert or update a node. `node_id` is a user-defined string identifier. Returns the internal integer ID.
+Insert or update a node. `node_id` is a user-defined string identifier. The method stores it as the `id` property of the node. `label` applies only when the method creates the node.
 
 #### `Graph.get_node`
 
@@ -319,7 +327,7 @@ Insert or update a node. `node_id` is a user-defined string identifier. Returns 
 graph.get_node(id: str) -> dict | None
 ```
 
-Return all properties of the node with user ID `id`, or `None` if not found. The returned dict includes `"_id"` (internal) and `"_label"`.
+Return the node whose `id` property is `id`, or `None` if not found. The dict has these keys: `id` (the internal integer ID), `labels` (a list) and `properties` (a dict that includes your string `id`).
 
 #### `Graph.has_node`
 
@@ -352,12 +360,12 @@ Return all nodes. If `label` is given, filter to that label only.
 #### `Graph.upsert_edge`
 
 ```python
-graph.upsert_edge(source: str, target: str, props: dict, rel_type: str = "RELATED") -> int
+graph.upsert_edge(source_id: str, target_id: str, edge_data: dict, rel_type: str = "RELATED", edge_id: str = None) -> None
 ```
 
-Insert or update an edge from `source` to `target` of type `rel_type`. Returns the internal edge ID.
+Insert or update an edge from `source_id` to `target_id` of type `rel_type`. The two nodes must exist. If you give `edge_id`, the method stores it as the `id` property of the edge and uses it to find the edge. Different values of `edge_id` make parallel edges.
 
-**Note**: This method uses merge semantics. It keeps existing properties that are not in `props`.
+**Note**: This method uses merge semantics. It keeps existing properties that are not in `edge_data`.
 
 #### `Graph.get_edge`
 
@@ -365,7 +373,7 @@ Insert or update an edge from `source` to `target` of type `rel_type`. Returns t
 graph.get_edge(src: str, dst: str, rel_type: str = None) -> dict | None
 ```
 
-Return edge properties, or `None`. If `rel_type` is `None`, returns the first matching edge.
+Return the edge as a dict with the keys `id`, `type`, `startNode`, `endNode` and `properties`, or `None` if there is no edge. If `rel_type` is `None`, returns the first matching edge.
 
 #### `Graph.has_edge`
 
@@ -389,7 +397,7 @@ Delete the matching edge(s).
 graph.get_all_edges() -> list[dict]
 ```
 
-Return all edges with their properties.
+Return all edges. Each row is a dict with `source`, `target`, and `r` keys.
 
 ---
 
@@ -477,7 +485,7 @@ Validate a Cypher query without executing it. See [`Connection.validate`](#conne
 graph.load_graph() -> dict
 ```
 
-Load the graph into the in-memory adjacency cache for algorithm use. Returns a status dict.
+Load the graph into the in-memory adjacency cache for algorithm use. Returns a dict with the keys `status`, `node_count` and `edge_count`.
 
 #### `Graph.unload_graph`
 
@@ -493,7 +501,7 @@ Release the in-memory adjacency cache.
 graph.reload_graph() -> dict
 ```
 
-Unload and reload the cache.
+Unload and reload the cache. Call this method after a bulk insert, direct SQL, or a write from a different connection. After a Cypher write on this connection, the next algorithm call loads the graph again by itself.
 
 #### `Graph.graph_loaded`
 
@@ -507,7 +515,7 @@ Return `True` if the adjacency cache is currently loaded.
 
 ### Graph Algorithms
 
-All algorithm methods return lists of dicts. See [Graph Algorithms](../algorithms/) for full parameter and return field documentation.
+`shortest_path` and `astar` return one dict. All other algorithm methods return lists of dicts. See [Graph Algorithms](../algorithms/) for full parameter and return field documentation.
 
 | Method | Signature |
 |--------|-----------|
@@ -539,6 +547,10 @@ All algorithm methods return lists of dicts. See [Graph Algorithms](../algorithm
 | `dijkstra` | `shortest_path` |
 | `a_star` | `astar` |
 | `apsp` | `all_pairs_shortest_path` |
+| `wcc`, `connected_components` | `weakly_connected_components` |
+| `scc` | `strongly_connected_components` |
+| `betweenness` | `betweenness_centrality` |
+| `closeness` | `closeness_centrality` |
 | `breadth_first_search` | `bfs` |
 | `depth_first_search` | `dfs` |
 | `triangles` | `triangle_count` |
@@ -574,7 +586,7 @@ graph.insert_edges_bulk(
 ) -> int
 ```
 
-Insert multiple edges in a single transaction. Each tuple is `(source_id, target_id, properties, rel_type)`. The optional `id_map` (from `insert_nodes_bulk`) maps external IDs to internal rowids for fast resolution. If `id_map` is `None`, IDs are looked up from the database. Returns the number of edges inserted. Raises `KeyError` if an external ID is not found in `id_map`.
+Insert multiple edges in a single transaction. Each tuple is `(source_id, target_id, properties, rel_type)`. The optional `id_map` (from `insert_nodes_bulk`) maps external IDs to internal rowids for fast resolution. Returns the number of edges inserted. If an ID is not in `id_map`, the method looks it up in the database. Raises `ValueError` if the node does not exist.
 
 #### `Graph.insert_graph_bulk`
 
@@ -634,10 +646,10 @@ Upsert multiple edges. Each tuple is `(source_id, target_id, properties, rel_typ
 #### `Graph.to_rustworkx`
 
 ```python
-graph.to_rustworkx() -> PyDiGraph
+graph.to_rustworkx() -> tuple[PyDiGraph, dict[str, int]]
 ```
 
-Export the graph to a `rustworkx.PyDiGraph`. Requires `rustworkx` to be installed.
+Export the graph to a `rustworkx.PyDiGraph`. The second value maps the `id` property of each node to its index in the `PyDiGraph`. Requires `rustworkx` to be installed.
 
 ---
 
@@ -690,7 +702,7 @@ graphqlite.graphs(base_path: str, extension_path: str = None) -> GraphManager
 graphqlite.escape_string(s: str) -> str
 ```
 
-Escape a string for safe embedding in a Cypher query literal (single-quote escaping).
+Escape a string for safe embedding in a Cypher query literal (backslashes, quotes and control characters).
 
 ### `graphqlite.sanitize_rel_type`
 
@@ -698,15 +710,15 @@ Escape a string for safe embedding in a Cypher query literal (single-quote escap
 graphqlite.sanitize_rel_type(type: str) -> str
 ```
 
-Normalize a relationship type string to a safe identifier (uppercase, underscores only).
+Change a relationship type string to a safe identifier. Each character that is not a letter, a digit or an underscore becomes `_`. The case does not change. If the result starts with a digit or is a reserved word, it gets the prefix `REL_`.
 
-### `graphqlite.format_props`
+### `graphqlite.utils.format_props`
 
 ```python
-graphqlite.format_props(props: dict, escape_fn=escape_string) -> str
+graphqlite.utils.format_props(props: dict, escape_fn=escape_string) -> str
 ```
 
-Format a properties dict as a Cypher property string. For example, `{"name": "Alice", "age": 30}` becomes `{name: 'Alice', age: 30}`. The function applies `escape_fn` to string values. The default is `escape_string`.
+Format a properties dict as a Cypher property string. For example, `{"name": "Alice", "age": 30}` becomes `name: 'Alice', age: 30`, without the braces. The function applies `escape_fn` to string values. The default is `escape_string`.
 
 ### `graphqlite.CYPHER_RESERVED`
 
@@ -714,4 +726,4 @@ Format a properties dict as a Cypher property string. For example, `{"name": "Al
 graphqlite.CYPHER_RESERVED -> set[str]
 ```
 
-This is the set of all Cypher reserved keywords. Use it to check whether an identifier needs quoting.
+This is the set of all Cypher reserved keywords. `sanitize_rel_type()` uses it to find the names that need a prefix.

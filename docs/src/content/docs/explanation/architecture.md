@@ -8,14 +8,14 @@ GraphQLite is a transpiler that adds a Cypher query language interface to SQLite
 
 The most important architectural decision in GraphQLite is what it does not contain: a dedicated graph storage engine or query runtime.
 
-A dedicated graph engine must implement disk layout, buffer management, query optimisation, transaction handling, concurrency control, and crash recovery. SQLite already provides all of these. It provides them correctly across a wide range of platforms, with a 35-year track record of reliability.
+A dedicated graph engine must implement disk layout, buffer management, query optimisation, transaction handling, concurrency control, and crash recovery. SQLite already provides all of these. It provides them correctly across a wide range of platforms, and it has been in wide use since 2000.
 
 The transpiler approach means:
 
 - **SQLite provides durability and atomicity.** Every write goes through SQLite's WAL and journalling code.
 - **Concurrent access inherits SQLite's guarantees.** Multiple processes (not just threads) can safely read and write the same database file at the same time. SQLite's locking serialises the writes with no corruption or lost updates. The default rollback-journal mode allows one writer at a time, and readers are blocked during writes. [WAL mode](https://www.sqlite.org/wal.html) (`PRAGMA journal_mode=WAL`) lets readers continue while a writer is active, and typically improves write throughput. GraphQLite adds no locking of its own. You get the concurrency that SQLite supports in your configuration.
 - **Standard tooling works.** The underlying tables are plain SQLite tables. You can inspect them with the SQLite CLI, use SQLite backup APIs, and attach the database to other tools.
-- **A proven optimiser handles query execution.** The generated SQL benefits from SQLite's query planner, covering indexes, and prepared statement caching.
+- **A proven optimiser handles query execution.** The generated SQL benefits from SQLite's query planner and covering indexes. GraphQLite also keeps the prepared statements of recent read queries (see [Per-Connection Caching](#per-connection-caching)).
 
 This approach has two costs: translation overhead on every query, and the mismatch between graph patterns and relational joins. Both are manageable. The translation is fast (typically under 1ms for simple queries). The join structure is predictable when you understand the EAV schema.
 
@@ -64,7 +64,7 @@ Cypher string
 
 The parser is a Bison GLR grammar (`cypher_gram.y`) with a Flex scanner (`cypher_scanner.l`). It produces a typed AST of `ast_node` structs. These include `cypher_query`, `cypher_match`, `cypher_create`, `cypher_return`, `cypher_node_pattern`, and `cypher_rel_pattern`. They also include expression types such as `cypher_binary_op`, `cypher_property`, `cypher_identifier`, and `cypher_literal_*`.
 
-**Why GLR?** Cypher has syntactic ambiguities that a standard LALR(1) parser cannot resolve. The most visible example is `(n)`, which is valid both as a parenthesised expression and as a node pattern. GLR allows the parser to follow both interpretations in parallel, and to resolve the ambiguity when more context is available. The grammar currently declares `%expect 4` shift/reduce conflicts and `%expect-rr 3` reduce/reduce conflicts. These conflicts are known, documented, and intentional.
+**Why GLR?** Cypher has syntactic ambiguities that a standard LALR(1) parser cannot resolve. The most visible example is `(n)`, which is valid both as a parenthesised expression and as a node pattern. GLR allows the parser to follow both interpretations in parallel, and to resolve the ambiguity when more context is available. The grammar declares the number of conflicts that it expects (`%expect` and `%expect-rr`). These conflicts are known and intentional, and comments in the grammar explain them. A build with a different number of conflicts fails.
 
 Identifiers can be regular alphanumeric names or backtick-quoted names (`BQIDENT`), which the scanner strips to their bare text. The `END_P` keyword is also permitted as an identifier through the grammar's `identifier` rule, which allows queries such as `MATCH (n) RETURN n.end`.
 
@@ -107,30 +107,30 @@ The transformer produces SQL roughly equivalent to:
 
 ```sql
 SELECT
-  (SELECT COALESCE(
+  COALESCE(
     (SELECT npt.value FROM node_props_text npt
      JOIN property_keys pk ON npt.key_id = pk.id
      WHERE npt.node_id = n2.id AND pk.key = 'name'),
-    (SELECT CAST(npi.value AS TEXT) FROM node_props_int npi
+    (SELECT npi.value FROM node_props_int npi
      JOIN property_keys pk ON npi.key_id = pk.id
      WHERE npi.node_id = n2.id AND pk.key = 'name'),
     ...
-  )) AS "b.name"
+  ) AS "b.name"
 FROM nodes n1
 JOIN node_labels nl1 ON nl1.node_id = n1.id AND nl1.label = 'Person'
 JOIN edges e1 ON e1.source_id = n1.id AND e1.type = 'KNOWS'
 JOIN nodes n2 ON n2.id = e1.target_id
-WHERE (SELECT COALESCE(
-    (SELECT npt.value FROM node_props_text npt
-     JOIN property_keys pk ON npt.key_id = pk.id
-     WHERE npt.node_id = n1.id AND pk.key = 'name'),
-    ...
-  )) = 'Alice'
+WHERE n1.id IN (
+    SELECT node_id FROM node_props_text
+    WHERE key_id = 1 AND value = 'Alice'
+  )
 ```
 
-Each property access becomes a correlated subquery across all five typed property tables (`node_props_text`, `node_props_int`, `node_props_real`, `node_props_bool`, `node_props_json`). The subquery uses `COALESCE` to return the value from the table that holds it. In comparison contexts (WHERE clauses) the native types are preserved. In RETURN contexts everything is cast to text.
+Each property read becomes a set of correlated subqueries, one for each of the five typed property tables (`node_props_text`, `node_props_int`, `node_props_real`, `node_props_bool`, `node_props_json`). `COALESCE` returns the value from the table that holds it. Integers and floats keep their SQLite type. Booleans and JSON values carry a marker, so that they keep their type in the result.
 
-**Nested property access.** In an expression such as `n.metadata.city`, `metadata` is stored as a JSON blob. The transformer generates `json_extract(n_metadata_subquery, '$.city')` and builds the extraction path recursively.
+A comparison with a literal can use the property index directly, as the `WHERE` clause in the example does. To see the exact SQL of a query, use `EXPLAIN`.
+
+**Nested property access.** In an expression such as `n.metadata.city`, `metadata` is stored as JSON text. The transformer puts a helper function around the property read, which gets the value of `city` from the JSON text. For deeper nesting, it uses the helper function again for each level.
 
 ### Stage 3: The Executor
 
@@ -147,13 +147,13 @@ The executor orchestrates the full pipeline and manages the SQLite connection st
 
 ### Stage 4: Result Formatting
 
-`executor_result.c` and `agtype.c` format raw SQLite column values into JSON. The `cypher()` SQL function always returns a JSON array of row objects:
+`executor_result.c` and `agtype.c` format raw SQLite column values into JSON. For a query with a RETURN clause, the `cypher()` SQL function returns a JSON array of row objects:
 
 ```json
 [{"b.name": "Bob"}, {"b.name": "Carol"}]
 ```
 
-Some queries return nodes and relationships as entities instead of scalar properties. The AGE-compatible `agtype` system serialises these graph objects with type annotations. Modification queries without a RETURN clause return a plain-text statistics string.
+Some queries return nodes and relationships as entities instead of scalar properties. Each entity is a JSON object. A node has the keys `id`, `labels` and `properties`. A relationship has the keys `id`, `type`, `startNode`, `endNode` and `properties`. Modification queries without a RETURN clause return a JSON object with statistics, for example `{"nodes_created": 1, ...}`.
 
 ## Extension Architecture
 
@@ -173,8 +173,8 @@ typedef struct {
 
 This struct is allocated once per database connection and registered through the user-data pointer of `sqlite3_create_function`. It holds:
 
-- A `cypher_executor` instance, which holds the schema manager and the property key cache. Executors are expensive to create (schema initialisation, prepared statement allocation). Therefore, the first call to `cypher()` creates the executor, and all subsequent calls on the same connection reuse it.
-- A `csr_graph` pointer for the in-memory graph needed by algorithm functions. This is `NULL` until the user explicitly calls `gql_load_graph()`.
+- A `cypher_executor` instance, which holds the schema manager, the property key cache and the statement cache. Executors are expensive to create. Therefore, the first call to `cypher()` creates the executor, and all subsequent calls on the same connection reuse it. The statement cache holds the prepared statements of up to 64 read queries that have no parameters. When the same query text comes again, GraphQLite does not parse, transform or prepare it again.
+- A `csr_graph` pointer for the in-memory graph needed by algorithm functions. This is `NULL` until the user calls `gql_load_graph()`. An algorithm that finds `NULL` here loads a temporary graph for its own use.
 
 When the database connection closes, SQLite calls the destructor registered with the function. The destructor frees the executor and any cached graph.
 
@@ -186,18 +186,25 @@ The extension registers:
 |---|---|
 | `cypher(query)` | Execute a Cypher query, return JSON |
 | `cypher(query, params_json)` | Execute with parameters |
+| `cypher_rows(query, params_json)` | Execute a query and give SQL rows (table-valued) |
+| `cypher_validate(query)` | Check a query without executing it |
+| `cypher_capabilities()` | Report what this build supports |
+| `regexp(pattern, string)` | POSIX regular expression match |
 | `graphqlite_test()` | Health check |
 | `gql_load_graph()` | Build CSR from current tables, cache it |
 | `gql_unload_graph()` | Free cached CSR graph |
 | `gql_reload_graph()` | Invalidate and rebuild CSR cache |
+| `gql_graph_loaded()` | Report whether a CSR graph is cached |
 
-Schema initialisation (`CREATE TABLE IF NOT EXISTS ...`) happens inside `cypher_executor_create()`, which is called on the first `cypher()` invocation. Extension loading takes approximately 5ms to complete this step.
+For the details of each function, see the [SQL Interface Reference](../../reference/sql-interface/).
+
+Schema initialisation (`CREATE TABLE IF NOT EXISTS ...`) happens when the extension loads, before the first `cypher()` call.
 
 ## Language Bindings
 
 The Python and Rust bindings wrap the `cypher()` SQL function. They do not link directly against GraphQLite's C API.
 
-**Python.** `Connection._load_extension()` calls `sqlite3.Connection.load_extension()` with the path to `graphqlite.dylib` (or `.so`/`.dll`). After loading, every `connection.cypher(query, params)` call issues `SELECT cypher(?, ?)` against the underlying `sqlite3.Connection`. The JSON result is parsed and returned as a `CypherResult` object (a list of dicts). Thus Python adds one round-trip through `sqlite3_exec`, but it has no C-level coupling other than the SQLite extension API.
+**Python.** `Connection._load_extension()` calls `sqlite3.Connection.load_extension()` with the path to `graphqlite.dylib` (or `.so`/`.dll`). After loading, every `connection.cypher(query, params)` call issues `SELECT cypher(?, ?)` against the underlying `sqlite3.Connection`. The JSON result is parsed and returned as a `CypherResult` object (a list of dicts). Thus Python has no C-level coupling to GraphQLite other than the SQLite extension API.
 
 **Rust.** The Rust binding uses `rusqlite` and also loads the extension with `Connection::load_extension()`. Cypher queries are executed as `SELECT cypher(?)` statements. Higher-level helpers in `src/` (graph operations, algorithm wrappers) build Cypher strings and parse the JSON results. The `Graph` struct maintains an open `rusqlite::Connection` with the extension already loaded.
 

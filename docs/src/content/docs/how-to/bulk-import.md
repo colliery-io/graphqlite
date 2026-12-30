@@ -13,7 +13,7 @@ Use the bulk import API to load large datasets into a GraphQLite graph. It is ab
 | Incremental updates to an existing graph | `upsert_nodes_batch` / `upsert_edges_batch` |
 | Connecting new edges to existing nodes | `insert_edges_bulk` with `resolve_node_ids` |
 
-The bulk API bypasses the Cypher parser and writes directly to the graph tables in a single transaction. This removes the per-query overhead.
+The bulk API bypasses the Cypher parser and writes directly to the graph tables. Each call to `insert_nodes_bulk` or `insert_edges_bulk` is one transaction. This removes the per-query overhead.
 
 Constraints (`CREATE CONSTRAINT`) still apply. Before it commits, each bulk call checks them with `gql_check_constraints()`. A violation raises `CypherError` (Python) or `Error::Cypher` (Rust), and the whole batch is rolled back.
 
@@ -77,9 +77,11 @@ Each entry in the `edges` list is a tuple of `(source_id, target_id, properties,
 
 ### insert_graph_bulk
 
-This method inserts nodes and edges together in a single call. Internally it calls `insert_nodes_bulk` and then `insert_edges_bulk`:
+This method inserts nodes and edges together in a single call. Internally it calls `insert_nodes_bulk` and then `insert_edges_bulk`, so it uses two transactions. The example uses a new graph:
 
 ```python
+g = Graph(":memory:")
+
 nodes = [
     ("a", {"name": "Alice", "age": 30}, "Person"),
     ("b", {"name": "Bob",   "age": 25}, "Person"),
@@ -102,15 +104,17 @@ The `id_map` connects your external IDs (strings such as `"emp_1"`) to the inter
 
 - `insert_nodes_bulk` returns `{"emp_1": 1, "emp_2": 2, ...}`.
 - `insert_edges_bulk` uses this map to look up source and target rowids before it writes.
-- The external IDs are also stored as the `user_id` column on each node, so Cypher queries can still refer to them by string: `MATCH (n {id: 'emp_1'})`.
+- The external ID is also stored as the `id` property of each node, so Cypher queries can refer to it: `MATCH (n {id: 'emp_1'})`.
 
-If an external ID in an edge list is not present in `id_map`, `insert_edges_bulk` raises a `KeyError`. Compare your edge list with your node list before you call bulk insert.
+If an external ID in an edge list is not in `id_map`, `insert_edges_bulk` looks it up in the database. If no node has that ID, the call raises a `ValueError` and inserts no edges.
 
 ## Connecting New Edges to Existing Nodes
 
 If you import edges that refer to nodes already in the database (from a previous import), use `resolve_node_ids`. It builds the id_map and does not insert the nodes again:
 
 ```python
+g = Graph("company.db")
+
 existing_ids = ["emp_1", "emp_2", "emp_3"]
 id_map = g.resolve_node_ids(existing_ids)
 # id_map = {"emp_1": 1, "emp_2": 2, "emp_3": 3}
@@ -128,7 +132,7 @@ Use this pattern when you import nodes in one batch and edges in a separate batc
 
 For incremental updates, use the batch upsert methods. They add or update nodes and edges that may already exist. They use Cypher MERGE semantics (update if exists, create if not). They are slower than bulk insert, but they handle conflicts correctly.
 
-> **Non-atomicity warning:** Batch upsert methods call `upsert_node`/`upsert_edge` in a loop. If an operation fails, the earlier operations stay completed. For atomic batch inserts, use the bulk insert methods instead, or put the call in an explicit transaction with `g.connection.sqlite_connection`.
+> **Non-atomicity warning:** Batch upsert methods call `upsert_node`/`upsert_edge` in a loop. If an operation fails, the earlier operations stay completed. For atomic batch inserts, use the bulk insert methods instead. You can also put the call in an explicit transaction: run `BEGIN` on `g.connection.sqlite_connection` before the call, and `commit()` or `rollback()` after it.
 
 ```python
 # Upsert multiple nodes
@@ -147,22 +151,15 @@ g.upsert_edges_batch(edges_to_update)
 
 Each tuple in `upsert_nodes_batch` is `(node_id, properties, label)`. Each tuple in `upsert_edges_batch` is `(source_id, target_id, properties, rel_type)`.
 
-## Performance Comparison
+## Performance
 
-These are approximate times to insert 100 000 nodes + 200 000 edges on a modern laptop:
-
-| Method | Time (approx.) |
-|--------|---------------|
-| Cypher `CREATE` (one per statement) | 90–180 seconds |
-| `upsert_node` / `upsert_edge` in a loop | 30–60 seconds |
-| `upsert_nodes_batch` / `upsert_edges_batch` | 10–20 seconds |
-| `insert_nodes_bulk` + `insert_edges_bulk` | 0.5–2 seconds |
+For measured rates of bulk insert and of one `CREATE` per call, see [Performance Characteristics](../../explanation/performance/#bulk-insert).
 
 Bulk insert is fast for these reasons:
 
-1. It writes all rows in a single SQLite transaction.
+1. It writes all rows of a call in a single SQLite transaction.
 2. It bypasses the Cypher parser entirely.
-3. It prepares INSERT statements once and reuses them.
+3. It uses the `id_map`, so it does not look up the source and target node of each edge.
 
 ## Complete Example: Importing a CSV
 
@@ -242,7 +239,7 @@ for row in results:
 
 ## Rust Bulk Import
 
-The Rust `Graph` API has equivalent batch methods:
+The Rust `Graph` API has the same bulk methods:
 
 ```rust
 use graphqlite::{Graph, PropertyValue as P};
@@ -256,17 +253,17 @@ fn main() -> graphqlite::Result<()> {
         ("emp_2", vec![("name", P::from("Bob")),   ("role", P::from("manager")),  ("age", P::from(40))], "Employee"),
         ("emp_3", vec![("name", P::from("Carol")), ("role", P::from("engineer")), ("age", P::from(28))], "Employee"),
     ];
-    g.upsert_nodes_batch(nodes)?;
+    let id_map = g.insert_nodes_bulk(nodes)?;
 
     // Bulk insert edges
     let edges = vec![
         ("emp_2", "emp_1", vec![("since", 2020)], "MANAGES"),
         ("emp_2", "emp_3", vec![("since", 2021)], "MANAGES"),
     ];
-    g.upsert_edges_batch(edges)?;
+    g.insert_edges_bulk(edges, &id_map)?;
 
     let stats = g.stats()?;
-    println!("Nodes: {}, Edges: {}", stats.nodes, stats.edges);
+    println!("Nodes: {}, Edges: {}", stats.node_count, stats.edge_count);
 
     // Verify
     let results = g.query("MATCH (m:Employee)-[:MANAGES]->(e:Employee) RETURN m.name, e.name")?;
@@ -282,19 +279,13 @@ fn main() -> graphqlite::Result<()> {
 }
 ```
 
-> The Rust API currently has `upsert_nodes_batch` and `upsert_edges_batch` (which use INSERT OR REPLACE). For maximum throughput on very large imports, call the Python bulk API through the Python bindings, or build the graph in Python and use it from Rust.
+The Rust API also has `insert_graph_bulk`, `resolve_node_ids`, `upsert_nodes_batch` and `upsert_edges_batch`.
 
 ## Tips
 
-- **Use one transaction for separate bulk inserts.** If you call `insert_nodes_bulk` and `insert_edges_bulk` separately, put them in one transaction to make them atomic:
+- **Do not call bulk methods in an open transaction.** Each bulk call starts its own transaction. If a transaction is already open, the call fails with `cannot start a transaction within a transaction`.
 
-  ```python
-  with g.connection.sqlite_connection:
-      id_map = g.insert_nodes_bulk(nodes)
-      g.insert_edges_bulk(edges, id_map)
-  ```
-
-- **Validate before you insert.** Before you call `insert_edges_bulk`, make sure that all edge source/target IDs exist in your node list. A missing ID raises a `KeyError` during the insert, which can leave the database in a partial state.
+- **Validate before you insert.** Before you call `insert_nodes_bulk`, make sure that all edge source/target IDs exist in your node list. A missing ID makes `insert_edges_bulk` fail and roll back its edges. The nodes from the earlier call stay in the database.
 
 - **Reload the graph cache.** If you will run algorithms immediately after a bulk import, reload the cache first:
 

@@ -15,7 +15,7 @@ This tutorial shows how to use GraphQLite directly from the SQLite command-line 
 
 ## Prerequisites
 
-- SQLite 3.x CLI (`sqlite3 --version`)
+- SQLite 3.45 or later CLI (`sqlite3 --version`)
 - A C compiler, Bison, and Flex (to build from source), **or** a pre-built binary from the Python wheel
 
 ## Step 1: Get the Extension
@@ -47,7 +47,7 @@ The build writes the compiled extension to one of these files:
 ```bash
 pip install graphqlite
 python -c "import graphqlite; print(graphqlite.loadable_path())"
-# /path/to/site-packages/graphqlite/graphqlite.dylib
+# /path/to/site-packages/graphqlite/graphqlite
 ```
 
 Use that path in each place where this tutorial says `build/graphqlite`.
@@ -78,14 +78,16 @@ To make the output readable, enable column headers:
 
 ## Step 3: Create Nodes
 
-Create a small social network. Each `CREATE` call returns an empty JSON array `[]`. This is normal for write operations.
+Create a small social network. Give each node a string `id` property. The graph algorithms in Step 7 use this property to identify the nodes.
 
 ```sql
-SELECT cypher('CREATE (a:Person {name: "Alice", age: 30, city: "London"})');
-SELECT cypher('CREATE (b:Person {name: "Bob",   age: 25, city: "Paris"})');
-SELECT cypher('CREATE (c:Person {name: "Carol", age: 35, city: "London"})');
-SELECT cypher('CREATE (d:Person {name: "Dave",  age: 28, city: "Berlin"})');
+SELECT cypher('CREATE (a:Person {id: "alice", name: "Alice", age: 30, city: "London"})');
+SELECT cypher('CREATE (b:Person {id: "bob",   name: "Bob",   age: 25, city: "Paris"})');
+SELECT cypher('CREATE (c:Person {id: "carol", name: "Carol", age: 35, city: "London"})');
+SELECT cypher('CREATE (d:Person {id: "dave",  name: "Dave",  age: 28, city: "Berlin"})');
 ```
+
+A write query with no `RETURN` clause returns a JSON object with statistics. For example, `nodes_created` is the number of nodes that the query created.
 
 Make sure that the nodes exist:
 
@@ -101,13 +103,13 @@ Output:
  {"p.name":"Dave","p.age":28,"p.city":"Berlin"}]
 ```
 
-To get one row per result, use `json_each()`:
+To get one row per result, use `json_each()`. The column names contain a dot, so put them in double quotes in the JSON path:
 
 ```sql
 SELECT
-    json_extract(value, '$.p.name') AS name,
-    json_extract(value, '$.p.age')  AS age,
-    json_extract(value, '$.p.city') AS city
+    json_extract(value, '$."p.name"') AS name,
+    json_extract(value, '$."p.age"')  AS age,
+    json_extract(value, '$."p.city"') AS city
 FROM json_each(cypher('MATCH (p:Person) RETURN p.name, p.age, p.city ORDER BY p.name'));
 ```
 
@@ -153,10 +155,12 @@ SELECT cypher('
 
 ### Who does Alice know?
 
+A returned node or relationship is a JSON object. Its properties are in the `properties` key:
+
 ```sql
 SELECT
-    json_extract(value, '$.friend.name') AS friend,
-    json_extract(value, '$.r.since')     AS since
+    json_extract(value, '$.friend.properties.name') AS friend,
+    json_extract(value, '$.r.properties.since')     AS since
 FROM json_each(cypher('
     MATCH (a:Person {name: "Alice"})-[r:KNOWS]->(friend)
     RETURN friend, r
@@ -262,11 +266,14 @@ Parameters protect against injection and correctly handle special characters in 
 
 ## Step 7: Run PageRank
 
-GraphQLite includes 15+ graph algorithms. Load the graph cache first, then call the algorithm function inside a `RETURN` clause.
+GraphQLite includes 15+ graph algorithms. You call an algorithm function inside a `RETURN` clause.
+
+If you run more than one algorithm, load the graph into the algorithm cache first. The cache is optional. `gql_load_graph()` is an SQL function, so call it directly and not through `cypher()`:
 
 ```sql
 -- Load the graph into the algorithm cache
-SELECT cypher('RETURN gql_load_graph()');
+SELECT gql_load_graph();
+-- {"status":"loaded","nodes":4,"edges":4}
 ```
 
 Run PageRank and display the results as a table:
@@ -283,13 +290,13 @@ Output:
 ```
 person  pagerank
 ------  --------
-carol   0.2000
-dave    0.1800
-bob     0.1600
-alice   0.1200
+dave    0.4706
+bob     0.1959
+carol   0.1959
+alice   0.1375
 ```
 
-Dave and Carol score highest because they have multiple incoming paths from well-connected nodes.
+Dave scores highest because Bob and Carol both point to him. Bob and Carol have the same score because only Alice points to each of them.
 
 ## Complete Script
 
@@ -301,10 +308,10 @@ Save this script as `social.sql` and run it with `sqlite3 < social.sql`:
 .headers on
 
 -- Nodes
-SELECT cypher('CREATE (a:Person {name: "Alice", age: 30, city: "London"})');
-SELECT cypher('CREATE (b:Person {name: "Bob",   age: 25, city: "Paris"})');
-SELECT cypher('CREATE (c:Person {name: "Carol", age: 35, city: "London"})');
-SELECT cypher('CREATE (d:Person {name: "Dave",  age: 28, city: "Berlin"})');
+SELECT cypher('CREATE (a:Person {id: "alice", name: "Alice", age: 30, city: "London"})');
+SELECT cypher('CREATE (b:Person {id: "bob",   name: "Bob",   age: 25, city: "Paris"})');
+SELECT cypher('CREATE (c:Person {id: "carol", name: "Carol", age: 35, city: "London"})');
+SELECT cypher('CREATE (d:Person {id: "dave",  name: "Dave",  age: 28, city: "Berlin"})');
 
 -- Relationships
 SELECT cypher('MATCH (a:Person {name: "Alice"}), (b:Person {name: "Bob"})   CREATE (a)-[:KNOWS {since: 2020}]->(b)');
@@ -313,8 +320,8 @@ SELECT cypher('MATCH (b:Person {name: "Bob"}),   (d:Person {name: "Dave"})  CREA
 SELECT cypher('MATCH (c:Person {name: "Carol"}), (d:Person {name: "Dave"})  CREATE (c)-[:KNOWS {since: 2021}]->(d)');
 
 SELECT '--- All people ---';
-SELECT json_extract(value, '$.p.name') AS name,
-       json_extract(value, '$.p.age')  AS age
+SELECT json_extract(value, '$."p.name"') AS name,
+       json_extract(value, '$."p.age"')  AS age
 FROM json_each(cypher('MATCH (p:Person) RETURN p.name, p.age ORDER BY p.name'));
 
 SELECT '--- Who Alice knows ---';
@@ -322,7 +329,7 @@ SELECT json_extract(value, '$.friend') AS friend
 FROM json_each(cypher('MATCH (:Person {name: "Alice"})-[:KNOWS]->(f) RETURN f.name AS friend'));
 
 SELECT '--- PageRank ---';
-SELECT cypher('RETURN gql_load_graph()');
+SELECT gql_load_graph();
 SELECT json_extract(value, '$.user_id')               AS person,
        printf('%.4f', json_extract(value, '$.score')) AS score
 FROM json_each(cypher('RETURN pageRank(0.85, 20)'), '$[0].column_0')

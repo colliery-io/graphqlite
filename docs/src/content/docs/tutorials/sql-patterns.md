@@ -6,7 +6,7 @@ This tutorial covers intermediate and advanced Cypher patterns that you run with
 
 ## Setup: Build the Movie Database
 
-Save this block as `movie_setup.sql` and run it with `sqlite3 movies.db < movie_setup.sql`, or paste it into an interactive session after `.load build/graphqlite`.
+Save this block as `movie_setup.sql` and run it with `sqlite3 movies.db < movie_setup.sql`, or paste it into an interactive session. If you ran it as a file, open the database with `sqlite3 movies.db` and run `.load build/graphqlite` before the next queries.
 
 ```sql
 .load build/graphqlite
@@ -57,7 +57,7 @@ SELECT cypher('MATCH (d:Director {name: "Christopher Nolan"}), (m:Movie {title: 
 
 You can follow more than one relationship in a single pattern.
 
-### Two-hop: actors who appeared in movies by the same director
+### Two-hop: actors who appeared in the same movie
 
 ```sql
 SELECT
@@ -74,11 +74,12 @@ FROM json_each(cypher('
 
 Output:
 ```
-actor1            actor2              shared_movie
-----------------  ------------------  ------------
-Christian Bale    Cillian Murphy      The Dark Knight
-Christian Bale    Tom Hardy           The Dark Knight
-Cillian Murphy    Tom Hardy           The Dark Knight
+actor1             actor2             shared_movie
+-----------------  -----------------  ------------
+Cillian Murphy     Tom Hardy          Dunkirk
+Cillian Murphy     Mark Rylance       Dunkirk
+Mark Rylance       Tom Hardy          Dunkirk
+Cillian Murphy     Leonardo DiCaprio  Inception
 ...
 ```
 
@@ -103,7 +104,7 @@ FROM json_each(cypher('
 
 Use `[*min..max]` to traverse a variable number of hops.
 
-### Everyone reachable from an actor within 1–3 ACTED_IN hops
+### Movies reachable from an actor within 1–2 ACTED_IN hops
 
 ```sql
 SELECT
@@ -128,6 +129,13 @@ SELECT cypher('
     LIMIT 1
 ');
 ```
+
+Output:
+```json
+[{"hops":4}]
+```
+
+The path goes from Leonardo DiCaprio to `Inception`, to an actor who is also in `Dunkirk`, to `Dunkirk`, and to Mark Rylance.
 
 ## 3. OPTIONAL MATCH
 
@@ -177,9 +185,9 @@ Output:
 ```
 title             cast_size
 ----------------  ---------
+Inception         4
 Dunkirk           3
 The Dark Knight   3
-Inception         3
 Memento           1
 Interstellar      0
 ```
@@ -467,18 +475,22 @@ ORDER BY gap DESC;
 
 Output:
 ```
-title          audience_score  critic_score  review_count  gap
--------------  --------------  ------------  ------------  ----
-Interstellar   8.6             72            259           14.0
-The Dark Knight 9.0            94            285           4.0
-Inception      8.8             95            290           7.0
-Dunkirk        7.9             92            259           13.0
-Memento        8.4             93            180           9.0
+title            audience_score  critic_score  review_count  gap
+---------------  --------------  ------------  ------------  ----
+Interstellar     8.6             72.0          259           14.0
+Dunkirk          7.9             92.0          259           13.0
+Memento          8.4             93.0          180           9.0
+Inception        8.8             95.0          290           7.0
+The Dark Knight  9.0             94.0          285           4.0
 ```
 
 ### Create a SQL view over a Cypher query
 
+SQLite does not let a view call `cypher()` until you trust the schema of the database. Run `PRAGMA trusted_schema = ON;` on each connection that queries the view. Do this only for a database whose schema you trust.
+
 ```sql
+PRAGMA trusted_schema = ON;
+
 CREATE VIEW IF NOT EXISTS actor_filmography AS
 SELECT
     json_extract(value, '$.actor')  AS actor,

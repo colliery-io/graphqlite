@@ -107,9 +107,11 @@ The `graphs` parameter tells `gm.query()` which databases to attach before it ru
 
 ### The graph() Function
 
-`graph(node)` returns the name of the graph that the node comes from. In multi-graph queries, use it to identify the source of each result:
+`graph(node)` returns the name of the graph that the node comes from. In multi-graph queries, use it to identify the source of each result. This example and the next ones use an open manager:
 
 ```python
+gm = graphs("./data")
+
 result = gm.query(
     """
     MATCH (n) FROM social
@@ -161,11 +163,12 @@ print(f"Social graph has {result[0][0]} nodes")
 # Join across graphs with raw SQL
 result = gm.query_sql(
     """
-    SELECT s.user_id, COUNT(p.rowid) AS order_count
-    FROM social.node_props_text s
-    JOIN purchases.node_props_text p ON s.value = p.value
-    WHERE s.key = 'user_id' AND p.key = 'user_id'
-    GROUP BY s.user_id
+    SELECT s.value AS user_id, COUNT(*) AS order_count
+    FROM social.node_props_text AS s
+    JOIN social.property_keys AS sk ON sk.id = s.key_id AND sk.key = 'user_id'
+    JOIN purchases.node_props_text AS p ON p.value = s.value
+    JOIN purchases.property_keys AS pk ON pk.id = p.key_id AND pk.key = 'user_id'
+    GROUP BY s.value
     """,
     graphs=["social", "purchases"]
 )
@@ -175,11 +178,12 @@ Use `query_sql()` for analytics that Cypher does not provide, such as aggregatio
 
 ### Important: Commit Before Cross-Graph Queries
 
-`GraphManager` automatically commits all open graph connections before it runs cross-graph queries with `query()` or `query_sql()`. If you use the underlying connections directly, commit first:
+In Python, `GraphManager.query()` commits all open graph connections before it runs. `query_sql()` does not. If you have an open transaction on a graph connection, commit it before you call `query_sql()`:
 
 ```python
-social.connection.execute("COMMIT")
-result = gm.query("MATCH (n) FROM social RETURN n", graphs=["social"])
+social = gm.open("social")
+social.connection.commit()
+result = gm.query_sql("SELECT COUNT(*) FROM social.nodes", graphs=["social"])
 ```
 
 ## Rust: GraphManager
@@ -216,7 +220,7 @@ fn main() -> graphqlite::Result<()> {
     // Open an existing graph
     let social = gm.open_graph("social")?;
     let stats = social.stats()?;
-    println!("Social: {} nodes, {} edges", stats.nodes, stats.edges);
+    println!("Social: {} nodes, {} edges", stats.node_count, stats.edge_count);
 
     // Cross-graph query using FROM clause
     let result = gm.query(
@@ -302,7 +306,7 @@ print(result)
 
 1. **Use the context manager.** `with graphs(...) as gm:` makes sure that all connections are closed and any pending transactions are flushed.
 
-2. **Commit before cross-graph queries.** GraphManager does this automatically, but manual connections do not.
+2. **Commit before cross-graph queries.** In Python, `GraphManager.query()` does this for you. For `query_sql()`, for Rust and for manual connections, commit first.
 
 3. **Use valid SQL identifiers for graph names.** Graph names become SQLite database aliases (`ATTACH ... AS name`). Use lowercase letters, digits, and underscores only. Do not use hyphens or spaces.
 

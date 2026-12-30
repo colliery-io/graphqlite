@@ -368,7 +368,7 @@ RETURN n.name, lbl
 FOREACH (variable IN list | update_clause [update_clause ...])
 ```
 
-`FOREACH` executes mutation clauses (`CREATE`, `MERGE`, `SET`, `REMOVE`, `DELETE`) for each element of a list. Variables introduced inside `FOREACH` are available only in the body. Nested `FOREACH` is not supported.
+`FOREACH` executes mutation clauses (`CREATE`, `MERGE`, `SET`, `REMOVE`, `DELETE`) for each element of a list. Variables introduced inside `FOREACH` are available only in the body. A `FOREACH` can contain a different `FOREACH`.
 
 **Examples**
 
@@ -523,17 +523,18 @@ CREATE CONSTRAINT person_email FOR (p:Person) REQUIRE p.email IS UNIQUE
 **Syntax**
 
 ```
-FROM 'db_path'
-MATCH ...
+MATCH pattern FROM graph_name [WHERE ...]
 ```
 
-`FROM` is a GraphQLite extension clause. It queries a different SQLite database file. The target database must have the GraphQLite schema.
+`FROM` is a GraphQLite extension. It comes after the pattern and names an attached SQLite database, not a file path. Before the query, attach the database with SQL: `ATTACH DATABASE 'social.db' AS social;`. The attached database must have the GraphQLite schema.
+
+`FROM` applies only to its own `MATCH`. For more examples, see [Working with Multiple Graphs](../../how-to/multi-graph/).
 
 **Example**
 
 ```cypher
-FROM 'social.db'
-MATCH (n:Person)
+MATCH (n:Person) FROM social
+WHERE n.age > 30
 RETURN n.name
 ```
 

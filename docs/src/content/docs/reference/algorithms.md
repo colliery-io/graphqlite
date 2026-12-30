@@ -6,7 +6,7 @@ GraphQLite provides 18 built-in graph algorithms. You can call them through Cyph
 
 > To choose an algorithm for your use case, see [Using Graph Algorithms](../../how-to/graph-algorithms/).
 
-In Cypher, you can call an algorithm in two forms. The comment under each signature shows the keys of the result objects.
+In Cypher, you can call an algorithm in two forms. The comment under each signature shows the keys of the result objects. `node_id` is the internal ID of the node. `user_id` is the `id` property of the node, and it is null for a node that has no `id` property. In Cypher, `node_id` is an integer. Python and Rust return it as a string.
 
 **`CALL` form.** The query gives one row for each result object. `YIELD` selects the keys, and `AS` can rename them. `YIELD ... WHERE` filters the rows. Other clauses can follow:
 
@@ -51,7 +51,7 @@ graph.pagerank(damping=0.85, iterations=20)
 **Rust**
 
 ```rust
-graph.pagerank(damping: f64, iterations: usize) -> Result<Vec<PageRankResult>>
+graph.pagerank(damping: f64, iterations: i32) -> Result<Vec<PageRankResult>>
 ```
 
 **Parameters**
@@ -65,7 +65,7 @@ graph.pagerank(damping: f64, iterations: usize) -> Result<Vec<PageRankResult>>
 
 Python: `list[dict]` with keys `node_id`, `user_id`, `score`
 
-Rust: `Vec<PageRankResult>` — fields: `node_id: i64`, `user_id: String`, `score: f64`
+Rust: `Vec<PageRankResult>` — fields: `node_id: String`, `user_id: Option<String>`, `score: f64`
 
 **Complexity**: O(iterations × (V + E))
 
@@ -106,7 +106,7 @@ graph.degree_centrality() -> Result<Vec<DegreeCentralityResult>>
 
 Python: `list[dict]` with keys `node_id`, `user_id`, `in_degree`, `out_degree`, `degree`
 
-Rust: `Vec<DegreeCentralityResult>` — fields: `node_id: i64`, `user_id: String`, `in_degree: usize`, `out_degree: usize`, `degree: usize`
+Rust: `Vec<DegreeCentralityResult>` — fields: `node_id: String`, `user_id: Option<String>`, `in_degree: i64`, `out_degree: i64`, `degree: i64`
 
 **Complexity**: O(V + E)
 
@@ -146,7 +146,7 @@ graph.betweenness_centrality() -> Result<Vec<BetweennessCentralityResult>>
 
 Python: `list[dict]` with keys `node_id`, `user_id`, `score`
 
-Rust: `Vec<BetweennessCentralityResult>` — fields: `node_id: i64`, `user_id: String`, `score: f64`
+Rust: `Vec<BetweennessCentralityResult>` — fields: `node_id: String`, `user_id: Option<String>`, `score: f64`
 
 **Complexity**: O(V × E)
 
@@ -185,7 +185,7 @@ graph.closeness_centrality() -> Result<Vec<ClosenessCentralityResult>>
 
 Python: `list[dict]` with keys `node_id`, `user_id`, `score`
 
-Rust: `Vec<ClosenessCentralityResult>` — fields: `node_id: i64`, `user_id: String`, `score: f64`
+Rust: `Vec<ClosenessCentralityResult>` — fields: `node_id: String`, `user_id: Option<String>`, `score: f64`
 
 **Complexity**: O(V × (V + E))
 
@@ -215,7 +215,7 @@ graph.eigenvector_centrality(iterations=100)
 **Rust**
 
 ```rust
-graph.eigenvector_centrality(iterations: usize) -> Result<Vec<EigenvectorCentralityResult>>
+graph.eigenvector_centrality(iterations: i32) -> Result<Vec<EigenvectorCentralityResult>>
 ```
 
 **Parameters**
@@ -228,7 +228,7 @@ graph.eigenvector_centrality(iterations: usize) -> Result<Vec<EigenvectorCentral
 
 Python: `list[dict]` with keys `node_id`, `user_id`, `score`
 
-Rust: `Vec<EigenvectorCentralityResult>` — fields: `node_id: i64`, `user_id: String`, `score: f64`
+Rust: `Vec<EigenvectorCentralityResult>` — fields: `node_id: String`, `user_id: Option<String>`, `score: f64`
 
 **Complexity**: O(iterations × E)
 
@@ -265,7 +265,7 @@ graph.louvain(resolution: f64) -> Result<Vec<CommunityResult>>
 
 Python: `list[dict]` with keys `node_id`, `user_id`, `community`
 
-Rust: `Vec<CommunityResult>` — fields: `node_id: i64`, `user_id: String`, `community: i64`
+Rust: `Vec<CommunityResult>` — fields: `node_id: String`, `user_id: Option<String>`, `community: i64`
 
 **Example**
 
@@ -290,7 +290,7 @@ graph.leiden_communities(resolution=1.0, random_seed=None)
 | `resolution` | Float | `1.0` | Resolution parameter |
 | `random_seed` | Integer \| None | `None` | Seed for reproducibility |
 
-**Return shape**: `list[dict]` with keys `node_id`, `user_id`, `community`
+**Return shape**: `list[dict]` with keys `node_id` (the `id` property of the node) and `community`. Nodes with no edges are not in the result.
 
 ---
 
@@ -312,7 +312,7 @@ graph.community_detection(iterations=10)
 **Rust**
 
 ```rust
-graph.community_detection(iterations: usize) -> Result<Vec<CommunityResult>>
+graph.community_detection(iterations: i32) -> Result<Vec<CommunityResult>>
 ```
 
 **Parameters**
@@ -325,7 +325,7 @@ graph.community_detection(iterations: usize) -> Result<Vec<CommunityResult>>
 
 Python: `list[dict]` with keys `node_id`, `user_id`, `community`
 
-Rust: `Vec<CommunityResult>` — fields: `node_id: i64`, `user_id: String`, `community: i64`
+Rust: `Vec<CommunityResult>` — fields: `node_id: String`, `user_id: Option<String>`, `community: i64`
 
 ---
 
@@ -347,7 +347,7 @@ graph.weakly_connected_components()
 **Rust**
 
 ```rust
-graph.weakly_connected_components() -> Result<Vec<ComponentResult>>
+graph.wcc() -> Result<Vec<ComponentResult>>
 ```
 
 **Parameters**: none
@@ -356,7 +356,7 @@ graph.weakly_connected_components() -> Result<Vec<ComponentResult>>
 
 Python: `list[dict]` with keys `node_id`, `user_id`, `component`
 
-Rust: `Vec<ComponentResult>` — fields: `node_id: i64`, `user_id: String`, `component: i64`
+Rust: `Vec<ComponentResult>` — fields: `node_id: String`, `user_id: Option<String>`, `component: i64`
 
 **Complexity**: O(V + E)
 
@@ -380,7 +380,7 @@ graph.strongly_connected_components()
 **Rust**
 
 ```rust
-graph.strongly_connected_components() -> Result<Vec<ComponentResult>>
+graph.scc() -> Result<Vec<ComponentResult>>
 ```
 
 **Parameters**: none
@@ -389,7 +389,7 @@ graph.strongly_connected_components() -> Result<Vec<ComponentResult>>
 
 Python: `list[dict]` with keys `node_id`, `user_id`, `component`
 
-Rust: `Vec<ComponentResult>` — fields: `node_id: i64`, `user_id: String`, `component: i64`
+Rust: `Vec<ComponentResult>` — fields: `node_id: String`, `user_id: Option<String>`, `component: i64`
 
 **Complexity**: O(V + E) (Tarjan or Kosaraju)
 
@@ -427,15 +427,15 @@ graph.shortest_path(source: &str, target: &str, weight_property: Option<&str>) -
 
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
-| `source` | String | required | Source node user ID |
-| `target` | String | required | Target node user ID |
-| `weight_property` | String \| None | `None` | Edge property to use as weight (unweighted BFS if `None`) |
+| `source` | String | required | `id` property of the source node |
+| `target` | String | required | `id` property of the target node |
+| `weight_property` | String \| None | `None` | Edge property to use as weight (if `None`, each edge has a weight of 1) |
 
 **Return shape**
 
-Python: `dict` with keys `path` (list of user IDs), `distance` (float), `found` (bool)
+Python: `dict` with keys `path` (list of `id` properties), `distance` (number, or `None` if there is no path), `found` (bool)
 
-Rust: `ShortestPathResult` — fields: `path: Vec<String>`, `distance: f64`, `found: bool`
+Rust: `ShortestPathResult` — fields: `path: Vec<String>`, `distance: Option<f64>`, `found: bool`
 
 **Example**
 
@@ -472,8 +472,8 @@ graph.astar(source: &str, target: &str, lat_prop: Option<&str>, lon_prop: Option
 
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
-| `source` | String | required | Source node user ID |
-| `target` | String | required | Target node user ID |
+| `source` | String | required | `id` property of the source node |
+| `target` | String | required | `id` property of the target node |
 | `lat_prop` | String \| None | `None` | Node property for latitude |
 | `lon_prop` | String \| None | `None` | Node property for longitude |
 
@@ -481,7 +481,7 @@ graph.astar(source: &str, target: &str, lat_prop: Option<&str>, lon_prop: Option
 
 Python: `dict` with keys `path`, `distance`, `found`, `nodes_explored`
 
-Rust: `AStarResult` — fields: `path: Vec<String>`, `distance: f64`, `found: bool`, `nodes_explored: usize`
+Rust: `AStarResult` — fields: `path: Vec<String>`, `distance: Option<f64>`, `found: bool`, `nodes_explored: i64`
 
 ---
 
@@ -503,7 +503,7 @@ graph.all_pairs_shortest_path()
 **Rust**
 
 ```rust
-graph.all_pairs_shortest_path() -> Result<Vec<ApspResult>>
+graph.apsp() -> Result<Vec<ApspResult>>
 ```
 
 **Parameters**: none
@@ -514,7 +514,7 @@ Python: `list[dict]` with keys `source`, `target`, `distance`
 
 Rust: `Vec<ApspResult>` — fields: `source: String`, `target: String`, `distance: f64`
 
-**Complexity**: O(V × (V + E))
+**Complexity**: O(V³) time and O(V²) space (Floyd-Warshall)
 
 ---
 
@@ -536,21 +536,21 @@ graph.bfs(start, max_depth=-1)
 **Rust**
 
 ```rust
-graph.bfs(start: &str, max_depth: i64) -> Result<Vec<TraversalResult>>
+graph.bfs(start: &str, max_depth: Option<i32>) -> Result<Vec<TraversalResult>>
 ```
 
 **Parameters**
 
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
-| `start` | String | required | Starting node user ID |
-| `max_depth` | Integer | `-1` | Maximum depth (`-1` means unlimited) |
+| `start` | String | required | `id` property of the start node |
+| `max_depth` | Integer | `-1` | Maximum depth (`-1` means unlimited, `None` in Rust) |
 
 **Return shape**
 
 Python: `list[dict]` with keys `user_id`, `depth`, `order`
 
-Rust: `Vec<TraversalResult>` — fields: `user_id: String`, `depth: usize`, `order: usize`
+Rust: `Vec<TraversalResult>` — fields: `user_id: String`, `depth: i64`, `order: i64`
 
 ---
 
@@ -572,15 +572,15 @@ graph.dfs(start, max_depth=-1)
 **Rust**
 
 ```rust
-graph.dfs(start: &str, max_depth: i64) -> Result<Vec<TraversalResult>>
+graph.dfs(start: &str, max_depth: Option<i32>) -> Result<Vec<TraversalResult>>
 ```
 
 **Parameters**
 
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
-| `start` | String | required | Starting node user ID |
-| `max_depth` | Integer | `-1` | Maximum depth (`-1` means unlimited) |
+| `start` | String | required | `id` property of the start node |
+| `max_depth` | Integer | `-1` | Maximum depth (`-1` means unlimited, `None` in Rust) |
 
 **Return shape**: the same as BFS, `list[dict]` / `Vec<TraversalResult>` with `user_id`, `depth`, `order`
 
@@ -606,15 +606,15 @@ graph.node_similarity(node1_id=None, node2_id=None, threshold=0.0, top_k=0)
 **Rust**
 
 ```rust
-graph.node_similarity(node1_id: Option<i64>, node2_id: Option<i64>, threshold: f64, top_k: usize) -> Result<Vec<NodeSimilarityResult>>
+graph.node_similarity(node1_id: Option<&str>, node2_id: Option<&str>, threshold: f64, top_k: i32) -> Result<Vec<NodeSimilarityResult>>
 ```
 
 **Parameters**
 
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
-| `node1_id` | Integer \| None | `None` | Fix the first node (`None` means all pairs) |
-| `node2_id` | Integer \| None | `None` | Fix the second node (`None` means all pairs) |
+| `node1_id` | String \| None | `None` | `id` property of the first node. Give the two IDs to get one pair |
+| `node2_id` | String \| None | `None` | `id` property of the second node |
 | `threshold` | Float | `0.0` | Minimum similarity to include |
 | `top_k` | Integer | `0` | Return at most `top_k` results (`0` means all) |
 
@@ -653,21 +653,21 @@ graph.knn(node_id, k=10)
 **Rust**
 
 ```rust
-graph.knn(node_id: i64, k: usize) -> Result<Vec<KnnResult>>
+graph.knn(node_id: &str, k: i32) -> Result<Vec<KnnResult>>
 ```
 
 **Parameters**
 
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
-| `node_id` | Integer | required | Source node internal ID |
+| `node_id` | String | required | `id` property of the source node |
 | `k` | Integer | `10` | Number of neighbors to return |
 
 **Return shape**
 
 Python: `list[dict]` with keys `neighbor`, `similarity`, `rank`
 
-Rust: `Vec<KnnResult>` — fields: `neighbor: String`, `similarity: f64`, `rank: usize`
+Rust: `Vec<KnnResult>` — fields: `neighbor: String`, `similarity: f64`, `rank: i64`
 
 ---
 
@@ -698,7 +698,7 @@ graph.triangle_count() -> Result<Vec<TriangleCountResult>>
 
 Python: `list[dict]` with keys `node_id`, `user_id`, `triangles`, `clustering_coefficient`
 
-Rust: `Vec<TriangleCountResult>` — fields: `node_id: i64`, `user_id: String`, `triangles: usize`, `clustering_coefficient: f64`
+Rust: `Vec<TriangleCountResult>` — fields: `node_id: String`, `user_id: Option<String>`, `triangles: i64`, `clustering_coefficient: f64`
 
 **Complexity**: O(V × degree²)
 

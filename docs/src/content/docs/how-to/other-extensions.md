@@ -2,7 +2,7 @@
 title: Using GraphQLite with Other SQLite Extensions
 ---
 
-GraphQLite is a standard SQLite extension. It can share a connection with other SQLite extensions, for example `sqlite-vec` (vector search) and `sqlite-fts5` (full-text search).
+GraphQLite is a standard SQLite extension. It can share a connection with other SQLite extensions, for example `sqlite-vec` (vector search). It also works next to the modules that are part of SQLite, for example FTS5 (full-text search).
 
 ## Loading GraphQLite into an Existing Connection
 
@@ -73,7 +73,11 @@ import json
 # Create and configure the connection
 conn = sqlite3.connect("knowledge.db")
 graphqlite.load(conn)
+
+# graphqlite.load() disables extension loading when it finishes
+conn.enable_load_extension(True)
 sqlite_vec.load(conn)
+conn.enable_load_extension(False)
 
 # Create graph nodes (documents)
 conn.execute("SELECT cypher('CREATE (n:Document {doc_id: \"doc1\", title: \"Introduction to Graphs\"})')")
@@ -137,11 +141,11 @@ for (doc_id,) in similar:
             MATCH (d:Document {{doc_id: "{doc_id}"}})-[:RELATED_TO]->(other:Document)
             RETURN other.doc_id AS id, other.title AS title
         ')
-    """).fetchall()
-    if related:
+    """).fetchone()[0]
+    rows = json.loads(related)
+    if rows:
         print(f"  {doc_id} is related to:")
-        for (row_json,) in related:
-            row = json.loads(row_json)
+        for row in rows:
             print(f"    - {row['id']}: {row['title']}")
 ```
 
@@ -153,7 +157,9 @@ In-memory SQLite databases are private to a single connection. If extensions mus
 # Correct: one connection, multiple extensions
 conn = sqlite3.connect(":memory:")
 graphqlite.load(conn)
+conn.enable_load_extension(True)
 sqlite_vec.load(conn)
+conn.enable_load_extension(False)
 # Both extensions operate on the same in-memory database
 
 # Wrong: two separate connections, two separate databases
@@ -209,7 +215,7 @@ If two extensions register functions with the same name, SQLite uses the functio
 
 ### Missing tables after loading
 
-Load GraphQLite before you run any query that refers to graph tables. The schema is created lazily on first load. If you close the connection and open it again, call `graphqlite.load()` again.
+Load GraphQLite before you run any query that refers to graph tables. GraphQLite creates the schema when you load it. If you close the connection and open it again, call `graphqlite.load()` again.
 
 ### Transaction isolation
 

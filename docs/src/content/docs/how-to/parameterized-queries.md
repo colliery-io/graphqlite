@@ -98,15 +98,15 @@ In Python with a raw `sqlite3` connection:
 ```python
 import sqlite3, json, graphqlite
 
-conn = sqlite3.connect(":memory:")
-graphqlite.load(conn)
+raw = sqlite3.connect(":memory:")
+graphqlite.load(raw)
 
 params = json.dumps({"name": "Alice", "age": 30})
-conn.execute("SELECT cypher('CREATE (n:Person {name: $name, age: $age})', ?)", [params])
-conn.commit()
+raw.execute("SELECT cypher('CREATE (n:Person {name: $name, age: $age})', ?)", [params])
+raw.commit()
 
 params = json.dumps({"min_age": 25})
-rows = conn.execute(
+rows = raw.execute(
     "SELECT cypher('MATCH (n:Person) WHERE n.age >= $min_age RETURN n.name', ?)",
     [params]
 ).fetchall()
@@ -114,7 +114,7 @@ rows = conn.execute(
 
 ## Rust
 
-In Rust, embed parameter values directly into the query string with `format!`. Full parameterized binding is planned for a future release.
+In Rust, use `Connection::cypher_builder()`. Add each value with `.param()`, then call `.run()`:
 
 ```rust
 use graphqlite::Connection;
@@ -122,28 +122,25 @@ use graphqlite::Connection;
 fn main() -> graphqlite::Result<()> {
     let conn = Connection::open_in_memory()?;
 
-    // Safe integer embedding
-    let min_age: i32 = 25;
-    let results = conn.cypher(&format!(
-        "MATCH (n:Person) WHERE n.age >= {} RETURN n.name AS name",
-        min_age
-    ))?;
+    conn.cypher_builder("CREATE (n:Person {name: $name, age: $age})")
+        .param("name", "Alice")
+        .param("age", 30)
+        .run()?;
+
+    let results = conn
+        .cypher_builder("MATCH (n:Person) WHERE n.age >= $min_age RETURN n.name AS name")
+        .param("min_age", 25)
+        .run()?;
 
     for row in &results {
         println!("{}", row.get::<String>("name")?);
     }
 
-    // For strings, pass via JSON through the SQL cypher() function
-    let name = "Alice";
-    let params = serde_json::json!({"name": name, "age": 30});
-    conn.execute_sql(
-        "SELECT cypher('CREATE (n:Person {name: $name, age: $age})', ?)",
-        &[&params.to_string()],
-    )?;
-
     Ok(())
 }
 ```
+
+`Graph` has the same function under the name `query_builder()`. To add all the values of a `serde_json` object in one call, use `.params()`.
 
 ## Supported Parameter Types
 
@@ -274,17 +271,21 @@ Pass `None` for parameters that may be absent:
 ```python
 conn.cypher(
     "CREATE (n:Person {name: $name, nickname: $nickname})",
-    {"name": "Alice", "nickname": None}  # nickname will be stored as null
+    {"name": "Alice", "nickname": None}  # no nickname property is stored
 )
 ```
+
+GraphQLite does not store a property whose value is null. When you read the property, the result is null.
 
 ## Parameters vs. String Interpolation
 
 Do not build queries with string formatting or concatenation:
 
 ```python
-# Dangerous — susceptible to injection and escaping bugs
+user_input = "Alice"
 name = user_input
+
+# Dangerous: injection and escaping bugs are possible
 conn.cypher(f"MATCH (n {{name: '{name}'}}) RETURN n")
 
 # Correct
