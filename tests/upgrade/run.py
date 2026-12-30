@@ -32,7 +32,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-RELEASES = ["v0.9.4", "v0.10.0", "v0.11.0", "v0.12.0"]
+RELEASES = ["v0.9.4", "v0.10.0", "v0.11.0", "v0.12.0", "v1.0.0"]
 
 # The fixture: every value type, labels, relationships with properties, an
 # index and a constraint (statements an old release does not know are

@@ -363,7 +363,7 @@ thus detect features at run time and does not need to compare version strings
 
 ```json
 {"schema_version": 1,
- "graphqlite_version": "1.0.0",
+ "graphqlite_version": "1.1.0",
  "cypher_dialect": "openCypher 9",
  "sqlite": {"version": "3.54.1", "json1": true},
  "neo4j_compat": false,

@@ -6,6 +6,16 @@ All notable changes to GraphQLite are documented here. Format loosely follows
 
 ## [Unreleased]
 
+## [1.1.0] — 2026-12-29
+
+Faster lookups and walks, `WHERE` inside a pattern, and corrected answers.
+Read "Changed" before you upgrade: some queries that ran before now fail or
+give a different result. The openCypher TCK stays at 3880 / 3880. Neo4j's
+acceptance features pass 684 of 821 scenarios.
+
+Databases from earlier releases open and read the same
+(`angreal test upgrade` checks 0.9.4 to 1.0.0).
+
 ### Added
 
 - **`WHERE` inside a pattern:** `(n:Person WHERE n.age > 30)` and
