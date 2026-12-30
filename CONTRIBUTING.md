@@ -26,8 +26,8 @@ can corrupt enum-tagged structs.
 
 | Suite | Command | Run when |
 |---|---|---|
-| Unit (CUnit, 926 tests) | `angreal test unit` | Touching parser, transform, executor, helpers |
-| Functional (44 SQL files) | `angreal test functional` | SQL semantics / round-trip behavior |
+| Unit (CUnit) | `angreal test unit` | Touching parser, transform, executor, helpers |
+| Functional (SQL files) | `angreal test functional` | SQL semantics / round-trip behavior |
 | TCK (openCypher conformance) | `angreal test tck` | Anything in `src/backend/transform/` or `src/backend/executor/` |
 | Rust binding | `angreal test rust` | Rust binding surface area |
 | Python binding | `angreal test python` | Python binding surface area |

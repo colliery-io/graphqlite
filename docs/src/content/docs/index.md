@@ -42,8 +42,8 @@ for r in sorted(g.pagerank(), key=lambda x: x["score"], reverse=True):
 ```sql
 .load build/graphqlite
 
-SELECT cypher('CREATE (a:Person {name: "Alice", age: 30})');
-SELECT cypher('CREATE (b:Person {name: "Bob",   age: 25})');
+SELECT cypher('CREATE (a:Person {id: "alice", name: "Alice", age: 30})');
+SELECT cypher('CREATE (b:Person {id: "bob",   name: "Bob",   age: 25})');
 SELECT cypher('
     MATCH (a:Person {name: "Alice"}), (b:Person {name: "Bob"})
     CREATE (a)-[:KNOWS {since: 2020}]->(b)
@@ -94,6 +94,6 @@ This documentation follows the [Diátaxis](https://diataxis.fr/) framework:
 
 ## Version and License
 
-Current version: **0.4.4**. MIT License.
+GraphQLite has the MIT License.
 
 Source code and issue tracker: [https://github.com/colliery-io/graphqlite](https://github.com/colliery-io/graphqlite)

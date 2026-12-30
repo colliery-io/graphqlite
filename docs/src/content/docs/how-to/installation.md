@@ -159,8 +159,9 @@ g.upsert_node("alice", {"name": "Alice", "age": 30}, label="Person")
 g.upsert_node("bob", {"name": "Bob", "age": 25}, label="Person")
 g.upsert_edge("alice", "bob", {"since": 2020}, rel_type="KNOWS")
 
-print(g.stats())          # {'nodes': 2, 'edges': 1}
+print(g.stats())          # {'node_count': 2, 'edge_count': 1}
 print(g.query("MATCH (n:Person) RETURN n.name ORDER BY n.name"))
+# [{'n.name': 'Alice'}, {'n.name': 'Bob'}]
 ```
 
 ### Rust
@@ -202,7 +203,7 @@ export GRAPHQLITE_EXTENSION_PATH=/path/to/build/graphqlite.dylib
 python my_app.py
 ```
 
-This works for Python, the CLI (`gqlite`), and any program that reads environment variables before it loads the extension.
+The Python package and the Rust crate read this variable. The Rust crate reads it only when it is built without the `bundled-extension` feature. The `gqlite` CLI does not need it, because the engine is compiled into the program.
 
 ### Python: Explicit Path
 
@@ -229,7 +230,7 @@ The Python package contains a bundled extension. To get its path:
 import graphqlite
 
 path = graphqlite.loadable_path()
-print(path)  # e.g. /usr/local/lib/python3.12/site-packages/graphqlite/graphqlite.dylib
+print(path)  # for example /usr/local/lib/python3.12/site-packages/graphqlite/graphqlite
 ```
 
 You can pass this path to other tools or languages that need to load the extension manually.

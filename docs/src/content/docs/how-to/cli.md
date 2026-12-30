@@ -31,7 +31,7 @@ Usage: build/gqlite [OPTIONS] [DATABASE_FILE]
 | Option | Description |
 |--------|-------------|
 | `-h`, `--help` | Show help message and exit |
-| `-v`, `--verbose` | Enable verbose debug output (shows query execution details) |
+| `-v`, `--verbose` | Print each statement before it runs |
 | `-i`, `--init` | Initialize a fresh database (overwrites existing) |
 | `DATABASE_FILE` | Path to the SQLite database file (default: `graphqlite.db`) |
 
@@ -47,7 +47,7 @@ Usage: build/gqlite [OPTIONS] [DATABASE_FILE]
 # Initialize a fresh database, discarding any existing content
 ./build/gqlite -i social.db
 
-# Verbose mode — shows row counts and execution details
+# Verbose mode, prints each statement before it runs
 ./build/gqlite -v social.db
 ```
 
@@ -56,6 +56,8 @@ Usage: build/gqlite [OPTIONS] [DATABASE_FILE]
 To enter interactive mode, start `gqlite` with no input piped to stdin:
 
 ```
+Opened database: graphqlite.db
+GraphQLite executor initialized
 GraphQLite Interactive Shell
 Type .help for help, .quit to exit
 Queries must end with semicolon (;)
@@ -63,9 +65,11 @@ Queries must end with semicolon (;)
 graphqlite>
 ```
 
+In interactive mode the shell also prints each statement before it runs, on a line that starts with `Executing:`. The examples on this page omit that line.
+
 ### Statement Termination
 
-End each Cypher statement with a semicolon (`;`). `gqlite` buffers input across multiple lines until it reads a `;`.
+End each Cypher statement with a semicolon (`;`). `gqlite` buffers input across multiple lines until a line ends with a `;`.
 
 ```
 graphqlite> CREATE (a:Person {name: "Alice", age: 30});
@@ -74,9 +78,9 @@ Query executed successfully
   Properties set: 2
 
 graphqlite> MATCH (n:Person) RETURN n.name, n.age;
-n.name    n.age
-----------
-Alice     30
+n.name         n.age
+------------------------------
+Alice          30
 ```
 
 ### Multi-Line Statements
@@ -88,6 +92,7 @@ graphqlite> MATCH (a:Person {name: "Alice"}), (b:Person {name: "Bob"})
        ...>   CREATE (a)-[:KNOWS {since: 2021}]->(b);
 Query executed successfully
   Relationships created: 1
+  Properties set: 1
 ```
 
 ### Dot Commands
@@ -99,7 +104,7 @@ Dot commands control the shell itself. They do not end with a semicolon.
 | `.help` | Show all available commands |
 | `.schema` | Display the full database schema |
 | `.tables` | List all tables in the database |
-| `.stats` | Show graph statistics (node count, edge count, labels, types) |
+| `.stats` | Show graph statistics (nodes, edges, label assignments, property keys, edge types) |
 | `.quit` | Exit the shell |
 | `.exit` | Alias for `.quit` |
 
@@ -110,19 +115,28 @@ graphqlite> .stats
 
 Database Statistics:
 ===================
-  Nodes           : 3
-  Edges           : 2
-  Node Labels     : 1
-  Property Keys   : 2
+  Nodes          : 3
+  Edges          : 2
+  Node Labels    : 3
+  Property Keys  : 3
   Edge Types      : KNOWS
 ```
+
+`Node Labels` counts each label on each node, not the different label names. Three nodes with the label `Person` give 3.
 
 #### Example: .schema
 
 ```
 graphqlite> .schema
-CREATE TABLE nodes (rowid INTEGER PRIMARY KEY, user_id TEXT UNIQUE, label TEXT);
-CREATE TABLE edges (rowid INTEGER PRIMARY KEY, source_id INTEGER, target_id INTEGER, ...);
+
+Database Schema:
+================
+...
+Table: nodes
+CREATE TABLE nodes (  id INTEGER PRIMARY KEY AUTOINCREMENT);
+
+Table: property_keys
+CREATE TABLE property_keys (  id INTEGER PRIMARY KEY AUTOINCREMENT,  key TEXT UNIQUE NOT NULL);
 ...
 ```
 
@@ -149,23 +163,23 @@ echo 'MATCH (n) RETURN n.name;' | ./build/gqlite social.db
 
 ### Script Format
 
-Scripts use the same semicolon-terminated syntax as the interactive shell. Use `--` for comments:
+Scripts use the same semicolon-terminated syntax as the interactive shell. Use `/* */` for comments:
 
 ```cypher
--- setup.cypher
--- Create people
+/* setup.cypher */
+/* Create people */
 CREATE (alice:Person {name: "Alice", age: 30, city: "London"});
 CREATE (bob:Person {name: "Bob", age: 25, city: "Paris"});
 CREATE (carol:Person {name: "Carol", age: 35, city: "Berlin"});
 
--- Create relationships
+/* Create relationships */
 MATCH (a:Person {name: "Alice"}), (b:Person {name: "Bob"})
   CREATE (a)-[:KNOWS {since: 2018}]->(b);
 
 MATCH (b:Person {name: "Bob"}), (c:Person {name: "Carol"})
   CREATE (b)-[:KNOWS {since: 2021}]->(c);
 
--- Query friend-of-friend
+/* Query friend-of-friend */
 MATCH (a:Person {name: "Alice"})-[:KNOWS]->()-[:KNOWS]->(fof)
 RETURN fof.name AS friend_of_friend;
 ```
@@ -181,6 +195,9 @@ This session creates a small knowledge graph, queries it, and shows its statisti
 ```
 
 ```
+Initializing database: company.db
+Opened database: company.db
+GraphQLite executor initialized
 GraphQLite Interactive Shell
 Type .help for help, .quit to exit
 Queries must end with semicolon (;)
@@ -223,11 +240,13 @@ graphqlite> MATCH (alice:Person {name: "Alice"}), (proj:Project {name: "GraphQLi
        ...>   CREATE (alice)-[:WORKS_ON {since: 2023}]->(proj);
 Query executed successfully
   Relationships created: 1
+  Properties set: 1
 
 graphqlite> MATCH (carol:Person {name: "Carol"}), (proj:Project {name: "GraphQLite"})
        ...>   CREATE (carol)-[:WORKS_ON {since: 2024}]->(proj);
 Query executed successfully
   Relationships created: 1
+  Properties set: 1
 
 graphqlite> MATCH (bob:Person {name: "Bob"}), (alice:Person {name: "Alice"})
        ...>   CREATE (bob)-[:MANAGES]->(alice);
@@ -240,9 +259,9 @@ Query executed successfully
 ```
 graphqlite> MATCH (mgr:Person)-[:MANAGES]->(eng:Person)-[:WORKS_ON]->(p:Project)
        ...>   RETURN mgr.name AS manager, eng.name AS engineer, p.name AS project;
-manager    engineer    project
------------------------------------
-Bob        Alice       GraphQLite
+manager        engineer       project
+---------------------------------------------
+Bob            Alice          GraphQLite
 ```
 
 ### Step 6: Check Statistics
@@ -252,12 +271,11 @@ graphqlite> .stats
 
 Database Statistics:
 ===================
-  Nodes           : 4
-  Edges           : 3
-  Node Labels     : 2
-  Property Keys   : 6
+  Nodes          : 4
+  Edges          : 3
+  Node Labels    : 4
+  Property Keys  : 4
   Edge Types      : MANAGES, WORKS_ON
-
 graphqlite> .quit
 Goodbye!
 ```
@@ -265,6 +283,6 @@ Goodbye!
 ## Tips
 
 - To debug the graph schema, use `.tables`. It shows all underlying SQLite tables.
-- In verbose mode (`-v`), each query prints timing and row count information.
-- The CLI loads the bundled extension automatically. No separate `GRAPHQLITE_EXTENSION_PATH` configuration is needed.
+- To see how long a query takes, start it with `PROFILE`. The `time_ms` column has the time.
+- The GraphQLite engine is compiled into the CLI. The CLI does not load the extension file, and it does not read `GRAPHQLITE_EXTENSION_PATH`.
 - For large imports, use [Bulk Import](../bulk-import/) from Python. Do not pipe thousands of `CREATE` statements through the CLI.

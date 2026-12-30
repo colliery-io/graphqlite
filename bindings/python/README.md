@@ -28,8 +28,8 @@ g.upsert_node("bob", {"name": "Bob", "age": 25}, label="Person")
 g.upsert_edge("alice", "bob", {"since": 2020}, rel_type="KNOWS")
 
 # Query
-print(g.stats())              # {'nodes': 2, 'edges': 1}
-print(g.get_neighbors("alice"))  # [{'id': 'bob', ...}]
+print(g.stats())              # {'node_count': 2, 'edge_count': 1}
+print(g.get_neighbors("alice"))  # [{'id': 2, 'labels': ['Person'], 'properties': {'id': 'bob', ...}}]
 print(g.node_degree("alice"))    # 1
 
 # Graph algorithms
@@ -69,7 +69,7 @@ for row in results:
 from graphqlite import Graph, graph
 
 # Constructor
-g = Graph(db_path=":memory:", namespace="default", extension_path=None)
+g = Graph(db_path=":memory:", extension_path=None)
 
 # Or use the factory function
 g = graph(":memory:")

@@ -1,9 +1,10 @@
 # GraphQLite Cypher Coverage Matrix
 
 Cross-reference of the openCypher specification against GraphQLite's implementation.
-Generated 2026-03-17 from parser grammar, transform layer, and test analysis.
+Each entry says whether the Cypher parser accepts the syntax and the query runs.
+For the user reference, see `docs/src/content/docs/reference/cypher.md`.
 
-**Legend:** `[x]` = implemented + tested, `[~]` = parsed but not fully implemented, `[ ]` = not supported, `[N/A]` = out of scope for embedded SQLite
+**Legend:** `[x]` = supported, `[ ]` = not supported, `[N/A]` = out of scope for embedded SQLite
 
 ---
 
@@ -32,7 +33,7 @@ Generated 2026-03-17 from parser grammar, transform layer, and test analysis.
 ## 3. Sub-clauses / Projecting / Composition
 
 - [x] `RETURN` -- result projection
-- [ ] `RETURN *` -- return all variables
+- [x] `RETURN *` -- return all variables
 - [x] `RETURN DISTINCT` -- deduplicate
 - [x] `RETURN ... AS` -- aliases
 - [x] `WITH` -- intermediate projection with scope transition
@@ -43,16 +44,16 @@ Generated 2026-03-17 from parser grammar, transform layer, and test analysis.
 - [x] `LIMIT` -- result count limit
 - [x] `UNION` -- deduplicated combination
 - [x] `UNION ALL` -- all-rows combination
-- [ ] `CALL { subquery }` -- subquery evaluation
+- [x] `CALL { subquery }` -- subquery evaluation
 - [ ] `CALL { } IN TRANSACTIONS` -- batched transactional subquery
-- [ ] `CALL procedure YIELD` -- stored procedures
-- [~] `LOAD CSV` -- parsed but returns "not implemented" error
-- [~] `LOAD CSV WITH HEADERS` -- parsed but not implemented
+- [x] `CALL procedure YIELD` -- graph algorithms only
+- [x] `LOAD CSV` -- local files
+- [x] `LOAD CSV WITH HEADERS` -- each row is a map
 - [ ] `FINISH` -- Cypher 25
 - [ ] `USE` -- Cypher 25
 - [ ] `LET` -- Cypher 25
 - [ ] `NEXT` -- Cypher 25
-- [x] `EXPLAIN` -- parsed (basic support)
+- [x] `EXPLAIN` -- the generated SQL
 
 ## 4. Pattern Syntax
 
@@ -105,7 +106,7 @@ Generated 2026-03-17 from parser grammar, transform layer, and test analysis.
 - [x] `*` multiplication
 - [x] `/` division
 - [x] `%` modulo
-- [x] `^` exponentiation (parsed, mapped to power)
+- [x] `^` exponentiation (the result is a float)
 
 ### 5.2 Comparison
 - [x] `=` equality
@@ -133,10 +134,10 @@ Generated 2026-03-17 from parser grammar, transform layer, and test analysis.
 
 ### 5.6 List
 - [x] `IN` list membership
-- [ ] `+` list concatenation
+- [x] `+` list concatenation
 - [x] `[]` element access by index
-- [ ] `[start..end]` list slicing
-- [ ] `[start..]` / `[..end]` partial slicing
+- [x] `[start..end]` list slicing
+- [x] `[start..]` / `[..end]` partial slicing
 
 ### 5.7 Property
 - [x] `.` static property access (`n.name`)
@@ -150,7 +151,7 @@ Generated 2026-03-17 from parser grammar, transform layer, and test analysis.
 - [ ] `IS ::` type predicate -- Cypher 25
 
 ### 5.9 Temporal
-- [ ] Duration arithmetic (`+`, `-`, `*`, `/` with durations)
+- [x] Duration arithmetic (`+`, `-`, `*`, `/` with durations)
 
 ### 5.10 Other
 - [x] `DISTINCT`
@@ -176,7 +177,7 @@ Generated 2026-03-17 from parser grammar, transform layer, and test analysis.
 - [x] `n {.prop1, .prop2}`
 - [x] `n {.*}`
 - [x] `n {.prop, key: value}`
-- [ ] `n {variable}` -- variable selector
+- [x] `n {variable}` -- variable selector
 
 ### 6.5 Subquery Expressions
 - [x] `EXISTS { (n)-[r]->(m) }` -- pattern existence (via EXISTS)
@@ -191,8 +192,8 @@ Generated 2026-03-17 from parser grammar, transform layer, and test analysis.
 - [x] `null`
 - [x] List literals: `[1, 2, 3]`
 - [x] Map literals: `{key: 'value'}`
-- [ ] Octal integer literals (`0o52`)
-- [ ] Scientific notation in Cypher (`6.022e23`) -- works via SQL passthrough
+- [x] Octal integer literals (`0o52`)
+- [x] Scientific notation (`6.022e23`)
 
 ### 6.7 Parameters
 - [x] `$param` -- named parameters
@@ -202,7 +203,7 @@ Generated 2026-03-17 from parser grammar, transform layer, and test analysis.
 
 ### 7.1 Predicate Functions
 - [x] `exists(expr)` -- property/pattern existence
-- [ ] `isEmpty(expr)`
+- [x] `isEmpty(expr)`
 - [x] `all(x IN list WHERE pred)`
 - [x] `any(x IN list WHERE pred)`
 - [x] `none(x IN list WHERE pred)`
@@ -211,7 +212,7 @@ Generated 2026-03-17 from parser grammar, transform layer, and test analysis.
 ### 7.2 Scalar Functions
 - [x] `coalesce(expr, ...)`
 - [x] `id(node_or_rel)`
-- [ ] `elementId(node_or_rel)`
+- [x] `elementId(node_or_rel)`
 - [x] `type(relationship)`
 - [x] `labels(node)`
 - [x] `keys(node_rel_or_map)`
@@ -224,19 +225,19 @@ Generated 2026-03-17 from parser grammar, transform layer, and test analysis.
 - [x] `last(list)`
 - [x] `timestamp()`
 - [x] `randomUUID()`
-- [ ] `nullIf(expr, expr)`
-- [ ] `valueType(expr)`
-- [ ] `char_length(string)`
+- [x] `nullIf(expr, expr)`
+- [x] `valueType(expr)`
+- [x] `char_length(string)`
 
 ### 7.3 Type Conversion
 - [x] `toInteger(expr)`
-- [ ] `toIntegerOrNull(expr)`
+- [x] `toIntegerOrNull(expr)`
 - [x] `toFloat(expr)`
-- [ ] `toFloatOrNull(expr)`
+- [x] `toFloatOrNull(expr)`
 - [x] `toBoolean(expr)`
-- [ ] `toBooleanOrNull(expr)`
+- [x] `toBooleanOrNull(expr)`
 - [x] `toString(expr)`
-- [ ] `toStringOrNull(expr)`
+- [x] `toStringOrNull(expr)`
 - [ ] `toBooleanList(list)` / `toFloatList` / `toIntegerList` / `toStringList`
 
 ### 7.4 Aggregating Functions
@@ -246,7 +247,7 @@ Generated 2026-03-17 from parser grammar, transform layer, and test analysis.
 - [x] `min(expr)`
 - [x] `max(expr)`
 - [x] `collect(expr)` / `collect(DISTINCT expr)`
-- [ ] `stDev(expr)` / `stDevP(expr)`
+- [x] `stDev(expr)` / `stDevP(expr)`
 - [x] `percentileCont(expr, pct)` / `percentileDisc(expr, pct)`
 
 ### 7.5 List Functions
@@ -270,7 +271,7 @@ Generated 2026-03-17 from parser grammar, transform layer, and test analysis.
 - [ ] `round(expr, precision, mode)`
 - [x] `sign(expr)`
 - [x] `rand()`
-- [ ] `isNaN(expr)`
+- [x] `isNaN(expr)`
 
 ### 7.7 Math -- Logarithmic
 - [x] `e()`
@@ -283,16 +284,16 @@ Generated 2026-03-17 from parser grammar, transform layer, and test analysis.
 - [x] `pi()`
 - [x] `sin()` / `cos()` / `tan()`
 - [x] `asin()` / `acos()` / `atan()`
-- [ ] `atan2(y, x)`
-- [ ] `cot(expr)`
-- [ ] `sinh()` / `cosh()` / `tanh()` / `coth()`
-- [ ] `degrees(expr)` / `radians(expr)`
-- [ ] `haversin(expr)`
+- [x] `atan2(y, x)`
+- [x] `cot(expr)`
+- [x] `sinh()` / `cosh()` / `tanh()` / `coth()`
+- [x] `degrees(expr)` / `radians(expr)`
+- [x] `haversin(expr)`
 
 ### 7.9 String Functions
 - [x] `toUpper(string)` / `toLower(string)`
 - [x] `trim()` / `ltrim()` / `rtrim()`
-- [ ] `btrim()`
+- [x] `btrim()`
 - [x] `replace(string, search, replacement)`
 - [x] `substring(string, start [, length])`
 - [x] `left(string, n)` / `right(string, n)`
@@ -302,19 +303,20 @@ Generated 2026-03-17 from parser grammar, transform layer, and test analysis.
 - [ ] `normalize(string)`
 
 ### 7.10 Temporal Functions
-- [x] `date()` -- current date (basic)
-- [ ] `date({year, month, day})` -- construct
-- [ ] `date(string)` -- parse
-- [x] `time()` -- current time (basic)
-- [x] `datetime()` / `localdatetime()` -- current datetime (basic)
-- [ ] Temporal construction from maps
-- [ ] `duration()` -- duration type
-- [ ] Temporal truncation functions
-- [ ] Temporal arithmetic
+- [x] `date()` -- current date
+- [x] `date({year, month, day})` -- construct
+- [x] `date(string)` -- parse
+- [x] `time()` -- current time
+- [x] `datetime()` / `localdatetime()` -- current datetime
+- [x] Temporal construction from maps
+- [x] `duration()` -- duration type
+- [x] Temporal truncation functions
+- [x] Temporal arithmetic
 
 ### 7.11 Spatial Functions
-- [ ] `point()` -- not supported
-- [ ] `point.distance()` -- not supported
+- [x] `point()` -- Cartesian and WGS-84
+- [x] `point.distance()` / `distance()`
+- [x] `point.withinBBox()`
 
 ### 7.12 Path Functions
 - [x] `length(path)`
@@ -338,9 +340,9 @@ Generated 2026-03-17 from parser grammar, transform layer, and test analysis.
 - [x] STRING (stored in `node_props_text`)
 - [x] JSON/MAP (stored in `node_props_json`)
 - [x] LIST (stored as JSON in `node_props_json`)
-- [ ] DATE / TIME / DATETIME (no native temporal storage)
-- [ ] DURATION
-- [ ] POINT (spatial)
+- [x] DATE / TIME / DATETIME
+- [x] DURATION
+- [x] POINT (spatial)
 
 ### Structural Types
 - [x] NODE (via `nodes` + `node_labels` + property tables)
@@ -349,60 +351,36 @@ Generated 2026-03-17 from parser grammar, transform layer, and test analysis.
 
 ## 9-12. Schema, Constraints, Procedures, Admin
 
-- [N/A] Indexes -- SQLite handles indexing internally
-- [N/A] Constraints -- not applicable to embedded engine
-- [N/A] Procedures -- no procedure system
+- [x] Node indexes -- a record only, because each property is already indexed
+- [ ] Relationship indexes
+- [x] Node constraints -- `IS UNIQUE` and `IS NOT NULL`
+- [ ] Relationship constraints
+- [N/A] Procedures other than the graph algorithms
 - [N/A] User/role management -- SQLite is single-user
 - [N/A] Database management -- handled by SQLite file system
 - [N/A] Transaction management -- SQLite handles internally
 
 ## 13. Query Modifiers
 
-- [x] `EXPLAIN` -- basic support
-- [ ] `PROFILE` -- not supported
+- [x] `EXPLAIN` -- the generated SQL
+- [x] `PROFILE` -- the plan, rows and time
 - [x] `//` line comments
 - [x] `/* */` block comments
 - [x] Backtick-quoted identifiers
-- [ ] Escaped Unicode `\uXXXX`
+- [x] Escaped Unicode `\uXXXX`
 - [x] `AS` aliasing
-- [ ] `*` wildcard in RETURN/WITH
+- [x] `*` wildcard in RETURN/WITH
 - [x] `FROM` graph selection (multi-graph)
 
 ---
 
-## Coverage Summary
+## Remaining Gaps
 
-| Category | Supported | Partial | Not Supported | N/A | Total |
-|----------|-----------|---------|---------------|-----|-------|
-| Reading Clauses | 3 | 0 | 0 | 0 | 3 |
-| Writing Clauses | 13 | 0 | 0 | 0 | 13 |
-| Sub-clauses | 14 | 2 | 6 | 0 | 22 |
-| Node Patterns | 6 | 0 | 2 | 0 | 8 |
-| Relationship Patterns | 10 | 0 | 0 | 0 | 10 |
-| Variable-Length | 5 | 0 | 1 | 0 | 6 |
-| Path Patterns | 3 | 0 | 2 | 0 | 5 |
-| Operators | 28 | 0 | 7 | 0 | 35 |
-| Expressions | 13 | 0 | 4 | 0 | 17 |
-| Functions | 58 | 0 | 38 | 0 | 96 |
-| Data Types | 8 | 0 | 5 | 0 | 13 |
-| Schema/Admin | 0 | 0 | 0 | 8 | 8 |
-| Query Modifiers | 5 | 0 | 3 | 0 | 8 |
-| **TOTAL** | **166** | **2** | **68** | **8** | **244** |
-
-**openCypher Core Coverage: ~71%** (166/236 non-N/A features)
-
-### Strongest Areas
-- Reading/writing clauses: 100%
-- Pattern matching: 83%
-- Core operators: 80%
-- Core functions (scalar, string, math, list, path, aggregate): 78%
-
-### Biggest Gaps
-- Temporal types and functions (dates, durations, arithmetic)
-- Spatial types and functions (points, distance)
-- List slicing (`[1..3]`)
-- `RETURN *`
-- `CALL` subqueries and procedures
-- Statistical aggregates (`stDev`, `percentile*`)
-- Advanced trig (`atan2`, hyperbolic, `degrees`/`radians`)
-- `OrNull` type conversion variants
+- `CALL { } IN TRANSACTIONS`
+- `COLLECT { }` subqueries
+- `||` concatenation
+- Label negation (`!Label`)
+- `toBooleanList`, `toFloatList`, `toIntegerList` and `toStringList`
+- `normalize()`, and `round()` with a rounding mode
+- Relationship indexes and constraints
+- Cypher 25 clauses, quantified path patterns and match modes

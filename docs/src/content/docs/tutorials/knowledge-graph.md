@@ -69,7 +69,7 @@ for r in researchers:
     )
 
 print(g.stats())
-# {'nodes': 5, 'edges': 0}
+# {'node_count': 5, 'edge_count': 0}
 ```
 
 ## Step 3: Add Topics
@@ -116,7 +116,7 @@ for p in papers:
     )
 
 print(g.stats())
-# {'nodes': 16, 'edges': 0}
+# {'node_count': 16, 'edge_count': 0}
 ```
 
 ## Step 5: Add Relationships
@@ -199,7 +199,7 @@ for paper_id, topic_id in topic_memberships:
     )
 
 print(g.stats())
-# {'nodes': 16, 'edges': 30}
+# {'node_count': 16, 'edge_count': 30}
 ```
 
 ## Step 6: Query Patterns
@@ -239,9 +239,8 @@ print("Papers cited by BERT (up to 3 hops):")
 for row in results:
     print(f"  {row['title']} ({row['year']}) — {row['citation_count']:,} citations")
 # Papers cited by BERT (up to 3 hops):
-#   Distributed Representations of Words (2013) — 28,000 citations
 #   Attention Is All You Need (2017) — 80,000 citations
-#   The PageRank Citation Ranking (1998) — 15,000 citations
+#   Distributed Representations of Words (2013) — 28,000 citations
 ```
 
 ### Find all papers in a research topic
@@ -301,20 +300,20 @@ for row in results:
 PageRank on a citation graph finds papers that other high-impact papers cite frequently.
 
 ```python
-# Load the algorithm cache
-g.connection.cypher("RETURN gql_load_graph()")
+# Load the graph cache (optional, it saves time when you run many algorithms)
+g.load_graph()
 
 results = g.pagerank(damping=0.85, iterations=20)
 
 print("Most influential papers by PageRank:")
-for r in sorted(results, key=lambda x: x["score"], reverse=True)[:5]:
+for r in sorted(results, key=lambda x: x["score"], reverse=True):
     node = g.get_node(r["user_id"])
-    if node and node["label"] == "Paper":
+    if node and "Paper" in node["labels"]:
         title = node["properties"].get("title", r["user_id"])
         print(f"  {title}: {r['score']:.4f}")
 ```
 
-"Attention Is All You Need", "The PageRank Citation Ranking", and "Distributed Representations of Words" are the expected top results. They score highest because multiple later papers cite them.
+"Distributed Representations of Words" and "The PageRank Citation Ranking" are the top results, because two later papers cite each of them. The algorithm uses all the nodes and relationships in the graph, not only the citations. Thus authorship also has an effect on the scores.
 
 ### Community detection — discover research clusters
 
@@ -327,7 +326,7 @@ for r in results:
     if node:
         label = r["community"]
         communities.setdefault(label, []).append(
-            (node["label"], node["properties"].get("name") or node["properties"].get("title", r["user_id"]))
+            (node["labels"][0], node["properties"].get("name") or node["properties"].get("title", r["user_id"]))
         )
 
 print("\nResearch communities:")
@@ -337,16 +336,14 @@ for community_id, members in sorted(communities.items()):
         print(f"  [{label}] {name}")
 ```
 
-The NLP/ML cluster (Attention, BERT, Word2Vec) and the graph algorithms cluster (GCN, GraphSAGE, PageRank) usually form separate communities.
+The output has two communities. One contains the NLP and ML papers (Attention, BERT, Word2Vec, AlphaFold). The other contains the graph papers (GCN, GraphSAGE, PageRank).
 
 ### Betweenness centrality — find bridging papers
 
 Papers with high betweenness centrality link different research areas.
 
 ```python
-raw = g.connection.cypher("RETURN betweennessCentrality()")
-import json
-centrality = json.loads(raw[0]["betweennessCentrality()"])
+centrality = g.betweenness_centrality()
 
 print("\nTop bridging papers/researchers (betweenness centrality):")
 for r in sorted(centrality, key=lambda x: x["score"], reverse=True)[:4]:
@@ -411,7 +408,7 @@ g.connection.cypher(
 )
 
 print(g.stats())
-# {'nodes': 15, 'edges': ...}  (reduced)
+# {'node_count': 15, 'edge_count': 24}
 ```
 
 ## Step 10: Persist and Reopen

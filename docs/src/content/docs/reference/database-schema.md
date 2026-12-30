@@ -301,8 +301,8 @@ When a Cypher write operation stores a property value, GraphQLite infers the typ
 |-----------|-------|
 | Value is a Cypher integer literal or Python `int` | `*_props_int` |
 | Value is a Cypher float literal or Python `float` | `*_props_real` |
-| Value is the string `'true'` or `'false'` (case-insensitive), or Python `bool` | `*_props_bool` |
-| Value is a JSON object (`{…}`) or JSON array (`[…]`) | `*_props_json` |
+| Value is the Cypher literal `true` or `false`, or Python `bool` | `*_props_bool` |
+| Value is a Cypher list or map, or a Python `list` or `dict` | `*_props_json` |
 | All other values | `*_props_text` |
 
 A property key may appear in only one type table per entity at a time. If you update a property with a value of a different type, GraphQLite removes the old row and inserts a row into the new table.
@@ -317,12 +317,14 @@ The `property_key_cache` is an in-process hash map (djb2 hash, chained buckets) 
 
 ## Cascade Delete Behavior
 
-All `REFERENCES nodes(id)` and `REFERENCES edges(id)` foreign keys include `ON DELETE CASCADE`. This has two effects:
+All `REFERENCES nodes(id)` and `REFERENCES edges(id)` foreign keys include `ON DELETE CASCADE`. When SQLite enforces foreign keys, this has two effects:
 
 - If you delete a row from `nodes`, SQLite automatically removes all rows in `node_labels`, `node_props_*`, and all `edges` that reference it.
 - If you delete a row from `edges`, SQLite automatically removes all rows in `edge_props_*` that reference it.
 
-SQLite foreign key enforcement must be enabled: `PRAGMA foreign_keys = ON;` (GraphQLite enables this automatically at connection open).
+SQLite does not enforce foreign keys by default, and the extension does not change this setting. Before you delete rows with SQL, run `PRAGMA foreign_keys = ON;` on the connection. Without it, the related rows stay in the tables. The `gqlite` CLI enables this setting for its own connection.
+
+The Cypher `DELETE` and `DETACH DELETE` clauses do not need this setting. They remove the related rows themselves.
 
 ---
 
