@@ -1158,7 +1158,7 @@ def test_crash(rounds: int = 0, seed: int = 0) -> int:
     tool=angreal.ToolDescription(
         """
 Upgrade test (GQLITE-T-0527). For each release (v0.9.4, v0.10.0, v0.11.0,
-v0.12.0) it exports the tag's source with git archive into
+v0.12.0, v1.0.0) it exports the tag's source with git archive into
 build/upgrade/<tag>/src, builds the extension there (kept between runs),
 writes a fixture graph with every value type, an index and a constraint,
 then opens that file with this build. The answers to a fixed query set must
