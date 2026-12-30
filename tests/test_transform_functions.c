@@ -1092,8 +1092,7 @@ static void test_size_string(void)
 /* Test reverse() function */
 static void test_reverse_function(void)
 {
-    /* reverse() maps to REVERSE in SQL. Verify transform only, since
-     * SQLite does not have a built-in REVERSE function */
+    /* reverse() maps to _gql_reverse() in SQL. Verify transform only. */
     const char *query = "RETURN reverse(\"hello\")";
     ast_node *ast = parse_cypher_query(query);
     CU_ASSERT_PTR_NOT_NULL(ast);
@@ -1109,7 +1108,7 @@ static void test_reverse_function(void)
     int rc = cypher_transform_generate_sql(ctx, (cypher_query*)ast);
     CU_ASSERT_EQUAL(rc, 0);
     if (rc == 0 && ctx->sql_buffer) {
-        CU_ASSERT_PTR_NOT_NULL(strstr(ctx->sql_buffer, "REVERSE"));
+        CU_ASSERT_PTR_NOT_NULL(strstr(ctx->sql_buffer, "_gql_reverse"));
     }
 
     cypher_transform_free_context(ctx);

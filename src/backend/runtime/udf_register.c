@@ -17,8 +17,80 @@
 #include <stdlib.h>
 #include "graphqlite_sqlite.h"
 #include "runtime/udf_register.h"
+#include "runtime/gql_error.h"
 #include "runtime/udf_helpers.h"
 #include "executor/graph_algorithms.h"
+
+/* _gql_reverse(x): Cypher reverse(). The name is our own, so a reverse() that
+ * the application defines does not replace it (GQLITE-T-0573). */
+static void gql_reverse_func(sqlite3_context *context, int argc, sqlite3_value **argv)
+{
+    if (argc != 1) {
+        sqlite3_result_error(context, "reverse() requires exactly 1 argument", -1);
+        return;
+    }
+
+    if (sqlite3_value_type(argv[0]) == SQLITE_NULL) {
+        sqlite3_result_null(context);
+        return;
+    }
+
+    const unsigned char *input = sqlite3_value_text(argv[0]);
+    if (!input) {
+        sqlite3_result_null(context);
+        return;
+    }
+    int len = sqlite3_value_bytes(argv[0]);
+
+    /* Cypher reverse() is type-overloaded: it reverses strings AND lists. If
+     * the value is a JSON array (starts with '['), reverse the elements with
+     * SQLite's JSON functions. As a flat text string, reverse([1,2]) would give
+     * ']2,1['. */
+    if (len > 0 && input[0] == '[') {
+        sqlite3 *db = sqlite3_context_db_handle(context);
+        sqlite3_stmt *stmt = NULL;
+        /* Use json_each.rowid to step backwards. Wrap each element with json()
+         * when it is a JSON container, so nested arrays/maps embed and are not
+         * string-quoted. */
+        const char *sql =
+            "SELECT json_group_array("
+            "  CASE WHEN type IN ('array','object') THEN json(value) ELSE value END"
+            ") FROM (SELECT type, value FROM json_each(?1) ORDER BY rowid DESC)";
+        if (sqlite3_prepare_v2(db, sql, -1, &stmt, NULL) == SQLITE_OK) {
+            sqlite3_bind_value(stmt, 1, argv[0]);
+            if (sqlite3_step(stmt) == SQLITE_ROW) {
+                const char *out = (const char*)sqlite3_column_text(stmt, 0);
+                if (out) {
+                    /* a list, with the JSON subtype: inside a list or a map
+                     * it was the string "[2,1]" (GQLITE-T-0483) */
+                    sqlite3_result_text(context, out, -1, SQLITE_TRANSIENT);
+                    sqlite3_result_subtype(context, GQL_SUBTYPE_JSON);
+                } else {
+                    sqlite3_result_null(context);
+                }
+            } else {
+                sqlite3_result_null(context);
+            }
+            sqlite3_finalize(stmt);
+            return;
+        }
+        /* If the prepare fails, continue to the text reverse (best effort). */
+    }
+
+    char *result = sqlite3_malloc(len + 1);
+    if (!result) {
+        sqlite3_result_error_nomem(context);
+        return;
+    }
+
+    /* Reverse the string */
+    for (int i = 0; i < len; i++) {
+        result[i] = input[len - 1 - i];
+    }
+    result[len] = '\0';
+
+    sqlite3_result_text(context, result, len, sqlite3_free);
+}
 
 /* _gql_label_propagation(iterations): the C label propagation as JSON
  * text, [{node_id, user_id, community}, ...]. The SQL forms of
@@ -229,6 +301,11 @@ int graphqlite_register_helper_udfs(sqlite3 *db)
   rc = sqlite3_create_function(db, "_gql_bool_str", 1,
                          SQLITE_UTF8 | SQLITE_DETERMINISTIC | SQLITE_RESULT_SUBTYPE, 0,
                          gql_bool_str_func, 0, 0);
+  if (rc != SQLITE_OK) return rc;
+
+  rc = sqlite3_create_function(db, "_gql_reverse", 1,
+                         SQLITE_UTF8 | SQLITE_RESULT_SUBTYPE, 0,
+                         gql_reverse_func, 0, 0);
   if (rc != SQLITE_OK) return rc;
 
   /* _gql_typetag reads subtypes (SQLITE_SUBTYPE). _gql_retag sets them

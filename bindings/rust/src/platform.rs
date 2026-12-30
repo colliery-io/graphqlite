@@ -208,3 +208,22 @@ pub fn load_bundled_extension(conn: &rusqlite::Connection) -> Result<()> {
 
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A second load freed the executor in use (GQLITE-T-0573).
+    #[test]
+    fn second_load_changes_nothing() {
+        let conn = rusqlite::Connection::open_in_memory().unwrap();
+        let cypher = |q: &str| -> String {
+            conn.query_row("SELECT cypher(?1)", [q], |row| row.get(0))
+                .unwrap()
+        };
+        load_bundled_extension(&conn).unwrap();
+        cypher("CREATE (:P)");
+        load_bundled_extension(&conn).unwrap();
+        assert_eq!(cypher("MATCH (n) RETURN count(n) AS c"), r#"[{"c":1}]"#);
+    }
+}

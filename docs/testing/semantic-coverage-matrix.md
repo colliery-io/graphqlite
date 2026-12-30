@@ -884,3 +884,6 @@ Cells closed (these were wrong, with no error):
   200,000 characters.
 - **SQL keywords as names** (GQLITE-T-0570): test 164, 27 names × 4 places.
 - **`ORDER BY`, `SKIP`, `LIMIT` in a `UNION`** (GQLITE-T-0571): test 165.
+- **A second load of the extension** (GQLITE-T-0573): test 167, and
+  `test_second_load.py` for an open cursor, a load inside a statement, and an
+  application that has its own `reverse()`.
