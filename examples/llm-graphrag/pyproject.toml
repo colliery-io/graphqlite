@@ -2,15 +2,12 @@
 name = "llm-graphrag"
 version = "0.1.0"
 description = "LLM-powered GraphRAG using GraphQLite and Ollama"
-requires-python = ">=3.10"
+requires-python = ">=3.12"
 dependencies = [
-    "graphqlite",
+    "graphqlite>=1.1.0",
     "sqlite-vec",
     "numpy>=1.21.0",
     "sentence-transformers>=2.2.0",
     "httpx>=0.25.0",
-    "spacy>=3.7.0",
+    "pyarrow>=17",
 ]
-
-[tool.uv]
-dev-dependencies = []

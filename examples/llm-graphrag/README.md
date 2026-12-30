@@ -44,6 +44,8 @@ STEP 6: LLM Answer
 
 ## Prerequisites
 
+Python 3.12 or later and [uv](https://docs.astral.sh/uv/).
+
 1. Install and start [Ollama](https://ollama.ai):
    ```bash
    ollama serve
@@ -60,7 +62,7 @@ STEP 6: LLM Answer
 # Install dependencies
 uv sync
 
-# Ingest HotpotQA dataset (takes ~10 min for full dataset)
+# Ingest HotpotQA dataset (about 2 min on an Apple Silicon Mac)
 uv run python ingest.py
 
 # Query with full data flow logging
@@ -72,10 +74,10 @@ uv run python rag.py
 
 ## Ingestion Pipeline
 
-The ingestion process transforms HotpotQA's JSON dataset into a queryable knowledge graph:
+The ingestion process transforms the HotpotQA dataset into a queryable knowledge graph:
 
 ```
-JSON Dataset → Parse Examples → Collect Articles → Generate Embeddings → Create Graph
+Dataset → Parse Examples → Collect Articles → Generate Embeddings → Create Graph
 ```
 
 **Stage 1: Parse & Deduplicate**
@@ -85,7 +87,7 @@ This stage extracts ~7,400 multi-hop questions with their context paragraphs. It
 This stage uses Sentence Transformers (all-MiniLM-L6-v2) with batch processing for fast vectorization. Embeddings are normalized for cosine similarity.
 
 **Stage 3: Graph Construction**
-This stage creates the knowledge graph with Article and Question nodes. Then it creates the relationships:
+This stage creates the knowledge graph with Article and Question nodes, with the bulk insert methods. Then it creates the relationships:
 - `HAS_CONTEXT`: Links questions to their supporting articles
 - `COOCCURS`: Links articles that appear together in question contexts (enables multi-hop traversal)
 
@@ -142,7 +144,7 @@ This step uses sqlite-vec to find articles with embeddings similar to the questi
 ### 2. Graph Traversal (Step 2)
 For each seed article, this step traverses COOCCURS edges to find related articles:
 ```cypher
-MATCH (a {id: 'article:Ed_Wood'})-[:COOCCURS]-(b:Article)
+MATCH (a:Article {id: $id})-[:COOCCURS]-(b:Article)
 RETURN b.id, b.title, b.text LIMIT 5
 ```
 
@@ -154,5 +156,5 @@ This step uses the Louvain algorithm to find topic clusters. Then it retrieves o
 - `ingest.py` - Dataset download and ingestion
 - `rag.py` - GraphRAG query interface
 - `analyze.py` - Graph analytics and community detection
-- `hotpotqa.py` - HotpotQA dataset parser
+- `hotpotqa.py` - HotpotQA download and parser
 - `ollama_client.py` - Ollama REST client

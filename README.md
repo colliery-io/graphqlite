@@ -19,6 +19,22 @@ cargo add graphqlite          # Rust
 
 GraphQLite needs SQLite 3.45 or later in the program that loads it.
 
+For the SQLite shell or another language, you can also download the extension file:
+
+```bash
+# macOS arm64. The file name must stay graphqlite.dylib (or .so, .dll).
+curl -L -o graphqlite.dylib https://github.com/colliery-io/graphqlite/releases/latest/download/graphqlite-macos-arm64.dylib
+```
+
+```sql
+-- in sqlite3
+.load ./graphqlite
+SELECT cypher('RETURN 1 + 1 AS result');
+```
+
+The `sqlite3` shell that comes with macOS cannot load extensions. Use the one from `brew install sqlite`.
+[Other platforms and Homebrew paths](https://colliery-io.github.io/graphqlite/how-to/installation/#extension-file-for-the-sqlite-shell-and-other-languages)
+
 ## Quick Start
 
 ```python

@@ -7,16 +7,21 @@ require reasoning across multiple Wikipedia paragraphs.
 Dataset: https://hotpotqa.github.io/
 """
 
-import json
-import httpx
 from dataclasses import dataclass
 from pathlib import Path
 
+import httpx
+import pyarrow.parquet as pq
 
-# Dataset URLs
-HOTPOTQA_DEV_DISTRACTOR = "http://curtis.ml.cmu.edu/datasets/hotpot/hotpot_dev_distractor_v1.json"
-HOTPOTQA_DEV_FULLWIKI = "http://curtis.ml.cmu.edu/datasets/hotpot/hotpot_dev_fullwiki_v1.json"
-HOTPOTQA_TRAIN = "http://curtis.ml.cmu.edu/datasets/hotpot/hotpot_train_v1.1.json"
+
+# The dev set of the "distractor" version, from the copy of the authors on
+# Hugging Face. The URL names a revision, so the file does not change.
+HOTPOTQA_DEV_DISTRACTOR = (
+    "https://huggingface.co/datasets/hotpotqa/hotpot_qa/resolve/"
+    "1908d6afbbead072334abe2965f91bd2709910ab/"
+    "distractor/validation-00000-of-00001.parquet"
+)
+CACHE_NAME = "hotpot_dev_distractor.parquet"
 
 
 @dataclass
@@ -59,14 +64,12 @@ def download_dataset(
         verbose: Print progress
 
     Returns:
-        Path to downloaded JSON file
+        Path to the downloaded Parquet file
     """
     cache_dir = Path(cache_dir)
     cache_dir.mkdir(exist_ok=True)
 
-    # Extract filename from URL
-    filename = url.split("/")[-1]
-    cache_path = cache_dir / filename
+    cache_path = cache_dir / CACHE_NAME
 
     if cache_path.exists():
         if verbose:
@@ -74,7 +77,7 @@ def download_dataset(
         return cache_path
 
     if verbose:
-        print(f"Downloading {filename}...")
+        print(f"Downloading HotpotQA...")
         print(f"  URL: {url}")
 
     # Download with progress
@@ -82,7 +85,9 @@ def download_dataset(
         response.raise_for_status()
         total = int(response.headers.get("content-length", 0))
 
-        with open(cache_path, "wb") as f:
+        # A stopped download must not look like a complete file
+        part_path = cache_path.with_suffix(".part")
+        with open(part_path, "wb") as f:
             downloaded = 0
             for chunk in response.iter_bytes(chunk_size=8192):
                 f.write(chunk)
@@ -90,6 +95,8 @@ def download_dataset(
                 if verbose and total:
                     pct = (downloaded / total) * 100
                     print(f"\r  Progress: {pct:.1f}%", end="", flush=True)
+
+    part_path.replace(cache_path)
 
     if verbose:
         print(f"\n  Saved to: {cache_path}")
@@ -103,10 +110,10 @@ def load_dataset(
     verbose: bool = True,
 ) -> list[HotpotExample]:
     """
-    Load HotpotQA examples from JSON file.
+    Load HotpotQA examples from the Parquet file.
 
     Args:
-        path: Path to JSON file
+        path: Path to the Parquet file
         limit: Max examples to load (None for all)
         verbose: Print progress
 
@@ -116,30 +123,32 @@ def load_dataset(
     if verbose:
         print(f"Loading dataset from {path}...")
 
-    with open(path) as f:
-        data = json.load(f)
-
+    data = pq.read_table(path)
     if limit:
-        data = data[:limit]
+        data = data.slice(0, limit)
 
     examples = []
-    for item in data:
-        # Parse context paragraphs
-        context = []
-        for title, sentences in item.get("context", []):
-            context.append(Paragraph(title=title, sentences=sentences))
-
-        # Parse supporting facts
-        supporting_facts = []
-        for title, sent_idx in item.get("supporting_facts", []):
-            supporting_facts.append(SupportingFact(title=title, sentence_idx=sent_idx))
+    for item in data.to_pylist():
+        # Each of these columns holds two parallel lists
+        context = [
+            Paragraph(title=title, sentences=sentences)
+            for title, sentences in zip(
+                item["context"]["title"], item["context"]["sentences"]
+            )
+        ]
+        supporting_facts = [
+            SupportingFact(title=title, sentence_idx=sentence_idx)
+            for title, sentence_idx in zip(
+                item["supporting_facts"]["title"], item["supporting_facts"]["sent_id"]
+            )
+        ]
 
         examples.append(HotpotExample(
-            id=item["_id"],
+            id=item["id"],
             question=item["question"],
             answer=item["answer"],
-            question_type=item.get("type", "unknown"),
-            level=item.get("level", "unknown"),
+            question_type=item["type"],
+            level=item["level"],
             context=context,
             supporting_facts=supporting_facts,
         ))
