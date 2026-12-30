@@ -133,7 +133,7 @@ int transform_string_function(cypher_transform_context *ctx, cypher_function_cal
         append_sql(ctx, ") END)");
         return 0;
     } else if (strcasecmp(func_call->function_name, "reverse") == 0) {
-        sql_func = "REVERSE";
+        sql_func = "_gql_reverse";
     } else {
         ctx->has_error = true;
         char error[256];

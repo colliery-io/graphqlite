@@ -57,6 +57,10 @@ Queries that Cypher refuses and GraphQLite ran now fail (GQLITE-T-0539):
 
 ### Fixed
 
+- **A second load of the extension on the same connection** made each later
+  query fail with "Failed to create cypher executor". It now changes nothing,
+  and a graph from `gql_load_graph()` stays loaded. The same error came when
+  the application had its own SQL function `reverse()` (GQLITE-T-0573).
 - **`MATCH … FROM graph` read some tables of the main graph**
   (GQLITE-T-0568). Labels, aggregates, `EXISTS { }`, paths and other
   expressions of an attached node used the data of the main graph for the

@@ -177,6 +177,14 @@ static void connection_cache_destroy(void *data) {
     }
 }
 
+/* True when this connection has the functions of the extension */
+static bool extension_is_loaded(sqlite3 *db) {
+    sqlite3_stmt *stmt = NULL;
+    int rc = sqlite3_prepare_v2(db, "SELECT graphqlite_test()", -1, &stmt, NULL);
+    sqlite3_finalize(stmt);
+    return rc == SQLITE_OK;
+}
+
 /* Simple test function */
 static void simple_test_func(sqlite3_context *context, int argc, sqlite3_value **argv) {
     (void)argc;
@@ -709,6 +717,15 @@ int sqlite3_graphqlite_init(
   SQLITE_EXTENSION_INIT2(pApi);
   (void)pzErrMsg;  /* Unused parameter */
 
+  /* A second load on the same connection must keep the functions and the cache
+   * of the first one: to register cypher() again frees the executor and the
+   * graph that are in use (GQLITE-T-0573). The schema is still made, because
+   * the tables can be gone. */
+  if (extension_is_loaded(db)) {
+    create_schema(db);
+    return SQLITE_OK;
+  }
+
   /* Create per-connection cache that will be freed when connection closes */
   connection_cache *cache = calloc(1, sizeof(connection_cache));
   if (!cache) {
@@ -717,44 +734,44 @@ int sqlite3_graphqlite_init(
   cache->db = db;
   cache->executor = NULL;
 
-  /* Register all functions and check each return value.
-   * On any failure, free the cache and return the error. */
-
-  rc = sqlite3_create_function(db, "graphqlite_test", 0, SQLITE_UTF8, 0,
-                         simple_test_func, 0, 0);
-  if (rc != SQLITE_OK) { free(cache); return rc; }
-
+  /* From here SQLite owns the cache. connection_cache_destroy frees it when
+   * the connection closes, and also when this call fails. */
   rc = sqlite3_create_function_v2(db, "cypher", -1, SQLITE_UTF8, cache,
                              graphqlite_cypher_func, 0, 0,
                              connection_cache_destroy);
-  if (rc != SQLITE_OK) { free(cache); return rc; }
+  if (rc != SQLITE_OK) return rc;
 
   rc = graphqlite_register_helper_udfs(db);
-  if (rc != SQLITE_OK) { free(cache); return rc; }
+  if (rc != SQLITE_OK) return rc;
 
   /* Perf review F10: cypher_rows table-valued interface */
   rc = graphqlite_register_cypher_rows(db, cache_get_executor, cache);
-  if (rc != SQLITE_OK) { free(cache); return rc; }
+  if (rc != SQLITE_OK) return rc;
 
   rc = sqlite3_create_function(db, "gql_load_graph", 0, SQLITE_UTF8, cache,
                          gql_load_graph_func, 0, 0);
-  if (rc != SQLITE_OK) { free(cache); return rc; }
+  if (rc != SQLITE_OK) return rc;
 
   rc = sqlite3_create_function(db, "gql_check_constraints", 0, SQLITE_UTF8, NULL,
                          gql_check_constraints_func, 0, 0);
-  if (rc != SQLITE_OK) { free(cache); return rc; }
+  if (rc != SQLITE_OK) return rc;
 
   rc = sqlite3_create_function(db, "gql_unload_graph", 0, SQLITE_UTF8, cache,
                          gql_unload_graph_func, 0, 0);
-  if (rc != SQLITE_OK) { free(cache); return rc; }
+  if (rc != SQLITE_OK) return rc;
 
   rc = sqlite3_create_function(db, "gql_reload_graph", 0, SQLITE_UTF8, cache,
                          gql_reload_graph_func, 0, 0);
-  if (rc != SQLITE_OK) { free(cache); return rc; }
+  if (rc != SQLITE_OK) return rc;
 
   rc = sqlite3_create_function(db, "gql_graph_loaded", 0, SQLITE_UTF8, cache,
                          gql_graph_loaded_func, 0, 0);
-  if (rc != SQLITE_OK) { free(cache); return rc; }
+  if (rc != SQLITE_OK) return rc;
+
+  /* The last one: extension_is_loaded() looks for it */
+  rc = sqlite3_create_function(db, "graphqlite_test", 0, SQLITE_UTF8, 0,
+                         simple_test_func, 0, 0);
+  if (rc != SQLITE_OK) return rc;
 
   /* Create schema during initialization */
   create_schema(db);
