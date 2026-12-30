@@ -125,11 +125,11 @@ class GraphRAG:
         related = []
 
         # Get direct neighbors via graph traversal
-        query = f"""MATCH (a {{id: '{article_id}'}})-[:COOCCURS]-(b:Article)
+        query = """MATCH (a:Article {id: $id})-[:COOCCURS]-(b:Article)
 RETURN b.id AS id, b.title AS title, b.text AS text
 LIMIT 5"""
 
-        result = self.g.connection.cypher(query)
+        result = self.g.connection.cypher(query, {"id": article_id})
 
         for row in result:
             related.append({

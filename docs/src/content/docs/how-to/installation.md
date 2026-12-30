@@ -64,6 +64,60 @@ To use an external extension at runtime instead, disable the default features:
 graphqlite = { version = "1", default-features = false }
 ```
 
+## Extension File for the SQLite Shell and Other Languages
+
+### Homebrew
+
+```bash
+brew install graphqlite sqlite
+```
+
+Then load the extension in the shell from Homebrew:
+
+```bash
+"$(brew --prefix sqlite)/bin/sqlite3" graph.db \
+  -cmd ".load $(brew --prefix graphqlite)/lib/sqlite/graphqlite"
+```
+
+### Download from GitHub
+
+Each [release](https://github.com/colliery-io/graphqlite/releases) has one file for each platform. Download the file and give it the name `graphqlite`:
+
+```bash
+# macOS, Apple Silicon
+curl -L -o graphqlite.dylib https://github.com/colliery-io/graphqlite/releases/latest/download/graphqlite-macos-arm64.dylib
+
+# macOS, Intel
+curl -L -o graphqlite.dylib https://github.com/colliery-io/graphqlite/releases/latest/download/graphqlite-macos-x86_64.dylib
+
+# Linux, x86_64
+curl -L -o graphqlite.so https://github.com/colliery-io/graphqlite/releases/latest/download/graphqlite-linux-x86_64.so
+
+# Linux, aarch64
+curl -L -o graphqlite.so https://github.com/colliery-io/graphqlite/releases/latest/download/graphqlite-linux-aarch64.so
+
+# Windows, x86_64
+curl.exe -L -o graphqlite.dll https://github.com/colliery-io/graphqlite/releases/latest/download/graphqlite-windows-x86_64.dll
+```
+
+Load the file without its suffix:
+
+```sql
+.load ./graphqlite
+SELECT cypher('RETURN 1 + 1 AS result');
+```
+
+SQLite gets the name of the entry point from the file name. If you keep the name of the download, give the entry point too. Without it, the load fails with `symbol not found`:
+
+```sql
+.load ./graphqlite-macos-arm64 sqlite3_graphqlite_init
+```
+
+On macOS:
+
+- The `sqlite3` shell that comes with macOS cannot load extensions. It answers `unknown command or invalid arguments: "load"`. Use the shell from `brew install sqlite`.
+- macOS blocks a file that you download with a browser. Use `curl`, or run `xattr -d com.apple.quarantine graphqlite.dylib` before you load the file.
+
 ## From Source
 
 A build from source produces the raw extension file, which you can load into any SQLite environment.
@@ -182,9 +236,9 @@ fn main() -> graphqlite::Result<()> {
 
 ### SQL (raw SQLite)
 
-```bash
-sqlite3
-.load /path/to/build/graphqlite
+```sql
+-- in sqlite3
+.load /path/to/graphqlite
 SELECT cypher('RETURN 1 + 1 AS result');
 SELECT cypher('CREATE (n:Test {value: 42})');
 SELECT cypher('MATCH (n:Test) RETURN n.value');
