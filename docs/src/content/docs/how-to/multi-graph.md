@@ -124,6 +124,18 @@ for row in result:
     print(f"{row['n.name']} lives in {row['source_graph']}")
 ```
 
+### Copy Values to the Main Graph
+
+To write values from an attached graph to the main graph, read them in a `WITH` clause first:
+
+```cypher
+MATCH (n:Person) FROM social
+WITH n.name AS name
+CREATE (:Contact {name: name})
+```
+
+A write clause cannot read a property of `n` directly. It fails with a `MultiGraphError`.
+
 ### Cross-Graph Queries with Parameters
 
 Pass parameters to cross-graph queries in the same way as to single-graph queries:
@@ -304,7 +316,9 @@ print(result)
 
 ## Limitations
 
-- Cross-graph `FROM` clause queries are read-only for attached graphs.
+- Attached graphs are read-only. A query that writes to a node or relationship of an attached graph fails with a `MultiGraphError`.
+- A pattern cannot join nodes of two graphs. A variable from one graph cannot appear in a `MATCH` pattern of a different graph. Compare property values in `WHERE` instead.
+- Some uses need a query that reads one graph only. For example, `shortestPath()` on an attached graph fails with a `MultiGraphError` when the query also uses the main graph.
 - The `FROM` clause is only supported inside `MATCH` patterns.
 - SQLite supports a maximum of approximately 10 simultaneously attached databases.
 - Graph names must be valid SQL identifiers (alphanumeric and underscores).

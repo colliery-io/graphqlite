@@ -8,6 +8,7 @@
 
 #include <stddef.h>
 #include "executor/graph_algo_internal.h"
+#include "transform/sql_builder.h"
 #include <stdio.h>
 
 /*
@@ -163,37 +164,17 @@ graph_algo_result* execute_wcc(sqlite3 *db, csr_graph *cached)
     }
 
     /* Build JSON result */
-    size_t buf_size = 256 + graph->node_count * 128;
-    char *json = malloc(buf_size);
-    if (!json) {
-        free(component_map);
-        free(component);
-        uf_free(uf);
-        if (should_free_graph) csr_graph_free(graph);
-        result->error_message = strdup("Failed to allocate result buffer");
-        return result;
-    }
-
-    char *ptr = json;
-    ptr += sprintf(ptr, "[");
-
+    dynamic_buffer json;
+    dbuf_init(&json);
+    dbuf_append_char(&json, '[');
     for (int i = 0; i < graph->node_count; i++) {
-        if (i > 0) ptr += sprintf(ptr, ",");
-
-        const char *user_id = csr_uid(graph, i);
-        if (user_id) {
-            ptr += sprintf(ptr, "{\"node_id\":%d,\"user_id\":%s,\"component\":%d}",
-                          graph->node_ids[i], user_id, component[i]);
-        } else {
-            ptr += sprintf(ptr, "{\"node_id\":%d,\"user_id\":null,\"component\":%d}",
-                          graph->node_ids[i], component[i]);
-        }
+        dbuf_appendf(&json, "%s{\"node_id\":%d,\"user_id\":%s,\"component\":%d}",
+                     i > 0 ? "," : "", graph->node_ids[i], csr_uid(graph, i), component[i]);
     }
-
-    ptr += sprintf(ptr, "]");
+    dbuf_append_char(&json, ']');
 
     result->success = true;
-    result->json_result = json;
+    result->json_result = dbuf_finish(&json);
 
     free(component_map);
     free(component);
@@ -407,35 +388,17 @@ graph_algo_result* execute_scc(sqlite3 *db, csr_graph *cached)
     }
 
     /* Build JSON result */
-    size_t buf_size = 256 + graph->node_count * 128;
-    char *json = malloc(buf_size);
-    if (!json) {
-        tarjan_free(t);
-        if (should_free_graph) csr_graph_free(graph);
-        result->error_message = strdup("Failed to allocate result buffer");
-        return result;
-    }
-
-    char *ptr = json;
-    ptr += sprintf(ptr, "[");
-
+    dynamic_buffer json;
+    dbuf_init(&json);
+    dbuf_append_char(&json, '[');
     for (int i = 0; i < graph->node_count; i++) {
-        if (i > 0) ptr += sprintf(ptr, ",");
-
-        const char *user_id = csr_uid(graph, i);
-        if (user_id) {
-            ptr += sprintf(ptr, "{\"node_id\":%d,\"user_id\":%s,\"component\":%d}",
-                          graph->node_ids[i], user_id, t->component[i]);
-        } else {
-            ptr += sprintf(ptr, "{\"node_id\":%d,\"user_id\":null,\"component\":%d}",
-                          graph->node_ids[i], t->component[i]);
-        }
+        dbuf_appendf(&json, "%s{\"node_id\":%d,\"user_id\":%s,\"component\":%d}",
+                     i > 0 ? "," : "", graph->node_ids[i], csr_uid(graph, i), t->component[i]);
     }
-
-    ptr += sprintf(ptr, "]");
+    dbuf_append_char(&json, ']');
 
     result->success = true;
-    result->json_result = json;
+    result->json_result = dbuf_finish(&json);
 
     tarjan_free(t);
     if (should_free_graph) csr_graph_free(graph);

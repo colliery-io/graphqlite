@@ -45,8 +45,31 @@ Queries that Cypher refuses and GraphQLite ran now fail (GQLITE-T-0539):
 - **A pattern expression with a new variable** in `RETURN` is
   `UndefinedVariable` (it was `UnexpectedSyntax`).
 
+- **`ORDER BY`, `SKIP` and `LIMIT` after the last branch of a `UNION`** apply
+  to that branch, as in Cypher. They applied to the full result. To sort or
+  limit the full result, use `CALL { … UNION … } RETURN … ORDER BY …`
+  (GQLITE-T-0571).
+- **A query that uses an attached graph and the main graph** fails with a
+  `MultiGraphError` where it cannot give a correct answer: a write to the
+  attached graph, a variable of one graph in a pattern of the other, and a
+  property of an attached node in a write clause. Read the property in a
+  `WITH` first (GQLITE-T-0568).
+
 ### Fixed
 
+- **`MATCH … FROM graph` read some tables of the main graph**
+  (GQLITE-T-0568). Labels, aggregates, `EXISTS { }`, paths and other
+  expressions of an attached node used the data of the main graph for the
+  same id. `SET`, `REMOVE` and `DELETE` changed the main graph.
+- **Algorithms with long node ids** (GQLITE-T-0569): the result was cut, or
+  was written past the end of a buffer.
+- **A string, name or comment larger than 16 KB in a query** was written past
+  the end of a buffer of the scanner, and could crash the process
+  (GQLITE-T-0572).
+- **SQL keywords as names** (GQLITE-T-0570): `RETURN n.v AS to`, `AS cast`,
+  `AS into` and others were an SQL syntax error.
+- **`ORDER BY`, `SKIP` or `LIMIT` in a branch of a `UNION` that is not the
+  last** was an SQL error (GQLITE-T-0571).
 - **Variable-length patterns in `WHERE` and `EXISTS { }`** (GQLITE-T-0566).
   `WHERE (a)-[:R*3]->(b)` missed a path that visits a node two times, and an
   undirected walk back to its start. `EXISTS { (a)-[:R*]->(b) WHERE … }`

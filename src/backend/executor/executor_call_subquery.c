@@ -11,6 +11,7 @@
 #include <ctype.h>
 
 #include "executor/query_patterns.h"
+#include "transform/graph_scope.h"
 #include "executor/executor_internal.h"
 #include "parser/cypher_debug.h"
 
@@ -223,7 +224,7 @@ int handle_call_subquery(cypher_executor *executor, cypher_query *query,
 
     /* Prepare and execute outer query */
     sqlite3_stmt *outer_stmt;
-    int rc = sqlite3_prepare_v2(executor->db, ctx->sql_buffer, -1, &outer_stmt, NULL);
+    int rc = gql_prepare(executor->db, ctx->sql_buffer, -1, &outer_stmt, NULL);
     if (rc != SQLITE_OK) {
         set_result_error(result, "Failed to prepare outer query for CALL subquery");
         cypher_transform_free_context(ctx);
@@ -456,7 +457,7 @@ int handle_call_subquery(cypher_executor *executor, cypher_query *query,
                     if (id_sql) {
                         CYPHER_DEBUG("CALL inner MATCH SQL (hoisted): %s", id_sql);
                         sqlite3_stmt *match_stmt;
-                        if (sqlite3_prepare_v2(executor->db, id_sql, -1, &match_stmt, NULL) == SQLITE_OK) {
+                        if (gql_prepare(executor->db, id_sql, -1, &match_stmt, NULL) == SQLITE_OK) {
                                 if (executor->params_json) {
                                     bind_params_from_json(match_stmt, executor->params_json);
                                 }
@@ -673,7 +674,7 @@ int handle_call_subquery(cypher_executor *executor, cypher_query *query,
                     if (inner_ok) {
                         CYPHER_DEBUG("CALL inner RETURN SQL: %s", inner_sql);
                         sqlite3_stmt *inner_stmt;
-                        if (sqlite3_prepare_v2(executor->db, inner_sql, -1, &inner_stmt, NULL) == SQLITE_OK) {
+                        if (gql_prepare(executor->db, inner_sql, -1, &inner_stmt, NULL) == SQLITE_OK) {
                             if (executor->params_json) {
                                 bind_params_from_json(inner_stmt, executor->params_json);
                             }
@@ -839,7 +840,7 @@ int handle_call_subquery(cypher_executor *executor, cypher_query *query,
 
                                         char *eval_sql = sqlite3_str_finish(eval_str);
                                         sqlite3_stmt *ev;
-                                        if (eval_sql && sqlite3_prepare_v2(executor->db, eval_sql, -1, &ev, NULL) == SQLITE_OK) {
+                                        if (eval_sql && gql_prepare(executor->db, eval_sql, -1, &ev, NULL) == SQLITE_OK) {
                                             if (executor->params_json) {
                                                 bind_params_from_json(ev, executor->params_json);
                                             }

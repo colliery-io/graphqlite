@@ -360,52 +360,29 @@ graph_algo_result* execute_astar(sqlite3 *db, csr_graph *cached, const char *sou
     }
 
     /* Build result JSON */
-    size_t buf_size = 1024;
-    char *json = malloc(buf_size);
-    if (!json) {
-        astar_pq_free(open);
-        free(g_score);
-        free(came_from);
-        free(closed);
-        free(edge_weights);
-        free(lat);
-        free(lon);
-        if (should_free_graph) csr_graph_free(graph);
-        result->error_message = strdup("JSON buffer allocation failed");
-        return result;
-    }
+    dynamic_buffer json;
+    dbuf_init(&json);
 
     if (found) {
-        /* Reconstruct path */
-        int path[n];
+        /* came_from gives the path from the target back to the source */
         int path_len = 0;
-        int node = target;
-
-        while (node != -1) {
-            path[path_len++] = node;
-            node = came_from[node];
-        }
-
-        /* Build path JSON (reverse order) */
-        strcpy(json, "{\"path\":[");
-        size_t pos = strlen(json);
-
-        for (int i = path_len - 1; i >= 0; i--) {
-            const char *uid = csr_uid(graph, path[i]);
-            if (i < path_len - 1) {
-                json[pos++] = ',';
+        for (int node = target; node != -1; node = came_from[node]) path_len++;
+        const char **uids = calloc((size_t)path_len, sizeof(*uids));
+        if (uids) {
+            int at = path_len;
+            for (int node = target; node != -1; node = came_from[node]) uids[--at] = csr_uid(graph, node);
+            dbuf_append(&json, "{\"path\":[");
+            for (int i = 0; i < path_len; i++) {
+                if (i > 0) dbuf_append_char(&json, ',');
+                dbuf_append(&json, uids[i]);
             }
-            int written = snprintf(json + pos, buf_size - pos, "%s", uid);
-            pos += written;
+            dbuf_appendf(&json, "],\"distance\":%.6f,\"found\":true,\"nodes_explored\":%d}",
+                         g_score[target], nodes_explored);
+            free(uids);
         }
-
-        snprintf(json + pos, buf_size - pos,
-            "],\"distance\":%.6f,\"found\":true,\"nodes_explored\":%d}",
-            g_score[target], nodes_explored);
     } else {
-        snprintf(json, buf_size,
-            "{\"path\":[],\"distance\":null,\"found\":false,\"nodes_explored\":%d}",
-            nodes_explored);
+        dbuf_appendf(&json, "{\"path\":[],\"distance\":null,\"found\":false,\"nodes_explored\":%d}",
+                     nodes_explored);
     }
 
     /* Cleanup */
@@ -419,6 +396,6 @@ graph_algo_result* execute_astar(sqlite3 *db, csr_graph *cached, const char *sou
     if (should_free_graph) csr_graph_free(graph);
 
     result->success = true;
-    result->json_result = json;
+    result->json_result = dbuf_finish(&json);
     return result;
 }

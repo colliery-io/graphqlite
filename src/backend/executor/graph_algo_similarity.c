@@ -13,6 +13,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "executor/graph_algorithms.h"
+#include "transform/sql_builder.h"
 
 /* Compute intersection and union sizes of two sorted arrays */
 static void compute_intersection_union(const int *a, int count_a, const int *b, int count_b,
@@ -135,17 +136,12 @@ graph_algo_result* execute_node_similarity(sqlite3 *db, csr_graph *cached, const
         free(sorted);
 
         /* Build JSON result */
-        char *json = malloc(256);
-        if (json) {
-            snprintf(json, 256,
-                "[{\"node1\":%s,\"node2\":%s,\"similarity\":%.6f}]",
-                csr_uid(graph, idx1), csr_uid(graph, idx2), sim);
-            result->json_result = json;
-            result->success = true;
-        } else {
-            result->success = false;
-            result->error_message = strdup("Out of memory");
-        }
+        dynamic_buffer json;
+        dbuf_init(&json);
+        dbuf_appendf(&json, "[{\"node1\":%s,\"node2\":%s,\"similarity\":%.6f}]",
+                     csr_uid(graph, idx1), csr_uid(graph, idx2), sim);
+        result->json_result = dbuf_finish(&json);
+        result->success = true;
 
         if (should_free_graph) csr_graph_free(graph);
         return result;
@@ -243,32 +239,17 @@ graph_algo_result* execute_node_similarity(sqlite3 *db, csr_graph *cached, const
     }
 
     /* Build JSON result */
-    size_t json_size = 128 + pair_count * 200;
-    char *json = malloc(json_size);
-    if (!json) {
-        result->success = false;
-        result->error_message = strdup("Out of memory");
-        free(pairs);
-        if (should_free_graph) csr_graph_free(graph);
-        return result;
-    }
-
-    char *ptr = json;
-    ptr += sprintf(ptr, "[");
-
+    dynamic_buffer json;
+    dbuf_init(&json);
+    dbuf_append_char(&json, '[');
     for (int i = 0; i < pair_count; i++) {
-        if (i > 0) ptr += sprintf(ptr, ",");
-
-        const char *id1 = csr_uid(graph, pairs[i].node1);
-        const char *id2 = csr_uid(graph, pairs[i].node2);
-
-        ptr += sprintf(ptr, "{\"node1\":%s,\"node2\":%s,\"similarity\":%.6f}",
-                       id1, id2, pairs[i].similarity);
+        dbuf_appendf(&json, "%s{\"node1\":%s,\"node2\":%s,\"similarity\":%.6f}",
+                     i > 0 ? "," : "", csr_uid(graph, pairs[i].node1),
+                     csr_uid(graph, pairs[i].node2), pairs[i].similarity);
     }
+    dbuf_append_char(&json, ']');
 
-    sprintf(ptr, "]");
-
-    result->json_result = json;
+    result->json_result = dbuf_finish(&json);
     result->success = true;
 
     free(pairs);

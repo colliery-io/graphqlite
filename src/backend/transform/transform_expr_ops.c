@@ -136,10 +136,14 @@ int transform_label_expression(cypher_transform_context *ctx, cypher_label_expr 
      * node labels (Graph5 [2]). */
     append_sql(ctx, "(CASE WHEN %s IS NULL THEN NULL WHEN ", idref);
     if (is_edge) {
-        append_sql(ctx, "(SELECT type FROM edges WHERE id = %s) = ", idref);
+        append_sql(ctx, "(SELECT type FROM ");
+        append_var_table(ctx, id->name, "edges");
+        append_sql(ctx, " WHERE id = %s) = ", idref);
         append_string_literal(ctx, label_expr->label_name);
     } else {
-        append_sql(ctx, "EXISTS (SELECT 1 FROM node_labels WHERE node_id = %s AND label = ", idref);
+        append_sql(ctx, "EXISTS (SELECT 1 FROM ");
+        append_var_table(ctx, id->name, "node_labels");
+        append_sql(ctx, " WHERE node_id = %s AND label = ", idref);
         append_string_literal(ctx, label_expr->label_name);
         append_sql(ctx, ")");
     }

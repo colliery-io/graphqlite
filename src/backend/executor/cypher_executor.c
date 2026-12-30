@@ -18,6 +18,7 @@
 #include "executor/graph_algorithms.h"
 #include "parser/cypher_debug.h"
 #include "transform/transform_validate.h"
+#include "transform/graph_scope.h"
 #include "runtime/gql_error.h"
 
 /* SQLite custom function: REVERSE(string) reverses a string */
@@ -228,9 +229,8 @@ void cypher_executor_release_statements(cypher_executor *executor)
     executor->helper_count = 0;
 }
 
-sqlite3_stmt *cypher_executor_helper_stmt(cypher_executor *executor, const char *sql)
+static sqlite3_stmt *helper_stmt(cypher_executor *executor, const char *sql)
 {
-    if (!executor || !executor->db || !sql) return NULL;
     for (int i = 0; i < executor->helper_count; i++) {
         if (executor->helper_sql[i] && strcmp(executor->helper_sql[i], sql) == 0) {
             sqlite3_reset(executor->helper_stmts[i]);
@@ -256,6 +256,17 @@ sqlite3_stmt *cypher_executor_helper_stmt(cypher_executor *executor, const char 
     }
     executor->helper_stmts[slot] = st;
     executor->helper_sql[slot] = strdup(sql);
+    return st;
+}
+
+sqlite3_stmt *cypher_executor_helper_stmt(cypher_executor *executor, const char *sql)
+{
+    if (!executor || !executor->db || !sql) return NULL;
+    if (!gql_scope_current()) return helper_stmt(executor, sql);
+    /* The text is the key of the cache, so a scoped statement gets its own */
+    char *scoped = gql_scope_sql(sql);
+    sqlite3_stmt *st = scoped ? helper_stmt(executor, scoped) : NULL;
+    free(scoped);
     return st;
 }
 
@@ -737,11 +748,13 @@ cypher_result* cypher_executor_execute_ast(cypher_executor *executor, ast_node *
                         result->data[0] = malloc(sizeof(char*));
 
                         /* Format: Pattern: NAME\nClauses: FLAGS\nSQL: query */
-                        const char *sql = ctx->sql_buffer ? ctx->sql_buffer : "";
+                        char *scoped = gql_scope_sql(ctx->sql_buffer);
+                        const char *sql = scoped ? scoped : ctx->sql_buffer ? ctx->sql_buffer : "";
                         size_t len = strlen(pattern_name) + strlen(flags_str) + strlen(sql) + 64;
                         char *explain_output = malloc(len);
                         snprintf(explain_output, len, "Pattern: %s\nClauses: %s\nSQL: %s",
                                  pattern_name, flags_str, sql);
+                        free(scoped);
                         result->data[0][0] = explain_output;
                         result->success = true;
 
@@ -1076,6 +1089,18 @@ static cypher_result *execute_ast_guarded(cypher_executor *executor, ast_node *a
 {
     if (!executor || !executor->db) return cypher_executor_execute_ast(executor, ast);
 
+    const char *graph = NULL;
+    char *graph_error = NULL;
+    if (gql_scope_analyze(ast, &graph, &graph_error) < 0) {
+        cypher_result *refused = create_empty_result();
+        if (refused) set_result_error_ex(refused, graph_error, GQL_ERR_VALIDATION, 0, 0);
+        free(graph_error);
+        return refused;
+    }
+    /* The statement cache runs a statement with no scope around it. */
+    if (graph) executor->stmt_capture = false;
+    const char *scope_before = gql_scope_enter(graph);
+
     property_key_cache *kc = executor->schema_mgr ? executor->schema_mgr->key_cache : NULL;
     bool saved_bypass = kc ? kc->bypass : false;
     if (kc) kc->bypass = !sqlite3_get_autocommit(executor->db);
@@ -1145,6 +1170,7 @@ static cypher_result *execute_ast_guarded(cypher_executor *executor, ast_node *a
         }
     }
     if (kc) kc->bypass = saved_bypass;
+    gql_scope_enter(scope_before);
     return result;
 }
 

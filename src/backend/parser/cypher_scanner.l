@@ -313,6 +313,21 @@ operator    [+*/%^=!&|~]+
 
 %%
 
+/* Size the state buffer of flex for an input of `len` bytes. The rules with
+ * trailing context make flex save one state for each character of a match, in
+ * a buffer that it allocates for 16 KB and does not grow. A longer string,
+ * comment or name wrote past its end (GQLITE-T-0572). Returns 0, or -1 with no
+ * memory. */
+int cypher_scanner_reserve_states(void *yyscanner, size_t len)
+{
+    struct yyguts_t *yyg = (struct yyguts_t *)yyscanner;
+    yy_state_type *buf = yyalloc((len + 16) * sizeof(yy_state_type), yyscanner);
+    if (!buf) return -1;
+    yyfree(yyg->yy_state_buf, yyscanner);
+    yyg->yy_state_buf = buf;
+    return 0;
+}
+
 /* Helper functions. All take state for reentrant operation */
 
 static void prepare_token(CypherScannerState *state, CypherTokenType type, const char *text)

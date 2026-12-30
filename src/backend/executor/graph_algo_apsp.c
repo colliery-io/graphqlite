@@ -12,6 +12,7 @@
 #include <float.h>
 
 #include "executor/graph_algorithms.h"
+#include "transform/sql_builder.h"
 #include "executor/graph_algo_internal.h"
 
 #define APSP_INF DBL_MAX
@@ -111,89 +112,27 @@ graph_algo_result* execute_apsp(sqlite3 *db, csr_graph *cached)
 
     CYPHER_DEBUG("Floyd-Warshall completed for %d nodes", n);
 
-    /* Count reachable pairs (excluding self-loops) */
-    int pair_count = 0;
-    for (int i = 0; i < n; i++) {
-        for (int j = 0; j < n; j++) {
-            if (i != j && dist[i * n + j] < APSP_INF) {
-                pair_count++;
-            }
-        }
-    }
-
-    CYPHER_DEBUG("Found %d reachable pairs", pair_count);
-
     /* Build JSON output */
     /* Estimate: each entry ~80 chars: {"source":"...","target":"...","distance":...} */
-    size_t json_capacity = 64 + pair_count * 100;
-    char *json = malloc(json_capacity);
-    if (!json) {
-        free(dist);
-        if (should_free_graph) csr_graph_free(graph);
-        result->success = false;
-        result->error_message = strdup("Memory allocation failed for JSON result");
-        return result;
-    }
-
-    strcpy(json, "[");
-    size_t json_len = 1;
-    int first = 1;
-
+    dynamic_buffer json;
+    dbuf_init(&json);
+    dbuf_append_char(&json, '[');
     for (int i = 0; i < n; i++) {
         for (int j = 0; j < n; j++) {
-            if (i == j) continue;  /* Skip self-loops */
-
             double d = dist[i * n + j];
-            if (d >= APSP_INF) continue;  /* Skip unreachable pairs */
+            if (i == j || d >= APSP_INF) continue;  /* Skip self-loops and unreachable pairs */
 
-            const char *source_id = csr_uid(graph, i);
-            const char *target_id = csr_uid(graph, j);
-
-            char entry[256];
-            int entry_len;
-
-            if (source_id && target_id) {
-                entry_len = snprintf(entry, sizeof(entry),
-                                     "%s{\"source\":%s,\"target\":%s,\"distance\":%.10g}",
-                                     first ? "" : ",",
-                                     source_id, target_id, d);
-            } else {
-                /* Fallback to node IDs if user_ids not available */
-                entry_len = snprintf(entry, sizeof(entry),
-                                     "%s{\"source\":%d,\"target\":%d,\"distance\":%.10g}",
-                                     first ? "" : ",",
-                                     graph->node_ids[i], graph->node_ids[j], d);
-            }
-
-            first = 0;
-
-            /* Grow buffer if needed */
-            if (json_len + entry_len >= json_capacity - 2) {
-                json_capacity *= 2;
-                char *new_json = realloc(json, json_capacity);
-                if (!new_json) {
-                    free(json);
-                    free(dist);
-                    if (should_free_graph) csr_graph_free(graph);
-                    result->success = false;
-                    result->error_message = strdup("Memory reallocation failed");
-                    return result;
-                }
-                json = new_json;
-            }
-
-            memcpy(json + json_len, entry, entry_len);
-            json_len += entry_len;
+            dbuf_appendf(&json, "%s{\"source\":%s,\"target\":%s,\"distance\":%.10g}",
+                         dbuf_len(&json) > 1 ? "," : "",
+                         csr_uid(graph, i), csr_uid(graph, j), d);
         }
     }
-
-    json[json_len] = ']';
-    json[json_len + 1] = '\0';
+    dbuf_append_char(&json, ']');
 
     free(dist);
     if (should_free_graph) csr_graph_free(graph);
 
     result->success = true;
-    result->json_result = json;
+    result->json_result = dbuf_finish(&json);
     return result;
 }

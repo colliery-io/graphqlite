@@ -12,6 +12,7 @@
  */
 
 #include "runtime/storage_check.h"
+#include "transform/graph_scope.h"
 #include <stdbool.h>
 #include <stdlib.h>
 #include "graphqlite_sqlite.h"
@@ -84,7 +85,7 @@ static void gql_personalized_pagerank_func(sqlite3_context *context, int argc, s
 
   sqlite3_stmt *st = NULL;
   sqlite3_int64 *ids = NULL; int n = 0, cap = 0;
-  if (sqlite3_prepare_v2(db, "SELECT id FROM nodes ORDER BY id", -1, &st, NULL) != SQLITE_OK) goto fail;
+  if (gql_prepare(db, "SELECT id FROM nodes ORDER BY id", -1, &st, NULL) != SQLITE_OK) goto fail;
   while (sqlite3_step(st) == SQLITE_ROW) {
     if (n == cap) {
       cap = cap ? cap * 2 : 64;
@@ -105,7 +106,7 @@ static void gql_personalized_pagerank_func(sqlite3_context *context, int argc, s
   if (!is_seed || !outdeg || !pr || !nx) goto nomem2;
 
   if (seeds) {
-    if (sqlite3_prepare_v2(db, "SELECT value FROM json_each(?1)", -1, &st, NULL) != SQLITE_OK) goto fail2;
+    if (gql_prepare(db, "SELECT value FROM json_each(?1)", -1, &st, NULL) != SQLITE_OK) goto fail2;
     sqlite3_bind_text(st, 1, seeds, -1, SQLITE_TRANSIENT);
     while (sqlite3_step(st) == SQLITE_ROW) {
       seed_count += 1;
@@ -117,7 +118,7 @@ static void gql_personalized_pagerank_func(sqlite3_context *context, int argc, s
     sqlite3_finalize(st); st = NULL;
   }
 
-  if (sqlite3_prepare_v2(db, "SELECT source_id, target_id FROM edges", -1, &st, NULL) != SQLITE_OK) goto fail2;
+  if (gql_prepare(db, "SELECT source_id, target_id FROM edges", -1, &st, NULL) != SQLITE_OK) goto fail2;
   while (sqlite3_step(st) == SQLITE_ROW) {
     int a = ppr_index_of(ids, n, sqlite3_column_int64(st, 0));
     int b = ppr_index_of(ids, n, sqlite3_column_int64(st, 1));

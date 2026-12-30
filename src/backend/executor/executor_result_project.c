@@ -12,6 +12,7 @@
 #include <ctype.h>
 
 #include "executor/query_patterns.h"
+#include "transform/graph_scope.h"
 #include "gql_thread_local.h"
 #include "executor/executor_internal.h"
 #include "runtime/gql_error.h"
@@ -185,7 +186,7 @@ static bool fetch_node_prop_int(cypher_executor *executor, int node_id,
             "(SELECT id FROM property_keys WHERE key = '%s')",
             type_tables[t], node_id, sql_esc_tmp(prop_name));
         sqlite3_stmt *stmt;
-        if (sqlite3_prepare_v2(executor->db, sql, -1, &stmt, NULL) == SQLITE_OK) {
+        if (gql_prepare(executor->db, sql, -1, &stmt, NULL) == SQLITE_OK) {
             int rc = sqlite3_step(stmt);
             bool got = false;
             if (rc == SQLITE_ROW) {
@@ -209,7 +210,7 @@ static bool fetch_node_prop_double(cypher_executor *executor, int node_id,
             "(SELECT id FROM property_keys WHERE key = '%s')",
             type_tables[t], node_id, sql_esc_tmp(prop_name));
         sqlite3_stmt *stmt;
-        if (sqlite3_prepare_v2(executor->db, sql, -1, &stmt, NULL) == SQLITE_OK) {
+        if (gql_prepare(executor->db, sql, -1, &stmt, NULL) == SQLITE_OK) {
             int rc = sqlite3_step(stmt);
             bool got = false;
             if (rc == SQLITE_ROW) {
@@ -233,7 +234,7 @@ static bool fetch_edge_prop_int(cypher_executor *executor, int edge_id,
             "(SELECT id FROM property_keys WHERE key = '%s')",
             type_tables[t], edge_id, sql_esc_tmp(prop_name));
         sqlite3_stmt *stmt;
-        if (sqlite3_prepare_v2(executor->db, sql, -1, &stmt, NULL) == SQLITE_OK) {
+        if (gql_prepare(executor->db, sql, -1, &stmt, NULL) == SQLITE_OK) {
             int rc = sqlite3_step(stmt);
             bool got = false;
             if (rc == SQLITE_ROW) { *out = sqlite3_column_int64(stmt, 0); got = true; }
@@ -254,7 +255,7 @@ static bool fetch_edge_prop_double(cypher_executor *executor, int edge_id,
             "(SELECT id FROM property_keys WHERE key = '%s')",
             type_tables[t], edge_id, sql_esc_tmp(prop_name));
         sqlite3_stmt *stmt;
-        if (sqlite3_prepare_v2(executor->db, sql, -1, &stmt, NULL) == SQLITE_OK) {
+        if (gql_prepare(executor->db, sql, -1, &stmt, NULL) == SQLITE_OK) {
             int rc = sqlite3_step(stmt);
             bool got = false;
             if (rc == SQLITE_ROW) { *out = sqlite3_column_double(stmt, 0); got = true; }
@@ -515,7 +516,7 @@ void project_return_row_from_var_map(cypher_executor *executor,
                     "SELECT COALESCE(json_group_array(label), json('[]')) "
                     "FROM node_labels WHERE node_id = %d", node_id);
                 sqlite3_stmt *stmt;
-                if (sqlite3_prepare_v2(executor->db, sql, -1, &stmt, NULL) == SQLITE_OK) {
+                if (gql_prepare(executor->db, sql, -1, &stmt, NULL) == SQLITE_OK) {
                     if (sqlite3_step(stmt) == SQLITE_ROW) {
                         const char *val = (const char*)sqlite3_column_text(stmt, 0);
                         if (val) {
@@ -537,7 +538,7 @@ void project_return_row_from_var_map(cypher_executor *executor,
                 snprintf(sql, sizeof(sql),
                     "SELECT type FROM edges WHERE id = %d", edge_id);
                 sqlite3_stmt *stmt;
-                if (sqlite3_prepare_v2(executor->db, sql, -1, &stmt, NULL) == SQLITE_OK) {
+                if (gql_prepare(executor->db, sql, -1, &stmt, NULL) == SQLITE_OK) {
                     if (sqlite3_step(stmt) == SQLITE_ROW) {
                         const char *val = (const char*)sqlite3_column_text(stmt, 0);
                         if (val) {

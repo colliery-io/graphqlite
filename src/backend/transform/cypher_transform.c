@@ -9,6 +9,7 @@
 #include <stdarg.h>
 
 #include "transform/cypher_transform.h"
+#include "transform/graph_scope.h"
 #include "transform/transform_helpers.h"
 #include "gql_thread_local.h"
 #include "transform/sql_builder.h"
@@ -113,7 +114,7 @@ int cypher_transform_property_key_id(cypher_transform_context *ctx, const char *
     snprintf(sql, sizeof(sql), "SELECT id FROM %sproperty_keys WHERE key = ?", g);
     sqlite3_stmt *stmt = NULL;
     int id = -1;
-    if (sqlite3_prepare_v2(ctx->db, sql, -1, &stmt, NULL) == SQLITE_OK) {
+    if (gql_prepare(ctx->db, sql, -1, &stmt, NULL) == SQLITE_OK) {
         sqlite3_bind_text(stmt, 1, key, -1, SQLITE_TRANSIENT);
         if (sqlite3_step(stmt) == SQLITE_ROW) id = sqlite3_column_int(stmt, 0);
     }
@@ -538,7 +539,15 @@ int finalize_sql_generation(cypher_transform_context *ctx)
             ctx->sql_size = 0;
             ctx->sql_buffer[0] = '\0';
         }
-        append_sql(ctx, "%s", assembled);
+        /* In Cypher, ORDER BY, SKIP and LIMIT belong to one branch of a UNION.
+         * In SQL they apply to the whole compound, and are not permitted
+         * before UNION. A subquery keeps them in their branch
+         * (GQLITE-T-0571). */
+        const sql_builder *b = ctx->unified_builder;
+        bool own_order = ctx->in_union &&
+                         (!dbuf_is_empty(&b->order_by) || b->limit >= 0 || b->offset >= 0 ||
+                          b->limit_expr || b->offset_expr);
+        append_sql(ctx, own_order ? "SELECT * FROM (%s)" : "%s", assembled);
         free(assembled);
 
         /* NOTE: CTEs are NOT cleared here. prepend_cte_to_sql() handles them,
@@ -851,7 +860,7 @@ cypher_query_result* cypher_transform_query(cypher_transform_context *ctx, cyphe
         }
 
         CYPHER_DEBUG("Generated SQL (UNION): %s", ctx->sql_buffer);
-        int rc = sqlite3_prepare_v2(ctx->db, ctx->sql_buffer, -1, &result->stmt, NULL);
+        int rc = gql_prepare(ctx->db, ctx->sql_buffer, -1, &result->stmt, NULL);
         if (rc != SQLITE_OK) {
             result->has_error = true;
             result->error_message = strdup(sqlite3_errmsg(ctx->db));
@@ -1125,7 +1134,7 @@ cypher_query_result* cypher_transform_query(cypher_transform_context *ctx, cyphe
         return result;
     }
 
-    int rc = sqlite3_prepare_v2(ctx->db, ctx->sql_buffer, -1, &result->stmt, NULL);
+    int rc = gql_prepare(ctx->db, ctx->sql_buffer, -1, &result->stmt, NULL);
     if (rc != SQLITE_OK) {
         result->has_error = true;
         result->error_message = strdup(sqlite3_errmsg(ctx->db));

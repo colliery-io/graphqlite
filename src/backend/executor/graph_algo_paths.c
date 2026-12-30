@@ -10,6 +10,7 @@
 
 #include "executor/graph_algorithms.h"
 #include "executor/graph_algo_internal.h"
+#include "transform/sql_builder.h"
 
 /*
  * Execute Dijkstra's shortest path algorithm
@@ -171,47 +172,16 @@ graph_algo_result* execute_dijkstra(sqlite3 *db, csr_graph *cached, const char *
     }
 
     /* Build JSON output */
-    size_t json_capacity = 128 + path_len * 64;
-    char *json = malloc(json_capacity);
-    if (!json) {
-        free(dist);
-        free(prev);
-        free(path);
-        free(weights);
-        if (should_free_graph) csr_graph_free(graph);
-        result->success = false;
-        result->error_message = strdup("Memory allocation failed");
-        return result;
-    }
-
-    strcpy(json, "{\"path\":[");
-    size_t json_len = strlen(json);
-
+    dynamic_buffer json;
+    dbuf_init(&json);
+    dbuf_append(&json, "{\"path\":[");
     for (int i = 0; i < path_len; i++) {
         const char *user_id = csr_uid(graph, path[i]);
-        char entry[128];
-        int entry_len;
-
-        if (strcmp(user_id, "null") != 0) {
-            entry_len = snprintf(entry, sizeof(entry), "%s%s",
-                                 (i > 0) ? "," : "", user_id);
-        } else {
-            entry_len = snprintf(entry, sizeof(entry), "%s%d",
-                                 (i > 0) ? "," : "", graph->node_ids[path[i]]);
-        }
-
-        if (json_len + entry_len >= json_capacity - 64) {
-            json_capacity *= 2;
-            json = realloc(json, json_capacity);
-            if (!json) break;
-        }
-        strcpy(json + json_len, entry);
-        json_len += entry_len;
+        if (i > 0) dbuf_append_char(&json, ',');
+        if (strcmp(user_id, "null") != 0) dbuf_append(&json, user_id);
+        else dbuf_appendf(&json, "%d", graph->node_ids[path[i]]);
     }
-
-    char suffix[64];
-    snprintf(suffix, sizeof(suffix), "],\"distance\":%.6g,\"found\":true}", dist[target_idx]);
-    strcat(json, suffix);
+    dbuf_appendf(&json, "],\"distance\":%.6g,\"found\":true}", dist[target_idx]);
 
     free(dist);
     free(prev);
@@ -220,6 +190,6 @@ graph_algo_result* execute_dijkstra(sqlite3 *db, csr_graph *cached, const char *
     if (should_free_graph) csr_graph_free(graph);
 
     result->success = true;
-    result->json_result = json;
+    result->json_result = dbuf_finish(&json);
     return result;
 }
