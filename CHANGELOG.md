@@ -47,6 +47,14 @@ Queries that Cypher refuses and GraphQLite ran now fail (GQLITE-T-0539):
 
 ### Fixed
 
+- **Variable-length patterns in `WHERE` and `EXISTS { }`** (GQLITE-T-0566).
+  `WHERE (a)-[:R*3]->(b)` missed a path that visits a node two times, and an
+  undirected walk back to its start. `EXISTS { (a)-[:R*]->(b) WHERE … }`
+  ignored its `WHERE`. A pattern that starts at the variable of a list
+  comprehension, and `EXISTS { MATCH (a)-[:R*]->(b:Label) }` with `b` from
+  the outer query, were errors. The walk now starts at the bound node.
+  `(a)-[:R*]->(b)` visits each node one time, so it also ends on a graph with
+  many cycles.
 - **"parser stack overflow" on SQLite 3.45:** a path pattern inside a list
   comprehension, such as `[x IN nodes(p) | size([q = (x)-->() | q])]`, failed
   on SQLite before 3.46. The SQL for nodes, relationships and pattern

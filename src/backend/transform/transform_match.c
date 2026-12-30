@@ -34,6 +34,15 @@ static void transform_ctx_append_pending_optional_on(cypher_transform_context *c
     ctx->pending_optional_on = grown;
 }
 
+/* The alias of the node_labels join of a node. The alias of a node of an outer
+ * scope is its id expression (`x.id`), and a dot is not valid in an alias
+ * (GQLITE-T-0566). */
+static void label_join_alias(char *out, size_t n, const char *node_alias, int i)
+{
+    snprintf(out, n, "_nl_%s_%d", node_alias, i);
+    for (char *c = out; *c; c++) if (*c == '.') *c = '_';
+}
+
 static int transform_match_pattern(cypher_transform_context *ctx, ast_node *pattern, bool optional);
 
 /* GQLITE-T-0411: an inline property whose value is a list or map literal
@@ -2765,7 +2774,7 @@ static int generate_node_match(cypher_transform_context *ctx, cypher_node_patter
                 const char *label = get_label_string(node->labels->items[i]);
                 if (label) {
                     char nl_alias[64];
-                    snprintf(nl_alias, sizeof(nl_alias), "_nl_%s_%d", alias, i);
+                    label_join_alias(nl_alias, sizeof(nl_alias), alias, i);
                     dbuf_init(&on_cond);
                     { char *esc_label = escape_sql_string(label);
                       dbuf_appendf(&on_cond, "%s.node_id = %s AND %s.label = '%s'",
@@ -3430,7 +3439,7 @@ skip_target_node_join: ;  /* null statement: a label may not precede a
                     const char *label = get_label_string(target_node->labels->items[i]);
                     if (label) {
                         char nl_alias[64];
-                        snprintf(nl_alias, sizeof(nl_alias), "_nl_%s_%d", target_alias, i);
+                        label_join_alias(nl_alias, sizeof(nl_alias), target_alias, i);
                         dbuf_init(&on_cond);
                         { char *esc_label = escape_sql_string(label);
                           dbuf_appendf(&on_cond, "%s.node_id = %s AND %s.label = '%s'",

@@ -864,3 +864,12 @@ Cells closed (these were wrong, with no error):
 - SET / CREATE copy of a list property.
 - Text was read back as a number, boolean or JSON on every path (type tag
   columns now carry the type, GQLITE-A-0007).
+
+## Coverage update (2026-12-29): variable-length patterns in EXISTS (GQLITE-T-0566)
+
+- **`WHERE (a)-[:R*]->(b)`, `EXISTS { (a)-[:R*]->(b) }`**: test 162 covers a
+  walk that visits a node again, an undirected cycle, minimum and maximum hops,
+  one bound end on each side, no bound end, an inner `WHERE`, the variable of a
+  list comprehension, a node after `WITH`, and a graph with many cycles.
+- **`EXISTS { MATCH (a)-[:R*]->(b:Label) }`** with `b` from the outer query:
+  test 162.
